@@ -415,16 +415,20 @@ export class Farm3DEngine {
     const infra = this.rawFarmData?.infrastructure_3d || {};
     const positions = [];
 
-    const isInsideBox = (px, pz, boxCfg, pad = 3.2) => {
+    const isInsideBox = (px, pz, boxCfg, pad = 2.6) => {
       if (!boxCfg?.center || !boxCfg?.size) return false;
       const dx = px - boxCfg.center.x;
       const dz = pz - boxCfg.center.z;
       const rot = boxCfg.rot_y || 0;
-      const lx = dx * Math.cos(-rot) - dz * Math.sin(-rot);
-      const lz = dx * Math.sin(-rot) + dz * Math.cos(-rot);
+      // Nghịch đảo phép quay Three.js rotation.y (+rot): x'=x*c+z*s, z'=-x*s+z*c
+      const cosR = Math.cos(rot);
+      const sinR = Math.sin(rot);
+      const lx = dx * cosR - dz * sinR;
+      const lz = dx * sinR + dz * cosR;
       return Math.abs(lx) <= (boxCfg.size.width * 0.5 + pad) &&
              Math.abs(lz) <= (boxCfg.size.depth * 0.5 + pad);
     };
+    const specialTrees = this.rawFarmData?.special_trees || [];
 
     for (let x = minX + 2.5; x <= maxX - 2.5; x += stepX) {
       for (let z = minZ + 2.5; z <= maxZ - 2.5; z += stepZ) {
@@ -432,19 +436,20 @@ export class Farm3DEngine {
         const jz = z + (isMid ? Math.cos(x * 43.12 + z * 19.8) * 0.3 : 0);
         if (!pointInPolygon(jx, jz, poly) || distanceToPolygonEdges(jx, jz, poly) < 2.2) continue;
 
-        // Tránh tuyệt đối đặt cây đè lên lối đi nội bộ, Ao 1, Ao 2, Kho và Cổng chính
+        // Tránh đặt cây đè lên lối đi nội bộ (vẫn cho phép hàng cà sát mép đường giữa Ao 2 & đường đi)
         let blocked = false;
         for (const path of paths) {
-          if (distanceToPolyline(jx, jz, path.points_xz || []) < (path.width * 0.8 + 2.8)) {
+          if (distanceToPolyline(jx, jz, path.points_xz || []) < (path.width * 0.5 + 1.6)) {
             blocked = true;
             break;
           }
         }
         if (blocked) continue;
-        if (isInsideBox(jx, jz, infra.pond_1, 3.6)) continue;
-        if (isInsideBox(jx, jz, infra.pond_2, 3.6)) continue;
+        if (isInsideBox(jx, jz, infra.pond_1, 2.6)) continue;
+        if (isInsideBox(jx, jz, infra.pond_2, 2.6)) continue;
         if (isInsideBox(jx, jz, infra.warehouse, 4.2)) continue;
         if (infra.main_gate && Math.hypot(jx - infra.main_gate.center.x, jz - infra.main_gate.center.z) < 7.5) continue;
+        if (specialTrees.some(sp => Math.hypot(jx - sp.x, jz - sp.z) < 2.8)) continue;
 
         positions.push([jx, jz]);
       }
@@ -509,11 +514,11 @@ export class Farm3DEngine {
 
     if (infra.pond_1) {
       const c = infra.pond_1.center;
-      this.createInfraLabel(`💧 Ao 1 (ngang) • ${infra.pond_1.water_level_percent}%`, new THREE.Vector3(c.x - 10, this.getTerrainHeight(c.x, c.z) + 3.2, c.z + 5.5));
+      this.createInfraLabel(`💧 Ao 1 (ngang) • ${infra.pond_1.water_level_percent}%`, new THREE.Vector3(c.x - 10.5, this.getTerrainHeight(c.x, c.z) + 3.2, c.z + 2.0));
     }
     if (infra.pond_2) {
       const c = infra.pond_2.center;
-      this.createInfraLabel(`💧 Ao 2 (dọc) • ${infra.pond_2.water_level_percent}%`, new THREE.Vector3(c.x + 12, this.getTerrainHeight(c.x, c.z) + 6.4, c.z - 5.5));
+      this.createInfraLabel(`💧 Ao 2 (dọc) • ${infra.pond_2.water_level_percent}%`, new THREE.Vector3(c.x - 1.5, this.getTerrainHeight(c.x, c.z) + 5.6, c.z - 11.2));
     }
     if (infra.warehouse) {
       const c = infra.warehouse.center;
@@ -533,9 +538,9 @@ export class Farm3DEngine {
     }
     specialTrees.forEach(sp => {
       const icon = sp.type === 'DURIAN' ? '🌳' : (sp.type === 'ORANGE' ? '🍊' : '🍈');
-      const ox = sp.type === 'ORANGE' ? 14 : (sp.type === 'DURIAN' ? -8 : 10);
-      const oz = sp.type === 'ORANGE' ? 6 : (sp.type === 'DURIAN' ? 10 : -4);
-      this.createInfraLabel(`${icon} * ${sp.name}`, new THREE.Vector3(sp.x + ox, this.getTerrainHeight(sp.x, sp.z) + 7.2, sp.z + oz), 'special');
+      const ox = sp.type === 'ORANGE' ? -1.0 : (sp.type === 'DURIAN' ? -8 : 8.5);
+      const oz = sp.type === 'ORANGE' ? 3.5 : (sp.type === 'DURIAN' ? 10 : 0);
+      this.createInfraLabel(`${icon} * ${sp.name}`, new THREE.Vector3(sp.x + ox, this.getTerrainHeight(sp.x, sp.z) + 5.6, sp.z + oz), 'special');
     });
     if (soldZone && soldZone.polygon_xz?.length) {
       const sc = getPolygonCentroid(soldZone.polygon_xz);
@@ -971,31 +976,39 @@ export class Farm3DEngine {
 
       const isDurian = sp.type === 'DURIAN';
       const isOrange = sp.type === 'ORANGE';
+      const isGuava = sp.type === 'GUAVA';
 
       const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(isDurian ? 0.35 : 0.2, isDurian ? 0.5 : 0.28, isDurian ? 3.8 : 2.2, 7),
+        new THREE.CylinderGeometry(isDurian ? 0.35 : 0.22, isDurian ? 0.5 : 0.3, isDurian ? 3.8 : 2.3, 7),
         new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 })
       );
-      trunk.position.y = isDurian ? 1.9 : 1.1;
+      trunk.position.y = isDurian ? 1.9 : 1.15;
       g.add(trunk);
 
       const crown = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(isDurian ? 3.0 : 1.8, 1),
-        new THREE.MeshStandardMaterial({ color: isDurian ? 0x065f46 : (isOrange ? 0x15803d : 0x16a34a), roughness: 0.72 })
+        new THREE.DodecahedronGeometry(isDurian ? 3.0 : (isOrange ? 2.0 : 1.95), 1),
+        new THREE.MeshStandardMaterial({
+          color: isDurian ? 0x065f46 : (isOrange ? 0x22c55e : 0x4ade80),
+          emissive: isOrange ? 0x052e16 : 0x000000,
+          roughness: 0.65,
+        })
       );
-      crown.position.y = isDurian ? 4.8 : 2.8;
+      crown.position.y = isDurian ? 4.8 : 3.0;
       g.add(crown);
 
-      if (isOrange || isDurian) {
-        const fruitColor = isOrange ? 0xf97316 : 0xca8a04;
-        for (let k = 0; k < 4; k++) {
-          const ang = (k / 4) * Math.PI * 2;
-          const r = isDurian ? 1.5 : 1.0;
+      if (isOrange || isDurian || isGuava) {
+        const fruitColor = isOrange ? 0xf97316 : (isDurian ? 0xca8a04 : 0xd9f99d);
+        const fruitCount = isOrange ? 5 : 4;
+        const fruitR = isDurian ? 0.42 : (isOrange ? 0.44 : 0.36);
+        const distR = isDurian ? 1.5 : 0.95;
+        const fy = isDurian ? 3.8 : 4.25;
+        for (let k = 0; k < fruitCount; k++) {
+          const ang = (k / fruitCount) * Math.PI * 2;
           const fruit = new THREE.Mesh(
-            new THREE.SphereGeometry(isDurian ? 0.42 : 0.28, 6, 6),
-            new THREE.MeshStandardMaterial({ color: fruitColor, roughness: 0.45 })
+            new THREE.SphereGeometry(fruitR, 8, 8),
+            new THREE.MeshStandardMaterial({ color: fruitColor, emissive: isOrange ? 0x7c2d12 : 0x000000, roughness: 0.35 })
           );
-          fruit.position.set(Math.cos(ang) * r, isDurian ? 3.8 : 2.6, Math.sin(ang) * r);
+          fruit.position.set(Math.cos(ang) * distR, fy, Math.sin(ang) * distR);
           g.add(fruit);
         }
       }
@@ -1570,8 +1583,9 @@ export class Farm3DEngine {
       const cosR = Math.cos(rot), sinR = Math.sin(rot);
       const gy = this.getTerrainHeight(cx, cz) + 0.8 + Math.sin(elapsed * 2) * 0.04;
       const corners = [[-pw, -pd], [pw, -pd], [pw, pd], [-pw, pd]].map(([dx, dz]) => {
-        const wx = cx + dx * cosR - dz * sinR;
-        const wz = cz + dx * sinR + dz * cosR;
+        // Khớp đúng chiều quay Three.js rotation.y (+rot)
+        const wx = cx + dx * cosR + dz * sinR;
+        const wz = cz - dx * sinR + dz * cosR;
         return this.projectFallbackPoint(wx, gy, wz, w, h);
       });
       ctx.beginPath();

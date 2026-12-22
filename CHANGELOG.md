@@ -4,6 +4,15 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v5.3.0] - 2026-12-22 (`2027_01`)
+### Căn Thẳng Ao 2 Sát Ao 1, Dải Cà Phê Cạnh Đường & Di Chuyển Cây Cam / Cây Ổi
+- **Ao 2 thẳng vuông góc, sát Ao 1 & tách hẳn khỏi đường đi:** Cân chỉnh **`Ao 1`** `(-23.5, -29.0)` và **`Ao 2`** `(-9.2, -35.2)` cùng góc **`rot_y = 0.23`** (hết xiên vẹo), đặt **`Ao 2`** nằm ngay sát bên phải **`Ao 1`** (khe bờ kè gọn ~1.6m) và kéo xa khỏi đường `PATH-NORTH-RIDGE`.
+- **Trồng cà phê dọc mép trái đường đi giữa Ao 2 & đường:** Mở rộng ranh `LOT-CF-TRUNG` và tinh chỉnh khoảng hở an toàn (`isInsideBox` khớp chuẩn chiều quay Three.js `rotation.y`) để hàng cà phê mọc thẳng đẹp ngay giữa **`Ao 2`** và tuyến `PATH-NORTH-RIDGE` mà không lấn mặt đường hay thành ao.
+- **Di chuyển `Cây cam` & `Cây ổi` đúng vị trí đánh dấu:** Dời **`* Cây cam`** xuống ngay dưới **`Ao 2`** `(-5.8, -22.6)` (giữa Ao 2 và lối đi ngang, nổi bật với 5 quả cam sáng) và **`* Cây ổi`** sang ngay sát bên phải đường đi lên Khu cà trung `(11.8, -36.5)` ngang với **`Ao 2`**.
+- **Sửa lỗi dấu quay 2.5D fallback:** Đồng bộ công thức quay `drawPond` trong chế độ dự phòng 2.5D khớp tuyệt đối với Three.js WebGL.
+
+---
+
 ## [v5.0.0] - 2026-12-22 (`2027_01`)
 ### Giao Diện Sáng/Tối Tự Động, Bộ Chọn 48 Icon Đẹp, Quick Bar Pastel & Hướng Dẫn Sử Dụng
 - **Bộ chọn 48 Icon đẹp (`#modal-icon-picker`) + API `PUT /api/categories/{code}`:** Không còn phải gõ/để mặc định icon `🧾`! Bấm vào ô icon ở cả 3 form thêm mới hoặc **ngay trên từng dòng danh mục** để chọn icon đẹp. Tự động làm đẹp các icon trùng cũ (`Nước` → `💧`, `Thuốc trừ sâu` → `🧪`, `Điện` → `⚡`, `Chi phí khác` → `💳`, `Cau` → `🌴`) mà giữ nguyên 100% dữ liệu.

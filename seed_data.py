@@ -95,8 +95,8 @@ INFRASTRUCTURE_3D = {
     "pond_1": {
         "id": "INFRA-POND-1",
         "name": "Ao 1 (Ao nằm ngang)",
-        "center": {"x": -18.5, "z": -28.0},
-        "size": {"width": 16.5, "depth": 9.0},
+        "center": {"x": -23.5, "z": -29.0},
+        "size": {"width": 14.5, "depth": 8.2},
         "rot_y": 0.23,
         "capacity_m3": 1150,
         "water_level_percent": 84,
@@ -105,12 +105,12 @@ INFRASTRUCTURE_3D = {
     "pond_2": {
         "id": "INFRA-POND-2",
         "name": "Ao 2 (Ao nằm dọc)",
-        "center": {"x": -3.5, "z": -38.5},
-        "size": {"width": 8.5, "depth": 14.5},
-        "rot_y": 0.42,
+        "center": {"x": -9.2, "z": -35.2},
+        "size": {"width": 7.4, "depth": 13.8},
+        "rot_y": 0.23,
         "capacity_m3": 1020,
         "water_level_percent": 78,
-        "description": "Ao chứa nước bậc trên nằm dọc bên trái đường đi lên Khu cà trung (0% chắn lối đi).",
+        "description": "Ao chứa nước bậc trên nằm dọc ngay sát bên phải Ao 1, thẳng góc song song (không sát đường đi, giữa Ao 2 và đường có trồng cà phê).",
     },
     "warehouse": {
         "id": "INFRA-WAREHOUSE",
@@ -179,8 +179,8 @@ ARECA_EAST_STRIP = {
 }
 
 SPECIAL_TREES = [
-    {"id": "SP-ORANGE", "type": "ORANGE", "name": "Cây cam", "x": 15.5, "z": -31.0, "note": "Cây cam đánh dấu (*) góc phải Ao 2 & đường đi lên"},
-    {"id": "SP-GUAVA", "type": "GUAVA", "name": "Cây ổi", "x": 17.5, "z": -50.0, "note": "Cây ổi đánh dấu (*) bên phải đường đi lên Khu cà trung"},
+    {"id": "SP-ORANGE", "type": "ORANGE", "name": "Cây cam", "x": -5.8, "z": -22.6, "note": "Cây cam đánh dấu (*) nằm ngay dưới Ao 2 (giữa Ao 2 và lối đi ngang)"},
+    {"id": "SP-GUAVA", "type": "GUAVA", "name": "Cây ổi", "x": 11.8, "z": -36.5, "note": "Cây ổi đánh dấu (*) sát bên phải đường đi lên Khu cà trung, ngang với Ao 2"},
 ]
 
 LANDMARKS = [
@@ -240,7 +240,8 @@ INITIAL_PLOTS = [
             [-79.5, -75.0], [-73.0, -95.0], [-65.0, -110.0], [-59.5, -113.5],
             [-53.0, -114.5], [-36.5, -103.5], [-20.5, -93.0], [-2.5, -80.5],
             [17.0, -67.0], [29.5, -42.5], [39.0, -30.5], [16.5, -26.5],
-            [1.5, -51.5], [-14.5, -49.5], [-32.0, -32.5],
+            [11.5, -23.0], [-2.5, -21.5], [-7.5, -44.5], [-16.0, -46.5],
+            [-32.0, -32.5],
         ],
         "soil_history": [],
     },
