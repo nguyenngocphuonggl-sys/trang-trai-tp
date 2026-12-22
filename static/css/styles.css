@@ -1576,3 +1576,337 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .supply-card-item.highlight-jump {
   animation: alertPulseGlow 0.9s ease-in-out 3;
 }
+
+/* ==========================================================================
+   V5.5 — MOBILE RESPONSIVE (<= 768px & <= 480px) + PIN LOCK OVERLAY
+   ========================================================================== */
+
+.mobile-menu-btn,
+.sidebar-close-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 18px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.topbar-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(2px);
+  z-index: 90;
+}
+
+.sidebar-backdrop.open {
+  display: block;
+}
+
+.data-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* PIN Overlay */
+.pin-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(6, 17, 13, 0.94);
+  backdrop-filter: blur(10px);
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.pin-overlay.open {
+  display: flex;
+}
+
+.pin-card {
+  width: 100%;
+  max-width: 340px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  padding: 26px 22px;
+  text-align: center;
+  box-shadow: var(--shadow-lg);
+}
+
+@media (max-width: 900px) {
+  html, body {
+    overflow-x: hidden;
+  }
+
+  .app-shell {
+    position: relative;
+    width: 100vw;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  /* Sidebar chuyển thành Mobile Drawer trượt từ trái */
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(280px, 84vw);
+    min-width: 0;
+    transform: translateX(-105%);
+    transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    z-index: 100;
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.48);
+  }
+
+  .sidebar.mobile-open {
+    transform: translateX(0);
+  }
+
+  .mobile-menu-btn,
+  .sidebar-close-btn {
+    display: inline-flex;
+  }
+
+  .main-area {
+    width: 100%;
+    max-width: 100%;
+    flex: 1 1 100%;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+
+  .topbar {
+    padding: 10px 12px;
+    min-height: auto;
+    height: auto;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .topbar-title-group {
+    width: 100%;
+  }
+
+  .topbar-title-group h1 {
+    font-size: 15px;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .global-filters {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .filter-group {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    padding: 4px 8px;
+  }
+
+  .filter-group label {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .filter-select {
+    min-width: 0;
+    width: 100%;
+    font-size: 12px;
+  }
+
+  .theme-toggle-btn {
+    flex: 1 1 100%;
+    text-align: center;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  /* Thanh Thao tác nhanh trượt ngang 1 dòng gọn gàng, 0 tràn mép */
+  .floating-quick-bar {
+    width: 100%;
+    max-width: 100%;
+    padding: 7px 10px;
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .floating-quick-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .quick-bar-tag {
+    display: none;
+  }
+
+  .quick-action-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 7px 11px;
+    font-size: 12px;
+  }
+
+  .content-viewport {
+    padding: 10px;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  /* KPI cards 2 cột gọn, rõ chữ */
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .kpi-card {
+    padding: 10px 11px;
+    min-width: 0;
+    gap: 4px;
+  }
+
+  .kpi-card:last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
+
+  .kpi-header {
+    font-size: 11px;
+  }
+
+  .kpi-value {
+    font-size: 15px;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  .kpi-sub {
+    font-size: 10.5px;
+    line-height: 1.3;
+  }
+
+  /* 3D Stage & HUD Toolbar cho điện thoại */
+  .stage-3d-wrapper {
+    height: 62vh;
+    min-height: 360px;
+    max-height: 540px;
+    border-radius: 12px;
+  }
+
+  .hud-top-left {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    max-width: calc(100% - 16px);
+  }
+
+  .hud-toolbar {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 5px;
+    padding: 5px;
+    width: 100%;
+  }
+
+  .hud-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hud-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 6px 9px;
+    font-size: 11.5px;
+  }
+
+  .label-3d-plot {
+    font-size: 10px;
+    padding: 3px 6px;
+  }
+
+  .label-3d-plot .lbl-sub {
+    display: none;
+  }
+
+  /* Plot Inspector Drawer -> Bottom Sheet dễ bấm bằng ngón tay */
+  .plot-inspector-drawer {
+    top: auto;
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    width: auto;
+    max-width: none;
+    max-height: 58vh;
+    transform: translateY(115%);
+  }
+
+  .plot-inspector-drawer.open {
+    transform: translateY(0);
+  }
+
+  .drawer-actions {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  /* Cards, forms & modals */
+  .grid-2,
+  .grid-3 {
+    grid-template-columns: 1fr;
+  }
+
+  .panel-card {
+    padding: 12px;
+  }
+
+  .modal-card {
+    width: 96vw !important;
+    max-width: 96vw !important;
+    max-height: 92vh;
+  }
+
+  .form-row-2,
+  .form-row-3 {
+    grid-template-columns: 1fr;
+  }
+
+  .icon-picker-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .guide-step-card {
+    padding: 12px 13px;
+    gap: 10px;
+  }
+}

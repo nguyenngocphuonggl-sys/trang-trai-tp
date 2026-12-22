@@ -4,6 +4,23 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v5.5.0] - 2026-12-22 (`2027_01`)
+### Hoàn Thiện Mobile Responsive, Tính Di Động (Chuyển Máy) & Bảo Mật Chia Sẻ Link
+- **Giao diện Mobile Responsive (`<= 900px`, đã kiểm thử `390×844`):**
+  - Chuyển Sidebar thành **Hamburger Drawer trượt (`☰`)** kèm lớp nền mờ và nút đóng **`✕`**.
+  - Sắp xếp gọn Topbar (`Trang trại T&P`, `Mùa vụ`, `Tháng`, `☀️ Sáng/Tối` không còn che khuất).
+  - Thanh **`⚡ Thao tác nhanh`** và thanh **HUD 3D** cuộn ngang 1 dòng gọn gàng, 0% tràn mép.
+  - Thẻ **KPI** hiển thị **2 cột** rõ chữ (thẻ thứ 5 trải rộng 2 cột cân đối).
+  - Drawer chi tiết lô đất chuyển thành **Bottom Sheet** dễ bấm bằng ngón tay trên điện thoại.
+- **Tính di động & Bộ script 1 chạm (không còn đường dẫn cứng):**
+  - Sửa [launch_app.ps1](launch_app.ps1) & [create_desktop_shortcut.ps1](create_desktop_shortcut.ps1) sang đường dẫn tương đối `$PSScriptRoot` và tự dò Python động.
+  - Bổ sung [requirements.txt](requirements.txt), [cai_dat_lan_dau.bat](cai_dat_lan_dau.bat), [khoi_dong.bat](khoi_dong.bat), và [chia_se_dien_thoai.bat](chia_se_dien_thoai.bat).
+- **Chia sẻ điện thoại & Bảo mật từ xa:**
+  - Hỗ trợ biến môi trường `HOST` / `PORT` và **Khóa mã PIN (`APP_PIN` hoặc `data/security.json`)** qua phiên cookie `HttpOnly` kèm màn hình nhập PIN (mặc định tắt khi dùng nội bộ `127.0.0.1` cho tiện lợi).
+  - Thu hẹp `CORS` sang danh sách `localhost` / dải IP LAN nội bộ (bỏ `allow_origins=["*"]` đi kèm credentials).
+
+---
+
 ## [v5.4.0] - 2026-12-22 (`2027_01`)
 ### Bấm Xem Ngay Cảnh Báo Vật Tư Sắp Hết & Nâng Cấp Kho Vật Tư
 - **Bấm trực tiếp thẻ KPI `Cảnh Báo Vận Hành` hoặc badge `1 sắp hết`:** Tự động mở thẳng **`Chi phí` → `Kho vật tư nông nghiệp`**, cuộn và làm nổi bật thẻ vật tư dưới ngưỡng cảnh báo *(nếu có sâu bệnh mở thì nhảy thẳng tới `Cảnh Báo Sâu Bệnh`)*.

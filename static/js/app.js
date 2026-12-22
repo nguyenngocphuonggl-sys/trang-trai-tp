@@ -169,8 +169,41 @@ function openDatePicker(inputId) {
   }
 }
 
+function closeMobileSidebar() {
+  document.getElementById('app-sidebar')?.classList.remove('mobile-open');
+  document.getElementById('sidebar-backdrop')?.classList.remove('open');
+}
+
+function openMobileSidebar() {
+  document.getElementById('app-sidebar')?.classList.add('mobile-open');
+  document.getElementById('sidebar-backdrop')?.classList.add('open');
+}
+
+function showPinOverlay(errorMsg = '') {
+  const ov = document.getElementById('pin-overlay');
+  if (!ov) return;
+  ov.classList.add('open');
+  ov.setAttribute('aria-hidden', 'false');
+  const errEl = document.getElementById('pin-error-msg');
+  if (errEl) {
+    errEl.textContent = errorMsg;
+    errEl.style.display = errorMsg ? 'block' : 'none';
+  }
+  setTimeout(() => document.getElementById('pin-input')?.focus(), 60);
+}
+
+function hidePinOverlay() {
+  const ov = document.getElementById('pin-overlay');
+  if (!ov) return;
+  ov.classList.remove('open');
+  ov.setAttribute('aria-hidden', 'true');
+  const errEl = document.getElementById('pin-error-msg');
+  if (errEl) errEl.style.display = 'none';
+}
+
 function switchTab(tabId) {
   state.activeTab = tabId;
+  closeMobileSidebar();
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === tabId));
   const h = document.getElementById('page-heading');
@@ -218,6 +251,10 @@ async function loadBootstrapData(preserveSelection = true) {
     if (state.activeTab === 'tab-harvest') renderCharts();
     window.__APP_READY__ = true;
   } catch (err) {
+    if (String(err.message || '').includes('PIN') || String(err.message || '').includes('401')) {
+      showPinOverlay('Vui lòng nhập mã PIN để tiếp tục.');
+      return;
+    }
     console.error('Lỗi tải dữ liệu:', err);
     showToast(`Không thể tải dữ liệu: ${err.message}`, true);
   }
@@ -979,6 +1016,31 @@ function bindUiEvents() {
   document.getElementById('btn-open-gps-photo')?.addEventListener('click', () => openModal('modal-gps-photo'));
   document.getElementById('btn-sidebar-version')?.addEventListener('click', () => switchTab('tab-snapshots'));
   document.getElementById('btn-theme-toggle')?.addEventListener('click', cycleThemePreference);
+  document.getElementById('btn-mobile-menu')?.addEventListener('click', openMobileSidebar);
+  document.getElementById('btn-sidebar-close')?.addEventListener('click', closeMobileSidebar);
+  document.getElementById('sidebar-backdrop')?.addEventListener('click', closeMobileSidebar);
+
+  document.getElementById('form-pin-login')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pin = document.getElementById('pin-input')?.value || '';
+    try {
+      const resp = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin }),
+      });
+      const json = await resp.json();
+      if (!resp.ok) {
+        showPinOverlay(json.detail || 'Mã PIN không đúng!');
+        return;
+      }
+      document.getElementById('pin-input').value = '';
+      hidePinOverlay();
+      await loadBootstrapData(false);
+    } catch (err) {
+      showPinOverlay('Lỗi kết nối máy chủ!');
+    }
+  });
 
   document.querySelectorAll('[data-pick-target]').forEach(btn => {
     btn.addEventListener('click', () => {

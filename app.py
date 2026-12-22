@@ -9,8 +9,12 @@ Hệ Thống Quản Lý Trang Trại Thông Minh 3D:
 - Báo cáo Lãi / Lỗ (Doanh thu - Chi phí = Lãi/Lỗ) đồng bộ thời gian thực
 """
 
+import hashlib
+import hmac
 import json
+import os
 import re
+import secrets
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
@@ -18,7 +22,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -64,13 +68,88 @@ app = FastAPI(
     version="3.0.0",
 )
 
+# Cấu hình bảo mật khi chia sẻ ra mạng LAN / Internet
+SECURITY_CONFIG_PATH = DATA_DIR / "security.json"
+SESSION_COOKIE_NAME = "tp_farm_session"
+SESSION_SECRET = os.environ.get("APP_SECRET") or secrets.token_hex(32)
+
+
+def get_configured_pin() -> str:
+    env_pin = (os.environ.get("APP_PIN") or "").strip()
+    if env_pin:
+        return env_pin
+    if SECURITY_CONFIG_PATH.exists():
+        try:
+            cfg = json.loads(SECURITY_CONFIG_PATH.read_text(encoding="utf-8"))
+            return str(cfg.get("pin", "")).strip()
+        except Exception:
+            return ""
+    return ""
+
+
+def make_session_token(pin: str) -> str:
+    return hmac.new(SESSION_SECRET.encode("utf-8"), pin.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+# Thu hẹp CORS: chỉ cho phép local / mạng LAN nội bộ (không dùng "*" kèm credentials)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origin_regex=r"^https?://(127\.0\.0\.1|localhost|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def pin_auth_middleware(request: Request, call_next):
+    pin = get_configured_pin()
+    path = request.url.path
+    if pin and path.startswith("/api/") and path not in {"/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/logout"}:
+        token = request.cookies.get(SESSION_COOKIE_NAME, "")
+        expected = make_session_token(pin)
+        if not token or not hmac.compare_digest(token, expected):
+            return JSONResponse(status_code=401, content={"detail": "Vui lòng nhập mã PIN để truy cập."})
+    return await call_next(request)
+
+
+class PinLoginRequest(BaseModel):
+    pin: str
+
+
+@app.get("/api/auth/status")
+def api_auth_status(request: Request):
+    pin = get_configured_pin()
+    if not pin:
+        return {"pin_required": False, "authenticated": True}
+    token = request.cookies.get(SESSION_COOKIE_NAME, "")
+    ok = bool(token) and hmac.compare_digest(token, make_session_token(pin))
+    return {"pin_required": True, "authenticated": ok}
+
+
+@app.post("/api/auth/login")
+def api_auth_login(payload: PinLoginRequest):
+    pin = get_configured_pin()
+    if not pin:
+        return {"status": "ok", "authenticated": True}
+    if not hmac.compare_digest((payload.pin or "").strip(), pin):
+        raise HTTPException(status_code=401, detail="Mã PIN không chính xác.")
+    resp = JSONResponse({"status": "ok", "authenticated": True})
+    resp.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=make_session_token(pin),
+        httponly=True,
+        samesite="lax",
+        max_age=60 * 60 * 24 * 7,
+    )
+    return resp
+
+
+@app.post("/api/auth/logout")
+def api_auth_logout():
+    resp = JSONResponse({"status": "ok"})
+    resp.delete_cookie(SESSION_COOKIE_NAME)
+    return resp
 
 
 @contextmanager
@@ -1512,4 +1591,6 @@ def serve_index():
 init_database()
 
 if __name__ == "__main__":
-    uvicorn.run("app:app", host="127.0.0.1", port=8686, reload=False)
+    host = os.environ.get("HOST", "127.0.0.1").strip() or "127.0.0.1"
+    port = int(os.environ.get("PORT", "8686"))
+    uvicorn.run("app:app", host=host, port=port, reload=False)

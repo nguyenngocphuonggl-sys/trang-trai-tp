@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=5.4" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=5.5" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -18,15 +18,21 @@
 </head>
 <body>
   <div class="app-shell">
+    <!-- Mobile Sidebar Backdrop -->
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
     <!-- ==================== LEFT SIDEBAR ==================== -->
-    <aside class="sidebar">
+    <aside class="sidebar" id="app-sidebar">
       <div class="brand-box">
-        <div class="brand-logo">
-          <div class="brand-icon">🌿</div>
-          <div>
-            <div class="brand-title">Trang trại T&amp;P</div>
-            <div class="brand-sub">Quản Lý Trang Trại 3D • Vụ 2027</div>
+        <div class="brand-logo" style="justify-content:space-between;">
+          <div style="display:flex;align-items:center;gap:11px;min-width:0;">
+            <div class="brand-icon">🌿</div>
+            <div style="min-width:0;">
+              <div class="brand-title">Trang trại T&amp;P</div>
+              <div class="brand-sub">Quản Lý Trang Trại 3D • Vụ 2027</div>
+            </div>
           </div>
+          <button type="button" class="sidebar-close-btn" id="btn-sidebar-close" aria-label="Đóng menu">✕</button>
         </div>
         <div class="gps-pill" title="Tọa độ đo đạc thực địa từ bản đồ GPS">
           <span>📍 Cổng Trời View • Đắk Nông</span>
@@ -81,6 +87,7 @@
       <!-- Top Header & Synchronized Filters (Bắt đầu từ mùa vụ 2027) -->
       <header class="topbar">
         <div class="topbar-title-group">
+          <button type="button" class="mobile-menu-btn" id="btn-mobile-menu" aria-label="Mở menu điều hướng" title="Menu">☰</button>
           <h1 id="page-heading">Trang trại T&amp;P</h1>
         </div>
 
@@ -1058,6 +1065,20 @@
       <div class="modal-body">
         <div id="icon-picker-grid" class="icon-picker-grid"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- 11. PIN Lock Overlay (chỉ kích hoạt khi server chạy với APP_PIN) -->
+  <div class="pin-overlay" id="pin-overlay" aria-hidden="true">
+    <div class="pin-card">
+      <div style="font-size:36px;margin-bottom:8px;">🔐</div>
+      <h2 style="font-size:18px;margin-bottom:4px;">Trang trại T&amp;P</h2>
+      <p style="font-size:12.5px;color:var(--text-dim);margin-bottom:14px;">Nhập mã PIN bảo vệ để truy cập từ xa</p>
+      <form id="form-pin-login" style="display:flex;flex-direction:column;gap:10px;">
+        <input type="password" id="pin-input" class="form-control" inputmode="numeric" autocomplete="current-password" placeholder="Nhập mã PIN..." required style="text-align:center;font-size:18px;letter-spacing:4px;" />
+        <div id="pin-error-msg" style="display:none;color:#f87171;font-size:12.5px;font-weight:600;"></div>
+        <button type="submit" class="btn btn-primary" style="justify-content:center;padding:10px 16px;">Mở khóa</button>
+      </form>
     </div>
   </div>
 
