@@ -4,6 +4,20 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v2.0.0] - 2026-12-22 (`2026_12`)
+### Cập nhật Bản Đồ Vẽ Tay Thực Địa & Mô Phỏng Địa Hình Đồi Dốc 3D
+- **Địa hình đồi dốc tự nhiên (`getTerrainHeight`):** Dựng lưới đồi 3D dốc từ đỉnh Bắc (**~711 m**) xuống chân dốc Cổng chính phía Nam (**~684 m**, độ dốc trung bình **~11,8%**), kèm **đường đồng mức mỗi 3 m** (`📐 Đường đồng mức`) và chế độ góc nhìn **`⛰️ Mặt cắt dốc đồi`**.
+- **Phân khu theo đúng bản vẽ tay thực địa:**
+  - `LOT-CF-GIA` (**Khu cà già — trồng lâu năm**, `1,05 ha`, cao độ `697 m`, dốc `11,5%`, tán dày đậm).
+  - `LOT-CF-TRUNG` (**Khu cà trung — trồng dưới 10 năm**, `0,88 ha`, cao độ `706 m`, dốc `14,0%`, có lối đi dọc giữa lô lên đỉnh Bắc).
+  - `LOT-CF-NHO` (**Khu cà nhỏ — trồng dưới 6 năm**, `0,94 ha`, cao độ `690 m`, dốc `9,8%`, cây non tán thoáng).
+  - Loại trừ vùng **`Đất trống đã múc bỏ, đã bán`** (viền đỏ góc Tây Nam `~0,25 ha`).
+- **Hạ tầng thực tế trên sườn đồi:** **`Ao 1 (ngang)`** và **`Ao 2 (dọc)`** san bậc thang phẳng (Ao 2 cao hơn để tưới tự chảy), **`Nhà kho`**, **`CỔNG` chính** (màu xanh lá), **4 tuyến lối đi nội bộ**, **Hàng cau 14 cây** dọc bên trái lối đi chính, và 2 mốc địa danh **`Cổng Trời View` / `Cổng trời`**.
+- **Tự động nâng cấp SQLite** từ v1.x sang v2.0 kèm sao lưu Snapshot `v2.0_2026-12-22_hillside` (giữ nguyên toàn bộ các bản snapshot cũ).
+- **Đối chiếu song song:** Cập nhật hộp thoại đối chiếu hiển thị cả **Bản đồ vẽ tay thực địa** và **Bản đồ đo đạc 27 mốc GPS gốc**.
+
+---
+
 ## [v1.0.3] - 2026-12-22 (`2026_12`)
 ### Khắc phục triệt để bố cục Thanh **`⚡ CHỌN NHANH`** & Responsive `1024×768` – `1440×900`
 - Chuyển `#floating-quick-bar` từ dạng nổi (`position: fixed`) sang thanh **Docked Flex toàn chiều rộng** cố định ở đáy màn hình: hiển thị **1 dòng duy nhất** ở `1440×900` và **2 dòng gọn gàng** ở `1024×768`, **0% che khuất** mô hình 3D hay 5 nút chọn lô (`CF-01`..`XC-02`).
@@ -33,6 +47,7 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ## Lịch Sử Bản Sao Lưu Dữ Liệu (Farm Data Snapshots)
 <!-- SNAPSHOT_HISTORY_START -->
+- `v2.0_2026-12-22_hillside` (`Kỳ 2026_12` | `2026-12-22 14:04:11`) — Cập nhật bản đồ vẽ tay thực địa v2.0 (đồi dốc, 3 khu cà, Ao 1 ngang, Ao 2 dọc, hàng cau, cổng chính & đất đã bán)
 - `v1.1_2026-12-22_114210` (`Kỳ 2026_12` | `2026-12-22 11:42:10`) — Sao lưu trạng thái canh tác, kho vật tư & sản lượng mới nhất
 - `v1.0_2026-12-22` (`Kỳ 2026_12`) — Khởi tạo dữ liệu nền trang trại vụ mùa 2026-2027.
 <!-- SNAPSHOT_HISTORY_END -->

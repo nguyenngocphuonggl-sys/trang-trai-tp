@@ -4,7 +4,7 @@
 // Nhật ký canh tác, Vật tư, Thu hoạch, Cảnh báo sâu bệnh & Sao lưu Snapshot.
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=1.1';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=2.1';
 
 const STATUS_LABELS = {
   HEALTHY: 'Đang phát triển tốt',
@@ -22,6 +22,9 @@ const ACTIVITY_LABELS = {
 };
 
 const CROP_TYPE_LABELS = {
+  COFFEE_OLD: '☕ Khu cà già (trồng lâu năm)',
+  COFFEE_MID: '☕ Khu cà trung (dưới 10 năm)',
+  COFFEE_YOUNG: '🌱 Khu cà nhỏ (dưới 6 năm)',
   COFFEE: '☕ Cà phê chuyên canh',
   PEPPER: '🌶️ Hồ tiêu chuyên canh',
   INTERCROP: '🌳 Khu vực xen canh',
@@ -181,7 +184,7 @@ function renderKpisAndBadges() {
 
   document.getElementById('kpi-area-trees').textContent = `${kpis.farm_total_area_ha} ha (${fmtNum(kpis.total_trees)} cây)`;
   document.getElementById('kpi-trees-sub').textContent =
-    `Canh tác ${kpis.cultivated_area_ha} ha • ${fmtNum(kpis.main_trees)} cây chính + ${fmtNum(kpis.intercrop_trees)} xen canh`;
+    `Canh tác ${kpis.cultivated_area_ha} ha (đã bán ${kpis.sold_area_ha || 0.25} ha) • ${fmtNum(kpis.main_trees)} cà phê + ${fmtNum(kpis.intercrop_trees)} cau`;
 
   document.getElementById('kpi-revenue').textContent = fmtVnd(kpis.season_revenue_vnd);
   document.getElementById('kpi-yield-sub').textContent =
@@ -308,6 +311,7 @@ function renderPlotInspectorDrawer(plot) {
       <div class="metric-mini"><span>Số lượng cây trồng</span><strong>${fmtNum(plot.tree_count)} gốc${plot.intercrop_count ? ` + ${plot.intercrop_count} xen` : ''}</strong></div>
       <div class="metric-mini"><span>Mật độ quy đổi</span><strong>${fmtNum(plot.density_per_ha)} cây/ha</strong></div>
       <div class="metric-mini"><span>Độ ẩm &amp; pH đất</span><strong>Ẩm ${plot.moisture_percent}% • pH ${plot.soil_ph}</strong></div>
+      <div class="metric-mini"><span>Cao độ &amp; độ dốc đồi</span><strong>${Math.round(plot.elevation_m || 695)} m • Dốc ${plot.slope_percent || 11.5}%</strong></div>
       <div class="metric-mini"><span>Hệ thống tưới</span><strong>${plot.irrigation_mode || 'Tưới tiêu chuẩn'}</strong></div>
       <div class="metric-mini"><span>Doanh thu kỳ lọc</span><strong style="color:var(--emerald-400);">${fmtVnd(plot.season_revenue_vnd)}</strong></div>
       <div class="metric-mini"><span>Chi phí kỳ lọc</span><strong style="color:#fbbf24;">${fmtVnd(plot.season_cost_vnd)}</strong></div>
@@ -359,7 +363,7 @@ function renderPlotsTab() {
 
         <div class="drawer-metrics-grid" style="grid-template-columns: repeat(4, 1fr);">
           <div class="metric-mini"><span>Diện tích</span><strong>${p.area_ha} ha</strong></div>
-          <div class="metric-mini"><span>Mật độ</span><strong>${fmtNum(p.density_per_ha)}/ha</strong></div>
+          <div class="metric-mini"><span>Cao độ / Dốc</span><strong>${Math.round(p.elevation_m || 695)}m (${p.slope_percent || 11}%)</strong></div>
           <div class="metric-mini"><span>Năm trồng</span><strong>${p.planted_year} (${p.age_years}t)</strong></div>
           <div class="metric-mini"><span>Ẩm / pH đất</span><strong>${p.moisture_percent}% / ${p.soil_ph}</strong></div>
         </div>
@@ -782,16 +786,29 @@ function bindUiEvents() {
 
   // 3D HUD Toolbar Buttons
   const btnIso = document.getElementById('btn-view-iso');
+  const btnSlope = document.getElementById('btn-view-slope');
   const btnTop = document.getElementById('btn-view-top');
+  const setActiveViewBtn = (activeEl) => {
+    [btnIso, btnSlope, btnTop].forEach(el => el?.classList.toggle('active', el === activeEl));
+  };
   btnIso.addEventListener('click', () => {
-    btnIso.classList.add('active');
-    btnTop.classList.remove('active');
+    setActiveViewBtn(btnIso);
     state.farm3d?.setViewMode('DEFAULT');
   });
+  btnSlope?.addEventListener('click', () => {
+    setActiveViewBtn(btnSlope);
+    state.farm3d?.setViewMode('SLOPE');
+  });
   btnTop.addEventListener('click', () => {
-    btnTop.classList.add('active');
-    btnIso.classList.remove('active');
+    setActiveViewBtn(btnTop);
     state.farm3d?.setViewMode('TOP');
+  });
+
+  const btnContours = document.getElementById('btn-toggle-contours');
+  btnContours?.addEventListener('click', () => {
+    const next = !state.farm3d.showContours;
+    state.farm3d.setContoursVisible(next);
+    btnContours.classList.toggle('active', next);
   });
 
   const btnGps = document.getElementById('btn-toggle-gps');
@@ -830,11 +847,10 @@ function bindUiEvents() {
   });
   document.getElementById('qa-btn-reset3d').addEventListener('click', () => {
     if (state.activeTab !== 'tab-overview') switchTab('tab-overview');
-    btnIso.classList.add('active');
-    btnTop.classList.remove('active');
+    setActiveViewBtn(btnIso);
     state.farm3d?.selectPlot(null);
     state.farm3d?.resetDefaultView();
-    showToast('Đã đưa mô hình 3D về góc nhìn toàn cảnh mặc định.');
+    showToast('Đã đưa mô hình 3D về góc nghiêng sườn đồi mặc định.');
   });
 
   // Tab Action Buttons

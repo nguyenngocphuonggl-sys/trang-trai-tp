@@ -200,12 +200,14 @@ html, body {
 }
 
 .nav-badge {
-  font-size: 11px;
-  padding: 1px 7px;
+  font-size: 10.5px;
+  padding: 2px 7px;
   border-radius: 99px;
   background: rgba(16, 185, 129, 0.2);
   color: var(--emerald-400);
   font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .nav-badge.danger {
@@ -659,11 +661,12 @@ html, body {
 
 .drawer-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 14px 16px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .drawer-metrics-grid {

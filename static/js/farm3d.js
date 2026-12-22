@@ -1,17 +1,23 @@
 // ============================================================================
-// FARM 3D DIGITAL TWIN ENGINE (Three.js WebGL + Interactive 2.5D Canvas Fallback)
-// Tái hiện chính xác 27 mốc GPS, góc khuyết chữ V (Mốc 2-1-27), 5 Lô canh tác,
-// Hồ chứa nước tưới trung tâm, Nhà kho & Sân phơi, Đường giao thông và Cây trồng.
+// FARM 3D HILLSIDE DIGITAL TWIN ENGINE v2.0
+// (Three.js WebGL + Interactive 2.5D Hillside Canvas Fallback)
+//
+// Tái hiện chính xác bản vẽ tay thực địa & địa hình đồi dốc Đắk Nông:
+// - Địa hình đồi dốc tự nhiên (Đỉnh Bắc ~711m -> Cổng chính Nam ~684m, dốc ~11.8%)
+// - Đường đồng mức (Contour lines mỗi 3m) & bậc thang phẳng tại Ao 1, Ao 2, Nhà kho
+// - 3 Khu cà phê: Khu cà già (lâu năm), Khu cà trung (<10 năm), Khu cà nhỏ (<6 năm)
+// - Vùng "Đất trống đã múc bỏ, đã bán" (viền đỏ Tây Nam)
+// - Ao 1 nằm ngang, Ao 2 nằm dọc, Nhà kho, CỔNG, 4 tuyến lối đi & HÀNG CAU bên trái lối đi chính
 // ============================================================================
 
 import * as THREE from 'three';
 import { OrbitControls } from '/static/vendor/OrbitControls.js';
 
 const STATUS_STYLE = {
-  HEALTHY:    { surface: 0x166534, border: 0x34d399, emissive: 0x052e16, hexFill: '#166534', hexSide: '#0f4423', hexStroke: '#34d399', label: 'Đang phát triển tốt' },
-  NEEDS_CARE: { surface: 0x92400e, border: 0xfbbf24, emissive: 0x3b1803, hexFill: '#92400e', hexSide: '#5c2808', hexStroke: '#fbbf24', label: 'Cần tưới / Bón phân' },
-  HARVESTING: { surface: 0x1e40af, border: 0x60a5fa, emissive: 0x0d1f5c, hexFill: '#1e40af', hexSide: '#152c7a', hexStroke: '#60a5fa', label: 'Đang thu hoạch' },
-  PEST_ALERT: { surface: 0x991b1b, border: 0xf87171, emissive: 0x4c0519, hexFill: '#991b1b', hexSide: '#631010', hexStroke: '#f87171', label: 'Cảnh báo sâu bệnh' },
+  HEALTHY:    { surface: 0x166534, border: 0x34d399, emissive: 0x052e16, hexFill: '#166534', hexStroke: '#34d399', label: 'Đang phát triển tốt' },
+  NEEDS_CARE: { surface: 0x92400e, border: 0xfbbf24, emissive: 0x3b1803, hexFill: '#92400e', hexStroke: '#fbbf24', label: 'Cần tưới / Bón phân' },
+  HARVESTING: { surface: 0x1e40af, border: 0x60a5fa, emissive: 0x0d1f5c, hexFill: '#1e40af', hexStroke: '#60a5fa', label: 'Đang thu hoạch' },
+  PEST_ALERT: { surface: 0x991b1b, border: 0xf87171, emissive: 0x4c0519, hexFill: '#991b1b', hexStroke: '#f87171', label: 'Cảnh báo sâu bệnh' },
 };
 
 function pointInPolygon(x, z, poly) {
@@ -36,9 +42,23 @@ function distanceToPolygonEdges(x, z, poly) {
     const lenSq = dx * dx + dz * dz || 1;
     let t = ((x - x1) * dx + (z - z1) * dz) / lenSq;
     t = Math.max(0, Math.min(1, t));
-    const px = x1 + t * dx;
-    const pz = z1 + t * dz;
-    const d = Math.hypot(x - px, z - pz);
+    const d = Math.hypot(x - (x1 + t * dx), z - (z1 + t * dz));
+    if (d < minD) minD = d;
+  }
+  return minD;
+}
+
+function distanceToPolyline(x, z, pts) {
+  let minD = Infinity;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x1, z1] = pts[i];
+    const [x2, z2] = pts[i + 1];
+    const dx = x2 - x1;
+    const dz = z2 - z1;
+    const lenSq = dx * dx + dz * dz || 1;
+    let t = ((x - x1) * dx + (z - z1) * dz) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    const d = Math.hypot(x - (x1 + t * dx), z - (z1 + t * dz));
     if (d < minD) minD = d;
   }
   return minD;
@@ -53,35 +73,91 @@ function getPolygonCentroid(poly) {
   return { x: sx / poly.length, z: sz / poly.length };
 }
 
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / ((edge1 - edge0) || 1)));
+  return t * t * (3 - 2 * t);
+}
+
+// Tạo lưới tam giác bề mặt bám sát địa hình đồi dốc cho bất kỳ đa giác XZ nào
+function buildSlopedPolygonGeometry(polyXZ, heightFn, gridStep = 4.0, yOffset = 0.2) {
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const [x, z] of polyXZ) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+
+  const positions = [];
+  const pushTri = (ax, az, bx, bz, cx, cz) => {
+    positions.push(
+      ax, heightFn(ax, az) + yOffset, az,
+      bx, heightFn(bx, bz) + yOffset, bz,
+      cx, heightFn(cx, cz) + yOffset, cz
+    );
+  };
+
+  for (let x = minX; x < maxX; x += gridStep) {
+    for (let z = minZ; z < maxZ; z += gridStep) {
+      const nx = Math.min(x + gridStep, maxX);
+      const nz = Math.min(z + gridStep, maxZ);
+      const mx = (x + nx) * 0.5;
+      const mz = (z + nz) * 0.5;
+      if (!pointInPolygon(mx, mz, polyXZ)) continue;
+
+      // Hai tam giác của ô lưới bám sườn đồi
+      pushTri(x, z, x, nz, nx, nz);
+      pushTri(x, z, nx, nz, nx, z);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export class Farm3DEngine {
   constructor(containerEl, labelsLayerEl, callbacks = {}) {
     this.container = containerEl;
     this.labelsLayer = labelsLayerEl;
     this.onSelectPlot = callbacks.onSelectPlot || (() => {});
-    this.onSelectInfra = callbacks.onSelectInfra || (() => {});
 
     this.scene = null;
     this.camera = null;
     this.renderer = null;
     this.controls = null;
 
-    this.plotsDataMap = new Map();     // plotId -> plotData (Luôn sẵn sàng kể cả khi fallback 2.5D)
+    this.plotsDataMap = new Map();
     this.rawFarmData = null;
-    this.plotCropPoints = new Map();   // plotId -> [[x, z], ...]
+    this.plotCropPoints = new Map();
+    this.arecaPoints = [];
+    this.terrainConfig = {
+      base_elevation_m: 684.0,
+      max_rel_height: 27.0,
+      north_slope_factor: 0.118,
+      west_slope_factor: 0.024,
+      undulation_amp: 1.15,
+      contour_step_m: 3.0,
+    };
 
     this.plotMeshes = new Map();
     this.plotBorders = new Map();
     this.plotLabelEls = new Map();
     this.infraLabelEls = [];
     this.gpsMarkerEls = [];
+    this.landmarkLabelEls = [];
+
     this.gpsGroup3D = null;
+    this.contourGroup3D = null;
     this.cropsGroup3D = null;
-    this.waterMesh = null;
+    this.waterMeshes = [];
 
     this.selectedPlotId = null;
     this.hoveredPlotId = null;
-    this.showGpsMarkers = true;
+    this.showGpsMarkers = false;
     this.showPlotLabels = true;
+    this.showContours = true;
     this.viewMode = 'DEFAULT';
 
     this.raycaster = new THREE.Raycaster();
@@ -92,20 +168,20 @@ export class Farm3DEngine {
     this.clock = new THREE.Clock();
     this.webglReady = false;
 
-    // Trạng thái camera cho chế độ 2.5D Canvas Fallback (khi trình duyệt khóa WebGL)
+    // Fallback 2.5D camera
     this.fallbackCanvas = null;
     this.fallbackCtx = null;
     this.fbCamera = {
-      yaw: 0.08,
-      pitch: 0.74,       // 0.74 = Góc nghiêng 3D Isometric, 1.56 = Nhìn thẳng từ trên cao
-      targetYaw: 0.08,
-      targetPitch: 0.74,
-      zoom: 1.0,
-      targetZoom: 1.0,
-      panX: 4,
-      panZ: 6,
-      targetPanX: 4,
-      targetPanZ: 6,
+      yaw: 0.22,
+      pitch: 0.68,
+      targetYaw: 0.22,
+      targetPitch: 0.68,
+      zoom: 0.86,
+      targetZoom: 0.86,
+      panX: -4,
+      panZ: -10,
+      targetPanX: -4,
+      targetPanZ: -10,
       dragging: false,
       lastX: 0,
       lastY: 0,
@@ -114,19 +190,73 @@ export class Farm3DEngine {
     this.initEngine();
   }
 
+  // Hàm tính cao độ địa hình đồi dốc thực tế (0m tại chân dốc Nam -> ~27m đỉnh đồi Bắc)
+  // Có san phẳng bậc thang nhẹ tại Ao 1, Ao 2 và Nhà kho
+  rawHillHeight(x, z) {
+    const cfg = this.terrainConfig;
+    const northComponent = (102.0 - z) * cfg.north_slope_factor;
+    const westComponent = (25.0 - x) * cfg.west_slope_factor;
+    const wave =
+      Math.sin((x + 20) * 0.025) * Math.cos((z - 10) * 0.02) * cfg.undulation_amp +
+      Math.sin((x - z) * 0.015) * (cfg.undulation_amp * 0.45);
+    let h = northComponent + westComponent + wave;
+    // Giữ độ dốc mượt ở vùng ngoài ranh
+    return Math.max(-4.5, Math.min(31.0, h));
+  }
+
+  getTerrainHeight(x, z) {
+    let h = this.rawHillHeight(x, z);
+    const infra = this.rawFarmData?.infrastructure_3d || {};
+
+    // San bậc phẳng cho Ao 1 nằm ngang
+    if (infra.pond_1) {
+      const c = infra.pond_1.center;
+      const d = Math.hypot((x - c.x) * 0.85, (z - c.z) * 1.35);
+      const blend = 1 - smoothstep(10.0, 18.0, d);
+      if (blend > 0) {
+        const flatH = this.rawHillHeight(c.x, c.z) - 0.5;
+        h = h * (1 - blend) + flatH * blend;
+      }
+    }
+
+    // San bậc phẳng cho Ao 2 nằm dọc (cao hơn Ao 1 trên sườn đồi -> tưới tự chảy!)
+    if (infra.pond_2) {
+      const c = infra.pond_2.center;
+      const d = Math.hypot((x - c.x) * 1.3, (z - c.z) * 0.88);
+      const blend = 1 - smoothstep(9.0, 17.0, d);
+      if (blend > 0) {
+        const flatH = this.rawHillHeight(c.x, c.z) - 0.35;
+        h = h * (1 - blend) + flatH * blend;
+      }
+    }
+
+    // San sân phẳng cho Nhà kho & sân phơi
+    if (infra.warehouse) {
+      const c = infra.warehouse.center;
+      const d = Math.hypot(x - c.x, z - c.z);
+      const blend = 1 - smoothstep(9.0, 16.5, d);
+      if (blend > 0) {
+        const flatH = this.rawHillHeight(c.x, c.z);
+        h = h * (1 - blend) + flatH * blend;
+      }
+    }
+
+    return h;
+  }
+
   initEngine() {
     const width = Math.max(this.container.clientWidth || 960, 360);
     const height = Math.max(this.container.clientHeight || 520, 280);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x071510);
-    this.scene.fog = new THREE.FogExp2(0x071510, 0.0014);
+    this.scene.background = new THREE.Color(0x06140f);
+    this.scene.fog = new THREE.FogExp2(0x06140f, 0.0012);
 
-    this.camera = new THREE.PerspectiveCamera(44, width / height, 1, 1200);
-    this.camera.position.set(-18, 185, 205);
+    this.camera = new THREE.PerspectiveCamera(44, width / height, 1, 1400);
+    // Góc nghiêng 3D mặc định từ Đông Nam - Nam nhìn lên đỉnh đồi Bắc để thấy rõ độ dốc
+    this.camera.position.set(145, 138, 195);
 
     try {
-      // Cấu hình WebGL tiết kiệm VRAM, tương thích cả GPU rời và SwiftShader/Headless
       this.renderer = new THREE.WebGLRenderer({
         antialias: true,
         powerPreference: 'default',
@@ -145,26 +275,24 @@ export class Farm3DEngine {
       this.controls = new OrbitControls(this.camera, this.renderer.domElement);
       this.controls.enableDamping = true;
       this.controls.dampingFactor = 0.07;
-      this.controls.maxPolarAngle = Math.PI / 2 - 0.06;
-      this.controls.minDistance = 45;
-      this.controls.maxDistance = 460;
-      this.controls.target.set(-5, 0, -6);
+      this.controls.maxPolarAngle = Math.PI / 2 - 0.04;
+      this.controls.minDistance = 40;
+      this.controls.maxDistance = 480;
+      this.controls.target.set(-10, 12, -8);
 
-      const hemiLight = new THREE.HemisphereLight(0xd1fae5, 0x1f2937, 1.05);
-      hemiLight.position.set(0, 200, 0);
+      const hemiLight = new THREE.HemisphereLight(0xdcfce7, 0x2a1810, 1.15);
+      hemiLight.position.set(0, 260, 0);
       this.scene.add(hemiLight);
 
-      const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.25);
-      dirLight.position.set(110, 190, 95);
-      this.scene.add(dirLight);
+      const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+      sunLight.position.set(140, 220, 95);
+      this.scene.add(sunLight);
 
-      const fillLight = new THREE.DirectionalLight(0x34d399, 0.35);
-      fillLight.position.set(-120, 90, -100);
-      this.scene.add(fillLight);
+      const rimLight = new THREE.DirectionalLight(0x34d399, 0.42);
+      rimLight.position.set(-150, 120, -130);
+      this.scene.add(rimLight);
 
-      this.buildEnvironmentBase();
       this.bindWebglEvents();
-
       window.addEventListener('beforeunload', () => {
         if (this.renderer) this.renderer.dispose();
       });
@@ -206,7 +334,7 @@ export class Farm3DEngine {
       this.fbCamera.lastX = e.clientX;
       this.fbCamera.lastY = e.clientY;
       this.fbCamera.targetYaw -= dx * 0.007;
-      this.fbCamera.targetPitch = Math.max(0.42, Math.min(1.56, this.fbCamera.targetPitch + dy * 0.006));
+      this.fbCamera.targetPitch = Math.max(0.22, Math.min(1.56, this.fbCamera.targetPitch + dy * 0.006));
     });
 
     window.addEventListener('pointerup', (e) => {
@@ -235,12 +363,14 @@ export class Farm3DEngine {
     const x1 = rx * cosY - rz * sinY;
     const z1 = rx * sinY + rz * cosY;
 
-    const scale = Math.min(width, height) / 245 * cam.zoom;
+    const scale = Math.min(width, height) / 260 * cam.zoom;
     const sinP = Math.sin(cam.pitch);
     const cosP = Math.cos(cam.pitch);
 
+    // Cường điệu nhẹ cao độ đồi (1.28x) để nhìn rõ sườn dốc trong 2.5D
+    const elevBoost = y * 1.28;
     const sx = width * 0.5 + x1 * scale;
-    const sy = height * 0.52 + (z1 * sinP - y * cosP) * scale;
+    const sy = height * 0.56 + (z1 * sinP - (elevBoost - 11.0) * cosP) * scale;
     return { x: sx, y: sy, depth: z1 };
   }
 
@@ -255,7 +385,7 @@ export class Farm3DEngine {
     const plots = this.rawFarmData.plots || [];
     for (const plot of plots) {
       const projPoly = (plot.polygon_xz || []).map(([px, pz]) => {
-        const p = this.projectFallbackPoint(px, 2.5, pz, w, h);
+        const p = this.projectFallbackPoint(px, this.getTerrainHeight(px, pz) + 0.5, pz, w, h);
         return [p.x, p.y];
       });
       if (pointInPolygon(mx, my, projPoly)) {
@@ -263,47 +393,6 @@ export class Farm3DEngine {
         return;
       }
     }
-  }
-
-  buildEnvironmentBase() {
-    const envGeo = new THREE.PlaneGeometry(680, 680);
-    const envMat = new THREE.MeshStandardMaterial({
-      color: 0x091c14,
-      roughness: 0.95,
-      metalness: 0.02,
-    });
-    const envMesh = new THREE.Mesh(envGeo, envMat);
-    envMesh.rotation.x = -Math.PI / 2;
-    envMesh.position.y = -0.3;
-    this.scene.add(envMesh);
-
-    const grid = new THREE.GridHelper(360, 36, 0x1f513d, 0x102b20);
-    grid.position.y = -0.22;
-    this.scene.add(grid);
-
-    const arrowShape = new THREE.Shape();
-    arrowShape.moveTo(0, 8);
-    arrowShape.lineTo(-4.5, -5);
-    arrowShape.lineTo(0, -2);
-    arrowShape.lineTo(4.5, -5);
-    arrowShape.closePath();
-    const arrowMesh = new THREE.Mesh(
-      new THREE.ShapeGeometry(arrowShape),
-      new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide })
-    );
-    arrowMesh.rotation.x = -Math.PI / 2;
-    arrowMesh.position.set(112, 0.2, -118);
-    this.scene.add(arrowMesh);
-  }
-
-  createShapeFromXZ(pointsXZ) {
-    const shape = new THREE.Shape();
-    pointsXZ.forEach(([x, z], idx) => {
-      if (idx === 0) shape.moveTo(x, -z);
-      else shape.lineTo(x, -z);
-    });
-    shape.closePath();
-    return shape;
   }
 
   computeCropPositionsForPlot(plot) {
@@ -317,32 +406,67 @@ export class Farm3DEngine {
       if (z > maxZ) maxZ = z;
     }
 
-    const step = plot.crop_type === 'PEPPER' ? 3.8 : 4.4;
+    // Khu cà già: mật độ tán dày; Khu cà trung: đều; Khu cà nhỏ: thưa thoáng hơn
+    const step = plot.crop_type === 'COFFEE_YOUNG' ? 6.2 : (plot.crop_type === 'COFFEE_OLD' ? 4.4 : 4.8);
+    const paths = this.rawFarmData?.internal_paths || [];
     const positions = [];
-    for (let x = minX + 2.2; x <= maxX - 2.2; x += step) {
-      for (let z = minZ + 2.2; z <= maxZ - 2.2; z += step) {
-        const jx = x + (Math.sin(x * 12.9898 + z * 78.233) * 0.35);
-        const jz = z + (Math.cos(x * 43.123 + z * 19.871) * 0.35);
-        if (pointInPolygon(jx, jz, poly) && distanceToPolygonEdges(jx, jz, poly) >= 2.1) {
-          positions.push([jx, jz]);
+
+    for (let x = minX + 2.5; x <= maxX - 2.5; x += step) {
+      for (let z = minZ + 2.5; z <= maxZ - 2.5; z += step) {
+        const jx = x + (Math.sin(x * 12.9898 + z * 78.233) * 0.45);
+        const jz = z + (Math.cos(x * 43.123 + z * 19.871) * 0.45);
+        if (!pointInPolygon(jx, jz, poly) || distanceToPolygonEdges(jx, jz, poly) < 2.2) continue;
+
+        // Tránh đặt cây cà phê đè lên các lối đi nội bộ (nhất là lối đi dọc giữa Khu cà trung)
+        let onPath = false;
+        for (const path of paths) {
+          if (distanceToPolyline(jx, jz, path.points_xz || []) < (path.width * 0.85 + 1.2)) {
+            onPath = true;
+            break;
+          }
         }
+        if (onPath) continue;
+
+        positions.push([jx, jz]);
       }
     }
     return positions;
   }
 
+  computeArecaRowPoints(arecaRow) {
+    if (!arecaRow) return [];
+    const count = arecaRow.count || 14;
+    const [sx, sz] = arecaRow.start_xz || [-14, 23];
+    const [ex, ez] = arecaRow.end_xz || [-28.5, -12.5];
+    const pts = [];
+    for (let i = 0; i < count; i++) {
+      const t = count === 1 ? 0 : i / (count - 1);
+      pts.push([sx + (ex - sx) * t, sz + (ez - sz) * t]);
+    }
+    return pts;
+  }
+
   buildFarmScene(data) {
     if (!data) return;
     this.rawFarmData = data;
+    if (data.terrain_config) {
+      this.terrainConfig = { ...this.terrainConfig, ...data.terrain_config };
+    }
     this.clearDynamicGroups();
 
-    const vertices27 = data.boundary_vertices_27 || [];
     const plots = data.plots || [];
+    const vertices27 = data.boundary_vertices_27 || [];
+    const activeBoundary = data.active_boundary_xz || vertices27.map(v => [v.x, v.z]);
+    const soldZone = data.excluded_sold_zone || null;
     const infra = data.infrastructure_3d || {};
+    const paths = data.internal_paths || [];
+    const arecaRow = data.areca_row || null;
+    const landmarks = data.landmarks || [];
 
     this.plotsDataMap.clear();
     this.plotCropPoints.clear();
-    let totalTreeInstances = 0;
+    this.arecaPoints = this.computeArecaRowPoints(arecaRow);
+    let totalTreeInstances = this.arecaPoints.length;
 
     plots.forEach(p => {
       this.plotsDataMap.set(p.id, p);
@@ -351,16 +475,47 @@ export class Farm3DEngine {
       totalTreeInstances += pts.length;
     });
 
-    // Luôn tạo nhãn nổi HTML cho 5 lô đất, hạ tầng & 27 mốc GPS (dùng chung cho cả WebGL & 2.5D Fallback)
+    // Luôn dựng nhãn HTML dùng chung cho WebGL và Fallback 2.5D
     plots.forEach(plot => {
-      const centroid = getPolygonCentroid(plot.polygon_xz || [[0, 0]]);
-      this.createOrUpdatePlotLabel(plot, centroid);
+      const c = getPolygonCentroid(plot.polygon_xz || [[0, 0]]);
+      const h = this.getTerrainHeight(c.x, c.z);
+      this.createOrUpdatePlotLabel(plot, c, h);
     });
 
-    const pond = infra.pond || { center: { x: -19, z: -14 }, size: { width: 22, depth: 18 }, water_level_percent: 82 };
-    const wh = infra.warehouse || { center: { x: -6, z: 26 }, size: { width: 16, depth: 18 } };
-    this.createInfraLabel(`💧 Hồ chứa nước (${pond.water_level_percent || 82}%)`, new THREE.Vector3(pond.center.x, 5.8, pond.center.z));
-    this.createInfraLabel('🏠 Nhà kho & Sân phơi', new THREE.Vector3(wh.center.x, 8.8, wh.center.z));
+    if (infra.pond_1) {
+      const c = infra.pond_1.center;
+      this.createInfraLabel(`💧 Ao 1 (ngang) • ${infra.pond_1.water_level_percent}%`, new THREE.Vector3(c.x - 10, this.getTerrainHeight(c.x, c.z) + 3.2, c.z + 5.5));
+    }
+    if (infra.pond_2) {
+      const c = infra.pond_2.center;
+      this.createInfraLabel(`💧 Ao 2 (dọc) • ${infra.pond_2.water_level_percent}%`, new THREE.Vector3(c.x + 12, this.getTerrainHeight(c.x, c.z) + 6.4, c.z - 5.5));
+    }
+    if (infra.warehouse) {
+      const c = infra.warehouse.center;
+      this.createInfraLabel('🏠 Nhà kho', new THREE.Vector3(c.x, this.getTerrainHeight(c.x, c.z) + 8.5, c.z));
+    }
+    if (infra.main_gate) {
+      const c = infra.main_gate.center;
+      this.createInfraLabel('🚪 CỔNG', new THREE.Vector3(c.x, this.getTerrainHeight(c.x, c.z) + 5.5, c.z), 'gate');
+    }
+    if (arecaRow && this.arecaPoints.length) {
+      const mid = this.arecaPoints[Math.floor(this.arecaPoints.length / 2)];
+      this.createInfraLabel('🌴 Hàng cau (bên trái lối đi)', new THREE.Vector3(mid[0] - 2.5, this.getTerrainHeight(mid[0], mid[1]) + 8.8, mid[1]), 'areca');
+    }
+    if (soldZone && soldZone.polygon_xz?.length) {
+      const sc = getPolygonCentroid(soldZone.polygon_xz);
+      this.createInfraLabel('⛔ Đất trống đã múc bỏ, đã bán', new THREE.Vector3(sc.x, this.getTerrainHeight(sc.x, sc.z) + 3.2, sc.z), 'sold');
+    }
+    landmarks.forEach(lm => {
+      const el = document.createElement('div');
+      el.className = 'label-3d-infra';
+      el.style.background = 'rgba(15, 23, 42, 0.88)';
+      el.style.borderColor = lm.color || '#10b981';
+      el.textContent = `📍 ${lm.name}`;
+      this.labelsLayer.appendChild(el);
+      this.landmarkLabelEls.push({ el, pos3D: new THREE.Vector3(lm.x, this.getTerrainHeight(lm.x, lm.z) + 4.5, lm.z) });
+    });
+
     this.buildGpsHtmlMarkers(vertices27);
 
     if (!this.webglReady) {
@@ -368,223 +523,310 @@ export class Farm3DEngine {
       return;
     }
 
-    // Dựng cảnh 3D WebGL
+    // ==================== WEBGL 3D HILLSIDE SCENE ====================
     this.farmRoot = new THREE.Group();
     this.scene.add(this.farmRoot);
 
-    if (vertices27.length >= 3) {
-      const boundaryXZ = vertices27.map(v => [v.x, v.z]);
-      const farmShape = this.createShapeFromXZ(boundaryXZ);
-      const baseGeo = new THREE.ExtrudeGeometry(farmShape, {
-        depth: 1.5,
-        bevelEnabled: true,
-        bevelThickness: 0.35,
-        bevelSize: 0.35,
-        bevelSegments: 2,
-      });
-      const baseMat = new THREE.MeshStandardMaterial({
-        color: 0x5c3121,
-        roughness: 0.9,
-        metalness: 0.05,
-      });
-      const baseMesh = new THREE.Mesh(baseGeo, baseMat);
-      baseMesh.rotation.x = -Math.PI / 2;
-      this.farmRoot.add(baseMesh);
+    // 1. Nền đồi tự nhiên rộng bao quanh toàn khu vực
+    this.buildSurroundingHillTerrain();
 
-      const borderPts = vertices27.map(v => new THREE.Vector3(v.x, 1.92, v.z));
-      borderPts.push(borderPts[0].clone());
-      const borderLine = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(borderPts),
-        new THREE.LineBasicMaterial({ color: 0xf87171 })
-      );
-      this.farmRoot.add(borderLine);
+    // 2. Đường đồng mức (Contour Lines mỗi 3m)
+    this.buildContourLines(activeBoundary);
 
-      const notchShape = this.createShapeFromXZ([
-        [-54.0, 102.0],
-        [-16.5, 55.0],
-        [17.5, 97.44],
-        [-18.0, 107.0],
-      ]);
-      const notchMesh = new THREE.Mesh(
-        new THREE.ShapeGeometry(notchShape),
-        new THREE.MeshStandardMaterial({ color: 0x16291f, roughness: 0.95 })
-      );
-      notchMesh.rotation.x = -Math.PI / 2;
-      notchMesh.position.y = 0.05;
-      this.farmRoot.add(notchMesh);
-    }
+    // 3. Đường giao thông bao quanh phía Tây & phía Nam (bám sát độ dốc sườn đồi)
+    this.buildOuterHillRoad();
 
-    this.buildRoadSystem();
-    this.buildInfrastructure3D(infra);
+    // 4. Vùng đất đỏ Bazan canh tác (viền cam theo bản vẽ tay) & Vùng đất trống đã bán (viền đỏ)
+    this.buildBoundaryAndSoldZone(activeBoundary, soldZone);
 
+    // 5. Các tuyến lối đi nội bộ (Cổng chính xanh lá, Lối đi chính xanh dương/đỏ, Lối đi ngang Ao 1, Lối đi Khu cà trung)
+    this.buildInternalPaths3D(paths);
+
+    // 6. 3 Phân khu cà phê bám địa hình dốc + Cây cà phê phân biệt rõ tuổi cây (Già / Trung / Nhỏ)
     this.cropsGroup3D = new THREE.Group();
     this.farmRoot.add(this.cropsGroup3D);
-    plots.forEach(plot => this.buildPlotMeshAndCrops3D(plot));
+    plots.forEach(plot => this.buildSlopedPlotAndCrops3D(plot));
 
+    // 7. Hàng cau dọc bên trái lối đi chính
+    this.buildArecaRow3D();
+
+    // 8. Ao 1 nằm ngang, Ao 2 nằm dọc, Nhà kho, Cổng chính
+    this.buildInfrastructure3D(infra);
+
+    // 9. Cọc mốc GPS 1..27 bám sườn đồi
     this.buildGpsSurvey3D(vertices27);
+
     this.exposeState(totalTreeInstances);
   }
 
-  buildRoadSystem() {
-    const outerRoadPoints = [
-      new THREE.Vector3(-99, 0.15, -95),
-      new THREE.Vector3(-97, 0.15, -45),
-      new THREE.Vector3(-103, 0.15, 10),
-      new THREE.Vector3(-107, 0.15, 31),
-      new THREE.Vector3(-82, 0.15, 72),
-      new THREE.Vector3(-59, 0.15, 106),
-      new THREE.Vector3(-34, 0.15, 118),
-      new THREE.Vector3(-4, 0.15, 114),
-      new THREE.Vector3(18, 0.15, 104),
-      new THREE.Vector3(63, 0.15, 97),
-      new THREE.Vector3(106, 0.15, 90),
-    ];
+  buildSurroundingHillTerrain() {
+    const size = 380;
+    const segs = 56;
+    const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+    geo.rotateX(-Math.PI / 2);
 
-    const roadCurve = new THREE.CatmullRomCurve3(outerRoadPoints);
-    const roadRibbonPts = roadCurve.getPoints(90);
-    const roadWidth = 7.2;
+    const pos = geo.attributes.position;
+    const colors = [];
+    const colLow = new THREE.Color(0x0c2419);   // Thung lũng chân dốc phía Nam
+    const colMid = new THREE.Color(0x143322);   // Sườn đồi trung
+    const colHigh = new THREE.Color(0x1f472e);  // Gần đỉnh đồi Bắc
+
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      const y = this.getTerrainHeight(x, z) - 0.15;
+      pos.setY(i, y);
+
+      const t = Math.max(0, Math.min(1, (y + 3) / 30));
+      const c = new THREE.Color();
+      if (t < 0.5) c.lerpColors(colLow, colMid, t * 2);
+      else c.lerpColors(colMid, colHigh, (t - 0.5) * 2);
+      colors.push(c.r, c.g, c.b);
+    }
+
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.94,
+      metalness: 0.02,
+      wireframe: false,
+    });
+    const terrainMesh = new THREE.Mesh(geo, mat);
+    this.farmRoot.add(terrainMesh);
+
+    // Lưới cao độ tham chiếu dưới chân đồi để cảm nhận rõ độ nghiêng
+    const baseGrid = new THREE.GridHelper(380, 19, 0x164e3a, 0x0b2219);
+    baseGrid.position.y = -4.2;
+    this.farmRoot.add(baseGrid);
+
+    // Mũi tên hướng Bắc trên sườn đồi cao
+    const arrowShape = new THREE.Shape();
+    arrowShape.moveTo(0, 9);
+    arrowShape.lineTo(-5, -5);
+    arrowShape.lineTo(0, -2);
+    arrowShape.lineTo(5, -5);
+    arrowShape.closePath();
+    const arrowMesh = new THREE.Mesh(
+      new THREE.ShapeGeometry(arrowShape),
+      new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide })
+    );
+    arrowMesh.rotation.x = -Math.PI / 2;
+    arrowMesh.position.set(108, this.getTerrainHeight(108, -110) + 1.5, -110);
+    this.farmRoot.add(arrowMesh);
+  }
+
+  buildContourLines(activeBoundary) {
+    this.contourGroup3D = new THREE.Group();
+    const step = this.terrainConfig.contour_step_m || 3.0;
+    const minH = -2;
+    const maxH = 29;
+    const lineMat = new THREE.LineBasicMaterial({
+      color: 0xfde68a,
+      transparent: true,
+      opacity: 0.32,
+    });
+
+    // Dựng đường đồng mức bám dọc theo mặt cắt sườn đồi qua giải thuật tìm giao điểm theo cột X
+    for (let level = minH; level <= maxH; level += step) {
+      const pts = [];
+      for (let x = -115; x <= 105; x += 5) {
+        // Tìm z sao cho rawHillHeight(x, z) ≈ level (dùng tìm kiếm nhị phân 6 bước)
+        let lo = -125, hi = 115;
+        for (let iter = 0; iter < 8; iter++) {
+          const mid = (lo + hi) * 0.5;
+          if (this.rawHillHeight(x, mid) > level) lo = mid;
+          else hi = mid;
+        }
+        const z = (lo + hi) * 0.5;
+        if (z >= -122 && z <= 112 && pointInPolygon(x, z, activeBoundary)) {
+          pts.push(new THREE.Vector3(x, this.getTerrainHeight(x, z) + 0.52, z));
+        } else if (pts.length > 1) {
+          this.contourGroup3D.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat));
+          pts.length = 0;
+        } else {
+          pts.length = 0;
+        }
+      }
+      if (pts.length > 1) {
+        this.contourGroup3D.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat));
+      }
+    }
+
+    this.contourGroup3D.visible = this.showContours;
+    this.farmRoot.add(this.contourGroup3D);
+  }
+
+  buildSlopedRibbon(pointsXZ, width, colorHex, yOffset = 0.32, borderHex = null) {
+    const curvePts3 = pointsXZ.map(([x, z]) => new THREE.Vector3(x, 0, z));
+    const curve = new THREE.CatmullRomCurve3(curvePts3);
+    const sampled = curve.getPoints(Math.max(18, pointsXZ.length * 10));
 
     const positions = [];
     const indices = [];
-    for (let i = 0; i < roadRibbonPts.length; i++) {
-      const curr = roadRibbonPts[i];
-      const next = roadRibbonPts[Math.min(i + 1, roadRibbonPts.length - 1)];
-      const prev = roadRibbonPts[Math.max(i - 1, 0)];
+    const leftEdge = [];
+    const rightEdge = [];
+
+    for (let i = 0; i < sampled.length; i++) {
+      const curr = sampled[i];
+      const next = sampled[Math.min(i + 1, sampled.length - 1)];
+      const prev = sampled[Math.max(i - 1, 0)];
       const tangent = new THREE.Vector3().subVectors(next, prev).normalize();
       const normal = new THREE.Vector3(-tangent.z, 0, tangent.x);
 
-      const left = new THREE.Vector3().copy(curr).addScaledVector(normal, roadWidth * 0.5);
-      const right = new THREE.Vector3().copy(curr).addScaledVector(normal, -roadWidth * 0.5);
-      positions.push(left.x, 0.12, left.z, right.x, 0.12, right.z);
+      const lx = curr.x + normal.x * width * 0.5;
+      const lz = curr.z + normal.z * width * 0.5;
+      const rx = curr.x - normal.x * width * 0.5;
+      const rz = curr.z - normal.z * width * 0.5;
 
-      if (i < roadRibbonPts.length - 1) {
+      const ly = this.getTerrainHeight(lx, lz) + yOffset;
+      const ry = this.getTerrainHeight(rx, rz) + yOffset;
+
+      positions.push(lx, ly, lz, rx, ry, rz);
+      if (borderHex !== null) {
+        leftEdge.push(new THREE.Vector3(lx, ly + 0.14, lz));
+        rightEdge.push(new THREE.Vector3(rx, ry + 0.14, rz));
+      }
+
+      if (i < sampled.length - 1) {
         const a = i * 2, b = i * 2 + 1, c = i * 2 + 2, d = i * 2 + 3;
         indices.push(a, b, c, b, d, c);
       }
     }
 
-    const roadGeo = new THREE.BufferGeometry();
-    roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    roadGeo.setIndex(indices);
-    roadGeo.computeVertexNormals();
-    const roadMesh = new THREE.Mesh(
-      roadGeo,
-      new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.85, side: THREE.DoubleSide })
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(
+      geo,
+      new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.85, side: THREE.DoubleSide })
     );
-    this.farmRoot.add(roadMesh);
+    this.farmRoot.add(mesh);
 
-    const centerLine = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints(roadRibbonPts.map(p => new THREE.Vector3(p.x, 0.2, p.z))),
-      new THREE.LineDashedMaterial({ color: 0xfbbf24, dashSize: 3, gapSize: 2.5 })
-    );
-    centerLine.computeLineDistances();
-    this.farmRoot.add(centerLine);
+    if (borderHex !== null) {
+      const bm = new THREE.LineBasicMaterial({ color: borderHex });
+      this.farmRoot.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(leftEdge), bm));
+      this.farmRoot.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(rightEdge), bm));
+    }
   }
 
-  buildInfrastructure3D(infra) {
-    const pond = infra.pond || { center: { x: -19, z: -14 }, size: { width: 22, depth: 18 }, water_level_percent: 82 };
-    const pondGroup = new THREE.Group();
-    pondGroup.position.set(pond.center.x, 1.88, pond.center.z);
-    pondGroup.rotation.y = -0.22;
-
-    const bankMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(pond.size.width + 2.6, 0.9, pond.size.depth + 2.6),
-      new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 })
-    );
-    bankMesh.position.y = 0.25;
-    pondGroup.add(bankMesh);
-
-    this.waterMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(pond.size.width, pond.size.depth),
-      new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x082f49, roughness: 0.18, metalness: 0.35 })
-    );
-    this.waterMesh.rotation.x = -Math.PI / 2;
-    this.waterMesh.position.y = 0.74;
-    pondGroup.add(this.waterMesh);
-
-    const pumpHouse = new THREE.Mesh(
-      new THREE.BoxGeometry(3.6, 2.8, 3.2),
-      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.5 })
-    );
-    pumpHouse.position.set(pond.size.width * 0.5 - 1.2, 1.8, pond.size.depth * 0.5 - 1.0);
-    pondGroup.add(pumpHouse);
-    this.farmRoot.add(pondGroup);
-
-    const wh = infra.warehouse || { center: { x: -6, z: 26 }, size: { width: 16, depth: 18 } };
-    const whGroup = new THREE.Group();
-    whGroup.position.set(wh.center.x, 1.88, wh.center.z);
-
-    const yardMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(wh.size.width + 4, 0.35, wh.size.depth + 4),
-      new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 })
-    );
-    yardMesh.position.y = 0.15;
-    whGroup.add(yardMesh);
-
-    const bodyMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(10.5, 4.6, 7.6),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 })
-    );
-    bodyMesh.position.set(-1.5, 2.5, -2.5);
-    whGroup.add(bodyMesh);
-
-    const roofMesh = new THREE.Mesh(
-      new THREE.ConeGeometry(7.8, 2.8, 4),
-      new THREE.MeshStandardMaterial({ color: 0x047857, roughness: 0.5 })
-    );
-    roofMesh.position.set(-1.5, 6.2, -2.5);
-    roofMesh.rotation.y = Math.PI / 4;
-    roofMesh.scale.set(1.15, 1, 0.88);
-    whGroup.add(roofMesh);
-
-    const tarp1 = new THREE.Mesh(
-      new THREE.BoxGeometry(5.5, 0.18, 6.5),
-      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
-    );
-    tarp1.position.set(3.2, 0.4, 4.2);
-    whGroup.add(tarp1);
-
-    const tarp2 = new THREE.Mesh(
-      new THREE.BoxGeometry(5.2, 0.18, 6.5),
-      new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 })
-    );
-    tarp2.position.set(-3.5, 0.4, 4.2);
-    whGroup.add(tarp2);
-
-    this.farmRoot.add(whGroup);
+  buildOuterHillRoad() {
+    const outerRoadPoints = [
+      [-99, -95],
+      [-97, -45],
+      [-103, 10],
+      [-107, 31],
+      [-82, 72],
+      [-59, 106],
+      [-34, 118],
+      [-4, 114],
+      [18, 104],
+      [63, 97],
+      [106, 90],
+    ];
+    this.buildSlopedRibbon(outerRoadPoints, 7.2, 0x334155, 0.22, 0xfbbf24);
   }
 
-  buildPlotMeshAndCrops3D(plot) {
+  buildBoundaryAndSoldZone(activeBoundary, soldZone) {
+    // Đường viền cam ranh giới canh tác thực tế (bám sát mặt đồi)
+    if (activeBoundary.length >= 3) {
+      const pts = [];
+      for (let i = 0; i < activeBoundary.length; i++) {
+        const [x1, z1] = activeBoundary[i];
+        const [x2, z2] = activeBoundary[(i + 1) % activeBoundary.length];
+        for (let s = 0; s < 5; s++) {
+          const t = s / 5;
+          const x = x1 + (x2 - x1) * t;
+          const z = z1 + (z2 - z1) * t;
+          pts.push(new THREE.Vector3(x, this.getTerrainHeight(x, z) + 0.95, z));
+        }
+      }
+      pts.push(pts[0].clone());
+      this.farmRoot.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({ color: 0xf97316 })
+      ));
+    }
+
+    // Khu đất trống đã múc bỏ, đã bán (Tây Nam, viền đỏ)
+    if (soldZone && soldZone.polygon_xz?.length >= 3) {
+      const soldGeo = buildSlopedPolygonGeometry(soldZone.polygon_xz, (x, z) => this.getTerrainHeight(x, z), 4.0, 0.14);
+      const soldMat = new THREE.MeshStandardMaterial({
+        color: 0x44403c,
+        roughness: 0.96,
+        side: THREE.DoubleSide,
+      });
+      this.farmRoot.add(new THREE.Mesh(soldGeo, soldMat));
+
+      const rPts = [];
+      const poly = soldZone.polygon_xz;
+      for (let i = 0; i < poly.length; i++) {
+        const [x1, z1] = poly[i];
+        const [x2, z2] = poly[(i + 1) % poly.length];
+        for (let s = 0; s < 4; s++) {
+          const t = s / 4;
+          const x = x1 + (x2 - x1) * t;
+          const z = z1 + (z2 - z1) * t;
+          rPts.push(new THREE.Vector3(x, this.getTerrainHeight(x, z) + 0.85, z));
+        }
+      }
+      rPts.push(rPts[0].clone());
+      this.farmRoot.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(rPts),
+        new THREE.LineBasicMaterial({ color: 0xef4444 })
+      ));
+    }
+  }
+
+  buildInternalPaths3D(paths) {
+    paths.forEach(p => {
+      if (!p.points_xz || p.points_xz.length < 2) return;
+      const colorInt = new THREE.Color(p.color || '#3b82f6').getHex();
+      const borderInt = p.border_color ? new THREE.Color(p.border_color).getHex() : colorInt;
+      this.buildSlopedRibbon(p.points_xz, p.width || 3.8, 0x7c5339, 0.44, borderInt);
+
+      // Dải màu chỉ hướng mỏng ở giữa giống hình vẽ tay (xanh lá cổng, xanh dương lối đi nội bộ)
+      const centerPts = p.points_xz.map(([x, z]) => new THREE.Vector3(x, this.getTerrainHeight(x, z) + 0.72, z));
+      this.farmRoot.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(centerPts),
+        new THREE.LineBasicMaterial({ color: colorInt })
+      ));
+    });
+  }
+
+  buildSlopedPlotAndCrops3D(plot) {
     const poly = plot.polygon_xz || [];
     if (poly.length < 3) return;
 
     const style = STATUS_STYLE[plot.status] || STATUS_STYLE.HEALTHY;
-    const shape = this.createShapeFromXZ(poly);
-
-    const plotGeo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.62,
-      bevelEnabled: true,
-      bevelThickness: 0.15,
-      bevelSize: 0.15,
-      bevelSegments: 1,
-    });
-
+    const plotGeo = buildSlopedPolygonGeometry(poly, (x, z) => this.getTerrainHeight(x, z), 3.6, 0.28);
     const plotMat = new THREE.MeshStandardMaterial({
       color: style.surface,
       emissive: style.emissive,
-      roughness: 0.82,
-      metalness: 0.06,
+      roughness: 0.84,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
     });
 
     const plotMesh = new THREE.Mesh(plotGeo, plotMat);
-    plotMesh.rotation.x = -Math.PI / 2;
-    plotMesh.position.y = 1.85;
     plotMesh.userData = { type: 'PLOT', plotId: plot.id, plotData: plot };
-
     this.farmRoot.add(plotMesh);
     this.plotMeshes.set(plot.id, plotMesh);
 
-    const borderPts = poly.map(([x, z]) => new THREE.Vector3(x, 2.66, z));
+    // Viền bám sát sườn đồi quanh từng khu cà phê
+    const borderPts = [];
+    for (let i = 0; i < poly.length; i++) {
+      const [x1, z1] = poly[i];
+      const [x2, z2] = poly[(i + 1) % poly.length];
+      for (let s = 0; s < 4; s++) {
+        const t = s / 4;
+        const x = x1 + (x2 - x1) * t;
+        const z = z1 + (z2 - z1) * t;
+        borderPts.push(new THREE.Vector3(x, this.getTerrainHeight(x, z) + 0.65, z));
+      }
+    }
     borderPts.push(borderPts[0].clone());
     const borderLine = new THREE.Line(
       new THREE.BufferGeometry().setFromPoints(borderPts),
@@ -593,66 +835,55 @@ export class Farm3DEngine {
     this.farmRoot.add(borderLine);
     this.plotBorders.set(plot.id, borderLine);
 
+    // Dựng cây cà phê phân biệt rõ độ tuổi: GIÀ (lớn, đậm) / TRUNG (vừa) / NHỎ (non, gọn)
     const positions = this.plotCropPoints.get(plot.id) || [];
     if (!positions.length) return;
 
-    const baseY = 2.55;
-    const dummy = new THREE.Object3D();
+    const isOld = plot.crop_type === 'COFFEE_OLD';
+    const isYoung = plot.crop_type === 'COFFEE_YOUNG';
 
-    if (plot.crop_type === 'COFFEE') {
-      this.addCoffeeInstances(positions, baseY, plot.status === 'HARVESTING', dummy);
-    } else if (plot.crop_type === 'PEPPER') {
-      this.addPepperInstances(positions, baseY, plot.status === 'PEST_ALERT', dummy);
-    } else {
-      const isPepperIntercrop = (plot.intercrop_variety || '').toLowerCase().includes('tiêu');
-      const coffeePos = [];
-      const secondPos = [];
-      positions.forEach((pt, idx) => {
-        if (isPepperIntercrop ? idx % 3 === 0 : idx % 6 === 0) secondPos.push(pt);
-        else coffeePos.push(pt);
-      });
-      this.addCoffeeInstances(coffeePos, baseY, plot.status === 'HARVESTING', dummy);
-      if (isPepperIntercrop) this.addPepperInstances(secondPos, baseY, false, dummy);
-      else this.addShadeFruitTreeInstances(secondPos, baseY, dummy);
-    }
-  }
+    const trunkH = isOld ? 1.55 : (isYoung ? 0.8 : 1.2);
+    const canopyR = isOld ? 1.62 : (isYoung ? 0.88 : 1.25);
+    const canopyColor = isOld ? 0x14532d : (isYoung ? 0x4ade80 : 0x16a34a);
 
-  addCoffeeInstances(positions, baseY, isHarvesting, dummy) {
-    if (!positions.length) return;
     const trunkInst = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.16, 0.24, 1.2, 6),
+      new THREE.CylinderGeometry(0.14, 0.22, trunkH, 5),
       new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 }),
       positions.length
     );
     const canopyInst = new THREE.InstancedMesh(
-      new THREE.DodecahedronGeometry(1.35, 1),
-      new THREE.MeshStandardMaterial({ color: isHarvesting ? 0x15803d : 0x16a34a, roughness: 0.75 }),
+      new THREE.DodecahedronGeometry(canopyR, 1),
+      new THREE.MeshStandardMaterial({ color: canopyColor, roughness: 0.78 }),
       positions.length
     );
+
     let berryInst = null;
-    if (isHarvesting) {
+    if (plot.status === 'HARVESTING') {
       berryInst = new THREE.InstancedMesh(
-        new THREE.SphereGeometry(0.42, 6, 6),
+        new THREE.SphereGeometry(0.38, 6, 6),
         new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 }),
         positions.length
       );
     }
 
+    const dummy = new THREE.Object3D();
     positions.forEach(([x, z], i) => {
-      const scale = 0.88 + ((i % 5) * 0.05);
-      dummy.position.set(x, baseY + 0.6, z);
+      const groundY = this.getTerrainHeight(x, z) + 0.28;
+      const sc = 0.88 + ((i % 4) * 0.06);
+
+      dummy.position.set(x, groundY + trunkH * 0.5, z);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       trunkInst.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(x, baseY + 1.65, z);
-      dummy.scale.set(scale, scale * 0.82, scale);
+      dummy.position.set(x, groundY + trunkH + canopyR * 0.48, z);
+      dummy.scale.set(sc, sc * 0.78, sc);
       dummy.updateMatrix();
       canopyInst.setMatrixAt(i, dummy.matrix);
 
       if (berryInst) {
-        dummy.position.set(x + 0.45, baseY + 1.85, z + 0.35);
-        dummy.scale.set(1, 0.7, 1);
+        dummy.position.set(x + 0.48, groundY + trunkH + canopyR * 0.55, z + 0.3);
+        dummy.scale.set(1, 0.75, 1);
         dummy.updateMatrix();
         berryInst.setMatrixAt(i, dummy.matrix);
       }
@@ -662,54 +893,31 @@ export class Farm3DEngine {
     if (berryInst) this.cropsGroup3D.add(berryInst);
   }
 
-  addPepperInstances(positions, baseY, hasPestAlert, dummy) {
-    if (!positions.length) return;
-    const poleInst = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.15, 0.18, 4.1, 6),
-      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 }),
-      positions.length
-    );
-    const vineInst = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.68, 0.82, 3.4, 8),
-      new THREE.MeshStandardMaterial({ color: hasPestAlert ? 0x4d7c0f : 0x065f46, roughness: 0.8 }),
-      positions.length
-    );
-
-    positions.forEach(([x, z], i) => {
-      dummy.position.set(x, baseY + 2.05, z);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      poleInst.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(x, baseY + 2.1, z);
-      dummy.scale.set(1, 0.95 + (i % 3) * 0.05, 1);
-      dummy.updateMatrix();
-      vineInst.setMatrixAt(i, dummy.matrix);
-    });
-
-    this.cropsGroup3D.add(poleInst, vineInst);
-  }
-
-  addShadeFruitTreeInstances(positions, baseY, dummy) {
-    if (!positions.length) return;
+  buildArecaRow3D() {
+    if (!this.arecaPoints.length) return;
+    // Cây cau thân cao mảnh + tán lá xanh tươi dọc bên trái lối đi chính
     const trunkInst = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.32, 0.48, 3.4, 7),
-      new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 }),
-      positions.length
+      new THREE.CylinderGeometry(0.16, 0.24, 6.2, 7),
+      new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.85 }),
+      this.arecaPoints.length
     );
     const crownInst = new THREE.InstancedMesh(
-      new THREE.ConeGeometry(2.6, 4.8, 8),
-      new THREE.MeshStandardMaterial({ color: 0x047857, roughness: 0.72 }),
-      positions.length
+      new THREE.ConeGeometry(1.55, 2.5, 7),
+      new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.65 }),
+      this.arecaPoints.length
     );
 
-    positions.forEach(([x, z], i) => {
-      dummy.position.set(x, baseY + 1.7, z);
+    const dummy = new THREE.Object3D();
+    this.arecaPoints.forEach(([x, z], i) => {
+      const gy = this.getTerrainHeight(x, z) + 0.25;
+      dummy.position.set(x, gy + 3.1, z);
+      dummy.rotation.set(0, 0, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       trunkInst.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(x, baseY + 4.9, z);
+      dummy.position.set(x, gy + 6.6, z);
+      dummy.rotation.set(Math.PI, i * 0.4, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       crownInst.setMatrixAt(i, dummy.matrix);
@@ -718,91 +926,136 @@ export class Farm3DEngine {
     this.cropsGroup3D.add(trunkInst, crownInst);
   }
 
+  buildPond3D(pondCfg) {
+    if (!pondCfg) return;
+    const c = pondCfg.center;
+    const baseY = this.getTerrainHeight(c.x, c.z);
+    const group = new THREE.Group();
+    group.position.set(c.x, baseY, c.z);
+    group.rotation.y = pondCfg.rot_y || 0;
+
+    // Bờ kè đất / bê tông vững chắc phía sườn dốc thấp
+    const bank = new THREE.Mesh(
+      new THREE.BoxGeometry(pondCfg.size.width + 2.8, 2.8, pondCfg.size.depth + 2.8),
+      new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 })
+    );
+    bank.position.y = -0.35;
+    group.add(bank);
+
+    const water = new THREE.Mesh(
+      new THREE.PlaneGeometry(pondCfg.size.width, pondCfg.size.depth),
+      new THREE.MeshStandardMaterial({
+        color: 0x0284c7,
+        emissive: 0x082f49,
+        roughness: 0.16,
+        metalness: 0.4,
+      })
+    );
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = 1.12;
+    group.add(water);
+    this.waterMeshes.push({ mesh: water, baseY: 1.12 });
+
+    this.farmRoot.add(group);
+  }
+
+  buildInfrastructure3D(infra) {
+    // Ao 1 nằm ngang & Ao 2 nằm dọc (bậc thang sườn đồi)
+    this.buildPond3D(infra.pond_1);
+    this.buildPond3D(infra.pond_2);
+
+    // Nhà kho & sân phơi
+    if (infra.warehouse) {
+      const wh = infra.warehouse;
+      const gy = this.getTerrainHeight(wh.center.x, wh.center.z);
+      const whGroup = new THREE.Group();
+      whGroup.position.set(wh.center.x, gy, wh.center.z);
+
+      const yard = new THREE.Mesh(
+        new THREE.BoxGeometry(wh.size.width + 3.5, 1.4, wh.size.depth + 3.5),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.88 })
+      );
+      yard.position.y = -0.25;
+      whGroup.add(yard);
+
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(9.6, 4.4, 7.2),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 })
+      );
+      body.position.set(0, 2.5, -1.5);
+      whGroup.add(body);
+
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(7.2, 2.8, 4),
+        new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.5 })
+      );
+      roof.position.set(0, 6.0, -1.5);
+      roof.rotation.y = Math.PI / 4;
+      roof.scale.set(1.12, 1, 0.88);
+      whGroup.add(roof);
+
+      this.farmRoot.add(whGroup);
+    }
+
+    // Cổng chính phía Nam (màu xanh lá nổi bật đúng hình vẽ tay)
+    if (infra.main_gate) {
+      const g = infra.main_gate;
+      const gy = this.getTerrainHeight(g.center.x, g.center.z);
+      const gateGroup = new THREE.Group();
+      gateGroup.position.set(g.center.x, gy, g.center.z);
+      gateGroup.rotation.y = g.rot_y || 0.42;
+
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.4 });
+      const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 4.4, 1.1), pillarMat);
+      leftPillar.position.set(-4.0, 2.2, 0);
+      const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 4.4, 1.1), pillarMat);
+      rightPillar.position.set(4.0, 2.2, 0);
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(9.2, 0.9, 0.7),
+        new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.4 })
+      );
+      bar.position.set(0, 4.3, 0);
+      gateGroup.add(leftPillar, rightPillar, bar);
+      this.farmRoot.add(gateGroup);
+    }
+  }
+
   buildGpsHtmlMarkers(vertices27) {
-    const highlightedEdges = new Set([1, 5, 9, 12, 18, 21, 22, 24, 25, 27]);
-    vertices27.forEach((v, idx) => {
+    vertices27.forEach(v => {
       const el = document.createElement('div');
       el.className = 'label-3d-vertex';
       el.textContent = String(v.id);
-      el.title = `Mốc ${v.id}: Cạnh tiếp theo ${v.edge_m}m (${v.note || ''})`;
+      el.title = `Mốc ${v.id} • Cao độ ~${Math.round(this.terrainConfig.base_elevation_m + this.getTerrainHeight(v.x, v.z))}m (${v.note || ''})`;
       this.labelsLayer.appendChild(el);
-      this.gpsMarkerEls.push({ el, pos3D: new THREE.Vector3(v.x, 4.1, v.z) });
-
-      if (highlightedEdges.has(v.id)) {
-        const nextV = vertices27[(idx + 1) % vertices27.length];
-        const edgeEl = document.createElement('div');
-        edgeEl.className = 'label-3d-edge';
-        edgeEl.textContent = `${String(v.edge_m).replace('.', ',')} m`;
-        this.labelsLayer.appendChild(edgeEl);
-        this.gpsMarkerEls.push({ el: edgeEl, pos3D: new THREE.Vector3((v.x + nextV.x) * 0.5, 3.2, (v.z + nextV.z) * 0.5) });
-      }
+      this.gpsMarkerEls.push({ el, pos3D: new THREE.Vector3(v.x, this.getTerrainHeight(v.x, v.z) + 3.0, v.z) });
     });
-
-    const v1 = vertices27.find(v => v.id === 1);
-    const v27 = vertices27.find(v => v.id === 27);
-    if (v1 && v27) {
-      const ref1El = document.createElement('div');
-      ref1El.className = 'label-3d-edge';
-      ref1El.style.background = 'rgba(16, 185, 129, 0.88)';
-      ref1El.style.color = '#fff';
-      ref1El.textContent = '57,44 m';
-      this.labelsLayer.appendChild(ref1El);
-      this.gpsMarkerEls.push({ el: ref1El, pos3D: new THREE.Vector3(v1.x * 0.5, 3.5, v1.z * 0.5) });
-
-      const ref27El = document.createElement('div');
-      ref27El.className = 'label-3d-edge';
-      ref27El.style.background = 'rgba(16, 185, 129, 0.88)';
-      ref27El.style.color = '#fff';
-      ref27El.textContent = '99,00 m';
-      this.labelsLayer.appendChild(ref27El);
-      this.gpsMarkerEls.push({ el: ref27El, pos3D: new THREE.Vector3(v27.x * 0.55, 3.5, v27.z * 0.55) });
-    }
     this.setGpsMarkersVisible(this.showGpsMarkers);
   }
 
   buildGpsSurvey3D(vertices27) {
     this.gpsGroup3D = new THREE.Group();
-    this.farmRoot.add(this.gpsGroup3D);
-
-    const pinGeo = new THREE.CylinderGeometry(0.35, 0.35, 2.2, 8);
+    const pinGeo = new THREE.CylinderGeometry(0.32, 0.32, 2.2, 6);
     const pinMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     vertices27.forEach(v => {
       const pin = new THREE.Mesh(pinGeo, pinMat);
-      pin.position.set(v.x, 2.8, v.z);
+      pin.position.set(v.x, this.getTerrainHeight(v.x, v.z) + 1.1, v.z);
       this.gpsGroup3D.add(pin);
     });
-
-    const ringMesh = new THREE.Mesh(
-      new THREE.RingGeometry(4.2, 5.0, 28),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
-    );
-    ringMesh.rotation.x = -Math.PI / 2;
-    ringMesh.position.set(0, 2.75, 0);
-    this.gpsGroup3D.add(ringMesh);
-
-    const v1 = vertices27.find(v => v.id === 1);
-    const v27 = vertices27.find(v => v.id === 27);
-    if (v1 && v27) {
-      const dashMat = new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 2.2, gapSize: 1.8 });
-      const l1 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 2.8, 0), new THREE.Vector3(v1.x, 2.8, v1.z)]), dashMat);
-      l1.computeLineDistances();
-      const l27 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 2.8, 0), new THREE.Vector3(v27.x, 2.8, v27.z)]), dashMat);
-      l27.computeLineDistances();
-      this.gpsGroup3D.add(l1, l27);
-    }
     this.gpsGroup3D.visible = this.showGpsMarkers;
+    this.farmRoot.add(this.gpsGroup3D);
   }
 
-  createOrUpdatePlotLabel(plot, centroid) {
+  createOrUpdatePlotLabel(plot, centroid, groundY) {
     const el = document.createElement('div');
     el.className = 'label-3d-plot';
     el.dataset.plotId = plot.id;
+    const elev = Math.round(plot.elevation_m || (this.terrainConfig.base_elevation_m + groundY));
     el.innerHTML = `
       <div class="lbl-top">
         <span class="status-dot ${plot.status}"></span>
-        <span>${plot.code} • ${plot.name}</span>
+        <span>${plot.name}</span>
       </div>
-      <div class="lbl-sub">${plot.area_ha} ha • ${plot.tree_count + (plot.intercrop_count || 0)} cây • Ẩm ${plot.moisture_percent}%</div>
+      <div class="lbl-sub">${plot.area_ha} ha • ${plot.tree_count} cây • ${elev}m (dốc ${plot.slope_percent || 11}%)</div>
     `;
     el.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -811,13 +1064,26 @@ export class Farm3DEngine {
     this.labelsLayer.appendChild(el);
     this.plotLabelEls.set(plot.id, {
       el,
-      pos3D: new THREE.Vector3(centroid.x, 7.6, centroid.z),
+      pos3D: new THREE.Vector3(centroid.x, groundY + 7.2, centroid.z),
     });
   }
 
-  createInfraLabel(text, pos3D) {
+  createInfraLabel(text, pos3D, kind = 'default') {
     const el = document.createElement('div');
     el.className = 'label-3d-infra';
+    if (kind === 'gate') {
+      el.style.background = 'rgba(20, 83, 45, 0.92)';
+      el.style.borderColor = '#4ade80';
+      el.style.color = '#dcfce7';
+    } else if (kind === 'sold') {
+      el.style.background = 'rgba(69, 10, 10, 0.9)';
+      el.style.borderColor = '#f87171';
+      el.style.color = '#fecaca';
+    } else if (kind === 'areca') {
+      el.style.background = 'rgba(15, 38, 25, 0.9)';
+      el.style.borderColor = '#22c55e';
+      el.style.color = '#bbf7d0';
+    }
     el.textContent = text;
     this.labelsLayer.appendChild(el);
     this.infraLabelEls.push({ el, pos3D });
@@ -840,6 +1106,8 @@ export class Farm3DEngine {
     this.plotLabelEls.clear();
     this.infraLabelEls = [];
     this.gpsMarkerEls = [];
+    this.landmarkLabelEls = [];
+    this.waterMeshes = [];
     if (this.labelsLayer) {
       this.labelsLayer.innerHTML = '';
     }
@@ -852,10 +1120,8 @@ export class Farm3DEngine {
       const plot = mesh.userData.plotData;
       const st = STATUS_STYLE[plot.status] || STATUS_STYLE.HEALTHY;
       if (id === plotId) {
-        mesh.position.y = 2.45;
         mesh.material.emissive.setHex(0x1f6f50);
       } else {
-        mesh.position.y = 1.85;
         mesh.material.emissive.setHex(st.emissive);
       }
     });
@@ -864,20 +1130,20 @@ export class Farm3DEngine {
       el.classList.toggle('selected', id === plotId);
     });
 
-    // Mở Drawer chi tiết ngay từ dữ liệu plotsDataMap (độc lập hoàn toàn với WebGL)
     if (plotId && this.plotsDataMap.has(plotId)) {
       const plotData = this.plotsDataMap.get(plotId);
       if (flyTo) {
         const c = getPolygonCentroid(plotData.polygon_xz);
+        const gy = this.getTerrainHeight(c.x, c.z);
         if (this.webglReady) {
           this.tweenCamera(
-            new THREE.Vector3(c.x - 14, 95, c.z + 92),
-            new THREE.Vector3(c.x, 2, c.z)
+            new THREE.Vector3(c.x + 65, gy + 85, c.z + 100),
+            new THREE.Vector3(c.x, gy + 2, c.z)
           );
         } else {
           this.fbCamera.targetPanX = c.x * 0.45;
           this.fbCamera.targetPanZ = c.z * 0.45;
-          this.fbCamera.targetZoom = 1.28;
+          this.fbCamera.targetZoom = 1.24;
         }
       }
       this.onSelectPlot(plotData);
@@ -892,23 +1158,35 @@ export class Farm3DEngine {
     this.viewMode = mode;
     if (mode === 'TOP') {
       if (this.webglReady) {
-        this.tweenCamera(new THREE.Vector3(-4, 285, 0.2), new THREE.Vector3(-4, 0, -6));
+        this.tweenCamera(new THREE.Vector3(-4, 345, 0.2), new THREE.Vector3(-4, 8, -14));
       } else {
         this.fbCamera.targetYaw = 0;
         this.fbCamera.targetPitch = 1.56;
-        this.fbCamera.targetZoom = 1.02;
+        this.fbCamera.targetZoom = 0.78;
         this.fbCamera.targetPanX = -4;
-        this.fbCamera.targetPanZ = -4;
+        this.fbCamera.targetPanZ = -18;
+      }
+    } else if (mode === 'SLOPE') {
+      // Mặt cắt ngang sườn đồi từ phía Đông nhìn thẳng sang Tây để thấy rõ độ dốc từ đỉnh Bắc xuống Cổng Nam
+      if (this.webglReady) {
+        this.tweenCamera(new THREE.Vector3(265, 58, 12), new THREE.Vector3(-10, 12, -8));
+      } else {
+        this.fbCamera.targetYaw = 1.38;
+        this.fbCamera.targetPitch = 0.24;
+        this.fbCamera.targetZoom = 0.80;
+        this.fbCamera.targetPanX = -6;
+        this.fbCamera.targetPanZ = -8;
       }
     } else {
+      // Góc nghiêng 3D mặc định thấy rõ cả mặt bằng lẫn độ dốc đồi
       if (this.webglReady) {
-        this.tweenCamera(new THREE.Vector3(-18, 185, 205), new THREE.Vector3(-5, 0, -6));
+        this.tweenCamera(new THREE.Vector3(155, 148, 215), new THREE.Vector3(-10, 12, -8));
       } else {
-        this.fbCamera.targetYaw = 0.08;
-        this.fbCamera.targetPitch = 0.74;
-        this.fbCamera.targetZoom = 1.0;
+        this.fbCamera.targetYaw = 0.22;
+        this.fbCamera.targetPitch = 0.68;
+        this.fbCamera.targetZoom = 0.86;
         this.fbCamera.targetPanX = -4;
-        this.fbCamera.targetPanZ = -4;
+        this.fbCamera.targetPanZ = -10;
       }
     }
   }
@@ -925,12 +1203,20 @@ export class Farm3DEngine {
     });
   }
 
+  setContoursVisible(visible) {
+    this.showContours = visible;
+    if (this.contourGroup3D) this.contourGroup3D.visible = visible;
+  }
+
   setPlotLabelsVisible(visible) {
     this.showPlotLabels = visible;
     this.plotLabelEls.forEach(({ el }) => {
       el.style.display = visible ? '' : 'none';
     });
     this.infraLabelEls.forEach(({ el }) => {
+      el.style.display = visible ? '' : 'none';
+    });
+    this.landmarkLabelEls.forEach(({ el }) => {
       el.style.display = visible ? '' : 'none';
     });
   }
@@ -988,7 +1274,7 @@ export class Farm3DEngine {
     if (!this.container) return;
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
-    if (w < 120 || h < 120) return; // Tránh cấp phát framebuffer 0x0 gây mất ngữ cảnh WebGL
+    if (w < 120 || h < 120) return;
 
     if (this.webglReady && this.renderer && this.camera) {
       this.camera.aspect = w / h;
@@ -1006,7 +1292,6 @@ export class Farm3DEngine {
     const w = this.fallbackCanvas.width;
     const h = this.fallbackCanvas.height;
 
-    // Nội suy camera mượt
     const c = this.fbCamera;
     c.yaw += (c.targetYaw - c.yaw) * 0.12;
     c.pitch += (c.targetPitch - c.pitch) * 0.12;
@@ -1016,164 +1301,214 @@ export class Farm3DEngine {
 
     ctx.clearRect(0, 0, w, h);
 
-    // Lưới tỷ lệ 2.5D
+    // 1. Lưới chân đồi đáy (cao độ 0m -> dễ nhận ra sườn đồi dốc lên cao)
     ctx.strokeStyle = 'rgba(16, 185, 129, 0.08)';
     ctx.lineWidth = 1;
-    for (let g = -140; g <= 140; g += 20) {
-      const a = this.projectFallbackPoint(g, 0, -140, w, h);
-      const b = this.projectFallbackPoint(g, 0, 140, w, h);
+    for (let g = -130; g <= 130; g += 26) {
+      const a = this.projectFallbackPoint(g, -2, -130, w, h);
+      const b = this.projectFallbackPoint(g, -2, 130, w, h);
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-      const c1 = this.projectFallbackPoint(-140, 0, g, w, h);
-      const d1 = this.projectFallbackPoint(140, 0, g, w, h);
+      const c1 = this.projectFallbackPoint(-130, -2, g, w, h);
+      const d1 = this.projectFallbackPoint(130, -2, g, w, h);
       ctx.beginPath(); ctx.moveTo(c1.x, c1.y); ctx.lineTo(d1.x, d1.y); ctx.stroke();
     }
 
     if (!this.rawFarmData) return;
-    const v27 = this.rawFarmData.boundary_vertices_27 || [];
     const plots = this.rawFarmData.plots || [];
+    const activeBoundary = this.rawFarmData.active_boundary_xz || [];
+    const soldZone = this.rawFarmData.excluded_sold_zone || null;
+    const paths = this.rawFarmData.internal_paths || [];
     const infra = this.rawFarmData.infrastructure_3d || {};
 
-    // 1. Đường giao thông bao quanh Tây & Nam
+    // 2. Đường giao thông ngoài (Tây & Nam)
     const roadPts = [[-99, -95], [-97, -45], [-103, 10], [-107, 31], [-82, 72], [-59, 106], [-34, 118], [-4, 114], [18, 104], [63, 97], [106, 90]];
     ctx.beginPath();
     roadPts.forEach(([rx, rz], idx) => {
-      const p = this.projectFallbackPoint(rx, 0.1, rz, w, h);
-      if (idx === 0) ctx.moveTo(p.x, p.y);
-      else ctx.lineTo(p.x, p.y);
+      const p = this.projectFallbackPoint(rx, this.getTerrainHeight(rx, rz), rz, w, h);
+      if (idx === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
     });
     ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 14 * c.zoom;
+    ctx.lineWidth = 12 * c.zoom;
     ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
     ctx.stroke();
 
-    // 2. Nền đất đỏ Bazan 27 mốc GPS
-    if (v27.length >= 3) {
+    // 3. Vẽ vách sườn đồi dưới ranh cam để thấy rõ khối đồi nghiêng 3D
+    if (activeBoundary.length >= 3) {
       ctx.beginPath();
-      v27.forEach((v, idx) => {
-        const p = this.projectFallbackPoint(v.x, 1.5, v.z, w, h);
-        if (idx === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
+      activeBoundary.forEach(([bx, bz], i) => {
+        const p = this.projectFallbackPoint(bx, -2.5, bz, w, h);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
       });
       ctx.closePath();
-      ctx.fillStyle = '#522b1d';
+      ctx.fillStyle = 'rgba(42, 24, 16, 0.72)';
       ctx.fill();
-      ctx.strokeStyle = '#f87171';
-      ctx.lineWidth = 2.2;
+    }
+
+    // 4. Vùng đất trống đã múc bỏ, đã bán (Tây Nam)
+    if (soldZone?.polygon_xz?.length >= 3) {
+      ctx.beginPath();
+      soldZone.polygon_xz.forEach(([sx, sz], i) => {
+        const p = this.projectFallbackPoint(sx, this.getTerrainHeight(sx, sz), sz, w, h);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(68, 64, 60, 0.85)';
+      ctx.fill();
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2;
       ctx.stroke();
     }
 
-    // 3. Vẽ 5 Lô đất nổi khối 2.5D + Cây trồng
-    plots.forEach(plot => {
+    // 5. Vẽ 3 phân khu cà phê bám địa hình dốc (sort theo độ sâu để khu gần che khu xa)
+    const sortedPlots = [...plots].sort((a, b) => {
+      const ca = getPolygonCentroid(a.polygon_xz);
+      const cb = getPolygonCentroid(b.polygon_xz);
+      return this.projectFallbackPoint(ca.x, 0, ca.z, w, h).depth - this.projectFallbackPoint(cb.x, 0, cb.z, w, h).depth;
+    });
+
+    sortedPlots.forEach(plot => {
       const poly = plot.polygon_xz || [];
       if (poly.length < 3) return;
       const st = STATUS_STYLE[plot.status] || STATUS_STYLE.HEALTHY;
       const isSelected = plot.id === this.selectedPlotId;
-      const elev = isSelected ? 4.2 : 2.6;
 
-      // Đế khối 3D
       ctx.beginPath();
-      poly.forEach(([px, pz], idx) => {
-        const p = this.projectFallbackPoint(px, 1.2, pz, w, h);
-        if (idx === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
+      poly.forEach(([px, pz], i) => {
+        const p = this.projectFallbackPoint(px, this.getTerrainHeight(px, pz) + 0.3, pz, w, h);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
       });
       ctx.closePath();
-      ctx.fillStyle = st.hexSide;
-      ctx.fill();
-
-      // Mặt lô đất
-      ctx.beginPath();
-      poly.forEach(([px, pz], idx) => {
-        const p = this.projectFallbackPoint(px, elev, pz, w, h);
-        if (idx === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
-      });
-      ctx.closePath();
-
-      if (plot.status === 'PEST_ALERT' && !isSelected) {
-        const pulse = 0.72 + Math.sin(elapsed * 4.5) * 0.22;
-        ctx.fillStyle = `rgba(185, 28, 28, ${pulse})`;
-      } else {
-        ctx.fillStyle = isSelected ? '#15803d' : st.hexFill;
-      }
+      ctx.fillStyle = isSelected ? '#15803d' : st.hexFill;
       ctx.fill();
       ctx.strokeStyle = isSelected ? '#ffffff' : st.hexStroke;
-      ctx.lineWidth = isSelected ? 2.8 : 1.6;
+      ctx.lineWidth = isSelected ? 2.6 : 1.6;
       ctx.stroke();
+    });
 
-      // Cây trồng 2.5D trên lô
-      const treePts = this.plotCropPoints.get(plot.id) || [];
-      treePts.forEach(([tx, tz], idx) => {
-        const base = this.projectFallbackPoint(tx, elev, tz, w, h);
-        const top = this.projectFallbackPoint(tx, elev + (plot.crop_type === 'PEPPER' ? 3.8 : 2.4), tz, w, h);
+    // 6. Đường đồng mức (Contour Lines)
+    if (this.showContours && activeBoundary.length >= 3) {
+      ctx.strokeStyle = 'rgba(253, 230, 138, 0.42)';
+      ctx.lineWidth = 1.2;
+      for (let level = 0; level <= 27; level += 3) {
         ctx.beginPath();
-        ctx.moveTo(base.x, base.y);
-        ctx.lineTo(top.x, top.y);
-        ctx.strokeStyle = '#451a03';
-        ctx.lineWidth = 1.6 * c.zoom;
+        let started = false;
+        for (let x = -105; x <= 98; x += 6) {
+          let lo = -120, hi = 108;
+          for (let iter = 0; iter < 7; iter++) {
+            const mid = (lo + hi) * 0.5;
+            if (this.rawHillHeight(x, mid) > level) lo = mid;
+            else hi = mid;
+          }
+          const z = (lo + hi) * 0.5;
+          if (pointInPolygon(x, z, activeBoundary)) {
+            const p = this.projectFallbackPoint(x, this.getTerrainHeight(x, z) + 0.5, z, w, h);
+            if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+            else ctx.lineTo(p.x, p.y);
+          } else {
+            started = false;
+          }
+        }
         ctx.stroke();
+      }
+    }
 
-        ctx.beginPath();
-        ctx.arc(top.x, top.y, (plot.crop_type === 'PEPPER' ? 2.3 : 3.2) * c.zoom, 0, Math.PI * 2);
-        ctx.fillStyle = plot.crop_type === 'PEPPER' ? '#065f46' : (idx % 6 === 0 && plot.crop_type === 'INTERCROP' ? '#047857' : '#22c55e');
-        ctx.fill();
+    // 7. Các tuyến lối đi nội bộ đúng màu bản vẽ tay
+    paths.forEach(path => {
+      ctx.beginPath();
+      (path.points_xz || []).forEach(([px, pz], i) => {
+        const p = this.projectFallbackPoint(px, this.getTerrainHeight(px, pz) + 0.6, pz, w, h);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      });
+      ctx.strokeStyle = path.color || '#3b82f6';
+      ctx.lineWidth = 4.2 * c.zoom;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    });
+
+    // 8. Cây cà phê phân biệt rõ độ tuổi
+    sortedPlots.forEach(plot => {
+      const isOld = plot.crop_type === 'COFFEE_OLD';
+      const isYoung = plot.crop_type === 'COFFEE_YOUNG';
+      const treeH = isOld ? 3.2 : (isYoung ? 1.5 : 2.3);
+      const r = isOld ? 3.3 : (isYoung ? 1.8 : 2.6);
+      const fill = isOld ? '#14532d' : (isYoung ? '#4ade80' : '#16a34a');
+
+      (this.plotCropPoints.get(plot.id) || []).forEach(([tx, tz]) => {
+        const gy = this.getTerrainHeight(tx, tz) + 0.3;
+        const base = this.projectFallbackPoint(tx, gy, tz, w, h);
+        const top = this.projectFallbackPoint(tx, gy + treeH, tz, w, h);
+        ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y);
+        ctx.strokeStyle = '#451a03'; ctx.lineWidth = 1.4 * c.zoom; ctx.stroke();
+        ctx.beginPath(); ctx.arc(top.x, top.y, r * c.zoom, 0, Math.PI * 2);
+        ctx.fillStyle = fill; ctx.fill();
       });
     });
 
-    // 4. Hồ chứa nước trung tâm & Nhà kho
-    const pond = infra.pond || { center: { x: -19, z: -14 }, size: { width: 22, depth: 18 } };
-    const pw = pond.size.width * 0.5, pd = pond.size.depth * 0.5;
-    const pondCorners = [
-      [pond.center.x - pw, pond.center.z - pd],
-      [pond.center.x + pw, pond.center.z - pd],
-      [pond.center.x + pw, pond.center.z + pd],
-      [pond.center.x - pw, pond.center.z + pd],
-    ];
-    ctx.beginPath();
-    pondCorners.forEach(([px, pz], i) => {
-      const p = this.projectFallbackPoint(px, 2.3, pz, w, h);
-      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    // 9. Hàng cau dọc bên trái lối đi chính
+    this.arecaPoints.forEach(([ax, az]) => {
+      const gy = this.getTerrainHeight(ax, az) + 0.3;
+      const base = this.projectFallbackPoint(ax, gy, az, w, h);
+      const top = this.projectFallbackPoint(ax, gy + 6.8, az, w, h);
+      ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y);
+      ctx.strokeStyle = '#d6d3d1'; ctx.lineWidth = 2 * c.zoom; ctx.stroke();
+      ctx.beginPath(); ctx.arc(top.x, top.y, 3.2 * c.zoom, 0, Math.PI * 2);
+      ctx.fillStyle = '#22c55e'; ctx.fill();
     });
-    ctx.closePath();
-    ctx.fillStyle = '#0284c7';
-    ctx.fill();
-    ctx.strokeStyle = '#7dd3fc';
-    ctx.lineWidth = 2;
-    ctx.stroke();
 
-    const wh = infra.warehouse || { center: { x: -6, z: 26 }, size: { width: 16, depth: 18 } };
-    const ww = wh.size.width * 0.5, wd = wh.size.depth * 0.5;
-    const whCorners = [
-      [wh.center.x - ww, wh.center.z - wd],
-      [wh.center.x + ww, wh.center.z - wd],
-      [wh.center.x + ww, wh.center.z + wd],
-      [wh.center.x - ww, wh.center.z + wd],
-    ];
-    ctx.beginPath();
-    whCorners.forEach(([px, pz], i) => {
-      const p = this.projectFallbackPoint(px, 3.8, pz, w, h);
-      if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-    });
-    ctx.closePath();
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fill();
-    ctx.strokeStyle = '#10b981';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    // 10. Ao 1 nằm ngang & Ao 2 nằm dọc
+    const drawPond = (pond) => {
+      if (!pond) return;
+      const cx = pond.center.x, cz = pond.center.z;
+      const pw = pond.size.width * 0.5, pd = pond.size.depth * 0.5;
+      const rot = pond.rot_y || 0;
+      const cosR = Math.cos(rot), sinR = Math.sin(rot);
+      const gy = this.getTerrainHeight(cx, cz) + 0.8 + Math.sin(elapsed * 2) * 0.04;
+      const corners = [[-pw, -pd], [pw, -pd], [pw, pd], [-pw, pd]].map(([dx, dz]) => {
+        const wx = cx + dx * cosR - dz * sinR;
+        const wz = cz + dx * sinR + dz * cosR;
+        return this.projectFallbackPoint(wx, gy, wz, w, h);
+      });
+      ctx.beginPath();
+      corners.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.closePath();
+      ctx.fillStyle = '#0284c7'; ctx.fill();
+      ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 2; ctx.stroke();
+    };
+    drawPond(infra.pond_1);
+    drawPond(infra.pond_2);
 
-    // 5. Đường gióng tâm ngắm GPS (57,44m & 99,00m)
-    if (this.showGpsMarkers && v27.length >= 27) {
-      const centerP = this.projectFallbackPoint(0, 3.0, 0, w, h);
-      const p1 = this.projectFallbackPoint(v27[0].x, 3.0, v27[0].z, w, h);
-      const p27 = this.projectFallbackPoint(v27[26].x, 3.0, v27[26].z, w, h);
-      ctx.save();
-      ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(centerP.x, centerP.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(centerP.x, centerP.y); ctx.lineTo(p27.x, p27.y); ctx.stroke();
-      ctx.restore();
+    // 11. Nhà kho
+    if (infra.warehouse) {
+      const wh = infra.warehouse;
+      const gy = this.getTerrainHeight(wh.center.x, wh.center.z) + 1.5;
+      const p = this.projectFallbackPoint(wh.center.x, gy, wh.center.z, w, h);
+      ctx.fillStyle = '#2563eb';
+      ctx.strokeStyle = '#93c5fd';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.rect(p.x - 10 * c.zoom, p.y - 8 * c.zoom, 20 * c.zoom, 14 * c.zoom);
+      ctx.fill(); ctx.stroke();
+    }
+
+    // 12. Cổng chính
+    if (infra.main_gate) {
+      const g = infra.main_gate;
+      const p = this.projectFallbackPoint(g.center.x, this.getTerrainHeight(g.center.x, g.center.z) + 1.8, g.center.z, w, h);
+      ctx.strokeStyle = '#22c55e';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(p.x - 9 * c.zoom, p.y); ctx.lineTo(p.x + 9 * c.zoom, p.y); ctx.stroke();
+    }
+
+    // 13. Viền cam ranh giới chính
+    if (activeBoundary.length >= 3) {
+      ctx.beginPath();
+      activeBoundary.forEach(([bx, bz], i) => {
+        const p = this.projectFallbackPoint(bx, this.getTerrainHeight(bx, bz) + 0.85, bz, w, h);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      });
+      ctx.closePath();
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
     }
   }
 
@@ -1206,25 +1541,25 @@ export class Farm3DEngine {
     if (this.showPlotLabels) {
       this.plotLabelEls.forEach(({ el, pos3D }) => projectToScreen(pos3D, el));
       this.infraLabelEls.forEach(({ el, pos3D }) => projectToScreen(pos3D, el));
+      this.landmarkLabelEls.forEach(({ el, pos3D }) => projectToScreen(pos3D, el));
     }
-
     if (this.showGpsMarkers) {
       this.gpsMarkerEls.forEach(({ el, pos3D }) => projectToScreen(pos3D, el));
     }
   }
 
   exposeState(treeCount) {
-    if (typeof treeCount === 'number') {
-      this._lastTreeCount = treeCount;
-    }
+    if (typeof treeCount === 'number') this._lastTreeCount = treeCount;
     window.__FARM3D_STATE__ = {
+      mapVersion: 'v2.0_hillside',
       webglReady: this.webglReady,
-      renderEngine: this.webglReady ? 'THREE_WEBGL' : 'CANVAS_25D_FALLBACK',
+      renderEngine: this.webglReady ? 'THREE_WEBGL_HILLSIDE' : 'CANVAS_25D_HILLSIDE',
       renderedPlotsCount: this.plotsDataMap.size,
       treeInstancesCount: this._lastTreeCount || 0,
+      arecaCount: this.arecaPoints.length,
+      showContours: this.showContours,
       selectedPlotId: this.selectedPlotId,
       viewMode: this.viewMode,
-      showGpsMarkers: this.showGpsMarkers,
     };
   }
 
@@ -1249,9 +1584,9 @@ export class Farm3DEngine {
         }
       });
 
-      if (this.waterMesh) {
-        this.waterMesh.position.y = 0.73 + Math.sin(elapsed * 2.0) * 0.03;
-      }
+      this.waterMeshes.forEach((w, idx) => {
+        w.mesh.position.y = w.baseY + Math.sin(elapsed * 2.0 + idx) * 0.03;
+      });
 
       this.controls.update();
       this.renderer.render(this.scene, this.camera);

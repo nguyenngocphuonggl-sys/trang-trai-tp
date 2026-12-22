@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hệ Thống Quản Lý Trang Trại Thông Minh 3D — Cà Phê & Hồ Tiêu</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=1.3" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=2.1" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -25,12 +25,12 @@
           <div class="brand-icon">🌿</div>
           <div>
             <div class="brand-title">AgriTwin 3D</div>
-            <div class="brand-sub">Quản Lý Cà Phê • Tiêu • Xen Canh</div>
+            <div class="brand-sub">Trang Trại Cà Phê Đồi Dốc</div>
           </div>
         </div>
         <div class="gps-pill" title="Tọa độ đo đạc thực địa từ bản đồ GPS">
-          <span>📍 12.4399°N, 107.8302°E</span>
-          <strong id="sidebar-total-area">3.12 ha</strong>
+          <span>📍 Cổng Trời View • Đắk Nông</span>
+          <strong id="sidebar-total-area">2.87 ha</strong>
         </div>
       </div>
 
@@ -41,8 +41,8 @@
           <span class="nav-badge">3D</span>
         </button>
         <button class="nav-btn" data-tab="tab-plots" id="nav-plots">
-          <span class="nav-btn-left"><span class="nav-icon">🌱</span><span>Lô Đất & Cây Trồng</span></span>
-          <span class="nav-badge" id="badge-plots-count">5</span>
+          <span class="nav-btn-left"><span class="nav-icon">🌱</span><span>Khu Cà &amp; Cây Trồng</span></span>
+          <span class="nav-badge" id="badge-plots-count">3</span>
         </button>
 
         <div class="nav-section-label">Nghiệp Vụ Canh Tác</div>
@@ -67,7 +67,7 @@
 
       <div class="sidebar-footer">
         <button class="btn-map-ref" id="btn-open-gps-photo">
-          🛰️ Đối chiếu Ảnh GPS 27 Mốc Gốc
+          🛰️ Đối chiếu Bản đồ Vẽ tay &amp; GPS
         </button>
       </div>
     </aside>
@@ -80,7 +80,7 @@
           <h1 id="page-heading">Bản Sao Số 3D Trang Trại & Điều Hành Trực Quan</h1>
           <div class="topbar-subtitle">
             <span class="live-dot"></span>
-            <span id="farm-subtitle">Đất đỏ Bazan Đắk Nông • Chu vi 706,1 m (27 mốc GPS) • Đồng bộ thời gian thực</span>
+            <span id="farm-subtitle">Địa hình đồi dốc (684m → 711m, dốc ~11,8%) • 3 Khu cà • Ao 1 ngang &amp; Ao 2 dọc • Hàng cau</span>
           </div>
         </div>
 
@@ -145,9 +145,11 @@
             <!-- Top-left 3D Controls & Status Legend -->
             <div class="hud-top-left">
               <div class="hud-toolbar">
-                <button class="hud-btn active" id="btn-view-iso">🧊 Góc nghiêng 3D</button>
-                <button class="hud-btn" id="btn-view-top">🛰️ Nhìn từ trên cao (2D/GPS)</button>
-                <button class="hud-btn active" id="btn-toggle-gps">📍 27 Mốc đo GPS</button>
+                <button class="hud-btn active" id="btn-view-iso">🧊 Góc nghiêng đồi 3D</button>
+                <button class="hud-btn" id="btn-view-slope">⛰️ Mặt cắt dốc đồi</button>
+                <button class="hud-btn" id="btn-view-top">🛰️ Trên cao (2D/GPS)</button>
+                <button class="hud-btn active" id="btn-toggle-contours">📐 Đường đồng mức</button>
+                <button class="hud-btn" id="btn-toggle-gps">📍 27 Mốc đo GPS</button>
                 <button class="hud-btn active" id="btn-toggle-labels">🏷️ Nhãn lô đất</button>
               </div>
               <div class="hud-legend">
@@ -782,31 +784,32 @@
   <div class="modal-backdrop" id="modal-gps-photo">
     <div class="modal-card wide">
       <div class="modal-header">
-        <h3>🛰️ Đối Chiếu Bản Đồ Đo Đạc Vệ Tinh Gốc (27 Mốc Ranh Giới GPS)</h3>
+        <h3>🛰️ Đối Chiếu Bản Đồ Vẽ Tay Thực Địa &amp; Đo Đạc GPS 27 Mốc</h3>
         <button class="drawer-close" data-close-modal="modal-gps-photo">✕</button>
       </div>
       <div class="modal-body">
         <div class="grid-2" style="align-items:start;">
           <div>
-            <img src="/static/assets/farm_aerial_map.jpg" alt="Bản đồ đo đạc GPS gốc" style="width:100%;border-radius:10px;border:1px solid var(--border-strong);" />
+            <div style="font-size:12px;font-weight:700;color:var(--emerald-400);margin-bottom:6px;">Bản đồ phân khu vẽ tay (v2.0 — đã đồng bộ 3D đồi dốc)</div>
+            <img src="/static/assets/farm_annotated_map.jpg" alt="Bản đồ vẽ tay thực địa" style="width:100%;border-radius:10px;border:1px solid var(--border-strong);" />
           </div>
           <div>
-            <h4 style="margin-bottom:8px;color:var(--emerald-400);">Thông Số Giải Thửa Đã Đồng Bộ Lên Mô Hình 3D</h4>
-            <p style="font-size:12.5px;color:#d1fae5;margin-bottom:10px;">
-              • Tọa độ GPS: <strong>Lat 12.439884° — Lng 107.830175°</strong><br/>
-              • Tổng số đỉnh đa giác: <strong>27 mốc khép kín</strong> (Chu vi <strong>~706,1 m</strong>)<br/>
-              • Góc khuyết chữ V phía Nam: <strong>Mốc 2 → 1 (60,12 m)</strong> &amp; <strong>Mốc 27 → 1 (54,46 m)</strong><br/>
-              • Khoảng cách từ Tâm ngắm đến Mốc 1: <strong>57,44 m</strong>; đến Mốc 27: <strong>99,00 m</strong>
+            <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">Bản đồ đo đạc 27 mốc GPS gốc (Đỉnh Bắc 711m → Cổng Nam 684m)</div>
+            <img src="/static/assets/farm_aerial_map.jpg" alt="Bản đồ đo đạc GPS gốc" style="width:100%;border-radius:10px;border:1px solid var(--border-subtle);" />
+            <p style="font-size:12px;color:#d1fae5;margin-top:8px;">
+              • <strong>3 khu đang canh tác:</strong> Khu cà già (lâu năm), Khu cà trung (&lt;10 năm), Khu cà nhỏ (&lt;6 năm).<br/>
+              • <strong>Đã loại trừ:</strong> Đất trống đã múc bỏ, đã bán (góc Tây Nam viền đỏ ~0,25 ha).<br/>
+              • <strong>Hạ tầng đồi dốc:</strong> Ao 1 nằm ngang, Ao 2 nằm dọc (cao hơn, tự chảy), Hàng cau bên trái lối đi chính, Nhà kho &amp; Cổng chính.
             </p>
-            <div class="data-table-wrap" style="max-height:330px;overflow-y:auto;">
-              <table class="data-table">
-                <thead>
-                  <tr><th>Mốc</th><th>Tọa độ (X, Z)</th><th>Cạnh kế</th><th>Ghi chú thực địa</th></tr>
-                </thead>
-                <tbody id="gps-vertices-tbody"></tbody>
-              </table>
-            </div>
           </div>
+        </div>
+        <div class="data-table-wrap" style="max-height:220px;overflow-y:auto;margin-top:10px;">
+          <table class="data-table">
+            <thead>
+              <tr><th>Mốc</th><th>Tọa độ (X, Z)</th><th>Cạnh kế</th><th>Ghi chú thực địa</th></tr>
+            </thead>
+            <tbody id="gps-vertices-tbody"></tbody>
+          </table>
         </div>
       </div>
     </div>
@@ -816,6 +819,6 @@
   <div class="toast-container" id="toast-container"></div>
 
   <!-- Main Application Controller -->
-  <script type="module" src="/static/js/app.js?v=1.1"></script>
+  <script type="module" src="/static/js/app.js?v=2.1"></script>
 </body>
 </html>

@@ -22,7 +22,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from seed_data import (
+    ACTIVE_BOUNDARY_XZ,
+    ARECA_ROW,
     BOUNDARY_VERTICES_27,
+    EXCLUDED_SOLD_ZONE,
     FARM_META,
     INFRASTRUCTURE_3D,
     INITIAL_CARE_LOGS,
@@ -30,6 +33,10 @@ from seed_data import (
     INITIAL_PEST_REPORTS,
     INITIAL_PLOTS,
     INITIAL_SUPPLIES,
+    INTERNAL_PATHS,
+    LANDMARKS,
+    MAP_VERSION,
+    TERRAIN_CONFIG,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -96,6 +103,8 @@ def init_database() -> None:
                 status TEXT NOT NULL DEFAULT 'HEALTHY',
                 moisture_percent REAL DEFAULT 65.0,
                 soil_ph REAL DEFAULT 5.8,
+                elevation_m REAL DEFAULT 695.0,
+                slope_percent REAL DEFAULT 11.0,
                 irrigation_mode TEXT DEFAULT '',
                 notes TEXT DEFAULT '',
                 polygon_xz_json TEXT NOT NULL
@@ -178,20 +187,42 @@ def init_database() -> None:
             """
         )
 
-        existing_count = conn.execute("SELECT COUNT(*) AS cnt FROM plots").fetchone()["cnt"]
-        if existing_count == 0:
+        # Đảm bảo cột elevation_m và slope_percent tồn tại nếu DB cũ từ v1.x
+        plot_cols = {r["name"] for r in conn.execute("PRAGMA table_info(plots)").fetchall()}
+        if "elevation_m" not in plot_cols:
+            conn.execute("ALTER TABLE plots ADD COLUMN elevation_m REAL DEFAULT 695.0;")
+        if "slope_percent" not in plot_cols:
+            conn.execute("ALTER TABLE plots ADD COLUMN slope_percent REAL DEFAULT 11.0;")
+
+        existing_ids = {r["id"] for r in conn.execute("SELECT id FROM plots").fetchall()}
+        if not existing_ids:
             seed_initial_data(conn)
+        elif "LOT-CF-01" in existing_ids and "LOT-CF-GIA" not in existing_ids:
+            # Tự động nâng cấp từ bản đồ mẫu v1.x (5 lô) lên bản đồ vẽ tay v2.0 (đồi dốc, 3 khu cà, 2 ao, hàng cau)
+            conn.execute("DELETE FROM soil_history")
+            conn.execute("DELETE FROM care_logs")
+            conn.execute("DELETE FROM harvests")
+            conn.execute("DELETE FROM pest_reports")
+            conn.execute("DELETE FROM supplies")
+            conn.execute("DELETE FROM plots")
+            seed_initial_data(conn, snapshot_tag="v2.0_2026-12-22_hillside", snapshot_note="Cập nhật bản đồ vẽ tay thực địa v2.0 (đồi dốc, 3 khu cà, Ao 1 ngang, Ao 2 dọc, hàng cau, cổng chính & đất đã bán)", update_changelog=True)
 
 
-def seed_initial_data(conn: sqlite3.Connection) -> None:
+def seed_initial_data(
+    conn: sqlite3.Connection,
+    snapshot_tag: str = "v2.0_2026-12-22_hillside",
+    snapshot_note: str = "Khởi tạo dữ liệu nền trang trại đồi dốc v2.0 (bản đồ vẽ tay thực địa)",
+    update_changelog: bool = False,
+) -> None:
     for p in INITIAL_PLOTS:
         conn.execute(
             """
             INSERT INTO plots (
                 id, code, name, crop_type, variety, intercrop_variety,
                 area_m2, planted_year, tree_count, intercrop_count,
-                status, moisture_percent, soil_ph, irrigation_mode, notes, polygon_xz_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                status, moisture_percent, soil_ph, elevation_m, slope_percent,
+                irrigation_mode, notes, polygon_xz_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 p["id"],
@@ -207,6 +238,8 @@ def seed_initial_data(conn: sqlite3.Connection) -> None:
                 p["status"],
                 p["moisture_percent"],
                 p["soil_ph"],
+                p.get("elevation_m", 695.0),
+                p.get("slope_percent", 11.0),
                 p.get("irrigation_mode", ""),
                 p.get("notes", ""),
                 json.dumps(p["polygon_xz"], ensure_ascii=False),
@@ -308,13 +341,13 @@ def seed_initial_data(conn: sqlite3.Connection) -> None:
             ),
         )
 
-    # Tạo bản Snapshot gốc v1.0_2026-12-22 ngay khi khởi tạo
+    # Tạo bản Snapshot nền v2.0 ngay khi khởi tạo / nâng cấp
     export_snapshot_internal(
         conn,
-        version_tag="v1.0_2026-12-22",
+        version_tag=snapshot_tag,
         period_code="2026_12",
-        note="Khởi tạo dữ liệu nền trang trại vụ mùa 2026-2027 (27 mốc GPS thực địa)",
-        update_changelog=False,
+        note=snapshot_note,
+        update_changelog=update_changelog,
     )
 
 
@@ -326,9 +359,16 @@ def build_raw_dump(conn: sqlite3.Connection) -> Dict[str, Any]:
     harvests = [row_to_dict(r) for r in conn.execute("SELECT * FROM harvests ORDER BY harvest_date DESC, id DESC").fetchall()]
     pest_reports = [row_to_dict(r) for r in conn.execute("SELECT * FROM pest_reports ORDER BY report_date DESC, id DESC").fetchall()]
     return {
+        "map_version": MAP_VERSION,
         "farm_meta": FARM_META,
+        "terrain_config": TERRAIN_CONFIG,
         "boundary_vertices_27": BOUNDARY_VERTICES_27,
+        "active_boundary_xz": ACTIVE_BOUNDARY_XZ,
+        "excluded_sold_zone": EXCLUDED_SOLD_ZONE,
         "infrastructure_3d": INFRASTRUCTURE_3D,
+        "internal_paths": INTERNAL_PATHS,
+        "areca_row": ARECA_ROW,
+        "landmarks": LANDMARKS,
         "plots": plots,
         "soil_history": soil_history,
         "supplies": supplies,
@@ -636,7 +676,9 @@ def api_bootstrap(
     )
 
     kpis = {
-        "farm_total_area_ha": round(FARM_META["total_area_m2"] / 10000.0, 2),
+        "farm_total_area_ha": round(FARM_META.get("active_area_m2", FARM_META["total_area_m2"]) / 10000.0, 2),
+        "original_total_area_ha": round(FARM_META["total_area_m2"] / 10000.0, 2),
+        "sold_area_ha": round(FARM_META.get("sold_area_m2", 0) / 10000.0, 2),
         "cultivated_area_ha": round(total_plot_area_m2 / 10000.0, 2),
         "total_trees": total_main_trees + total_intercrop_trees,
         "main_trees": total_main_trees,
@@ -654,9 +696,16 @@ def api_bootstrap(
     agents_text = AGENTS_PATH.read_text(encoding="utf-8") if AGENTS_PATH.exists() else ""
 
     return {
+        "map_version": MAP_VERSION,
         "farm_meta": FARM_META,
+        "terrain_config": TERRAIN_CONFIG,
         "boundary_vertices_27": BOUNDARY_VERTICES_27,
+        "active_boundary_xz": ACTIVE_BOUNDARY_XZ,
+        "excluded_sold_zone": EXCLUDED_SOLD_ZONE,
         "infrastructure_3d": INFRASTRUCTURE_3D,
+        "internal_paths": INTERNAL_PATHS,
+        "areca_row": ARECA_ROW,
+        "landmarks": LANDMARKS,
         "filters": {"season": season, "month": month},
         "kpis": kpis,
         "plots": plots_enriched,
