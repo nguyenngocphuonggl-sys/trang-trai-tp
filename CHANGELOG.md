@@ -4,6 +4,16 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v5.0.0] - 2026-12-22 (`2027_01`)
+### Giao Diện Sáng/Tối Tự Động, Bộ Chọn 48 Icon Đẹp, Quick Bar Pastel & Hướng Dẫn Sử Dụng
+- **Bộ chọn 48 Icon đẹp (`#modal-icon-picker`) + API `PUT /api/categories/{code}`:** Không còn phải gõ/để mặc định icon `🧾`! Bấm vào ô icon ở cả 3 form thêm mới hoặc **ngay trên từng dòng danh mục** để chọn icon đẹp. Tự động làm đẹp các icon trùng cũ (`Nước` → `💧`, `Thuốc trừ sâu` → `🧪`, `Điện` → `⚡`, `Chi phí khác` → `💳`, `Cau` → `🌴`) mà giữ nguyên 100% dữ liệu.
+- **Đổi màu thanh `⚡ THAO TÁC NHANH` sang tông pastel nhẹ nhàng, dịu mắt** (hài hòa cả ban ngày lẫn ban đêm).
+- **Chế độ Nền Sáng / Tối tự động theo giờ:** Ban ngày (`06:00 – 17:59`) tự bật **Sáng** dịu mắt, ban đêm (`18:00 – 05:59`) tự bật **Tối** êm mắt, đồng bộ cả **bầu trời mô hình 3D** và **biểu đồ Chart.js** *(có nút `☀️ Sáng / 🌙 Tối` góc trên phải để chuyển tay)*.
+- **Gọn menu bên trái:** Bỏ mục `Sao Lưu & CHANGELOG` khỏi menu chính, thay bằng **nhãn số phiên bản gọn gàng góc dưới trái** (`🔖 v5.x`) — chỉ bấm vào khi cần xem lại lịch sử / khôi phục.
+- **Thêm tab `📘 Hướng dẫn sử dụng`** gồm 6 bước ngắn gọn trực quan (kèm nút **`Đối chiếu Bản phác thảo & GPS gốc`**).
+
+---
+
 ## [v4.3.0] - 2026-12-22 (`2027_01`)
 ### Thanh Thao Tác Nhanh Góc Trên Nhiều Màu, Danh Mục Đơn Vị Tính & Gỡ Chấm Xanh Giữa Khu Cà Già
 - **Giải đáp & bỏ chấm xanh ở giữa `Khu cà già`:** Đó là chấm biểu tượng cây sầu riêng (`SP-DURIAN` đặt tại `(-56, 12)` có tán lớn hơn hàng cà phê nên dễ gây nhầm lẫn); đã gỡ bỏ hoàn toàn để mặt lô sạch đồng đều.

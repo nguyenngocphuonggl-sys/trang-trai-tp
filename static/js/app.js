@@ -7,7 +7,64 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=4.2';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=5.0';
+
+const CURATED_ICONS = [
+  '💧', '⚡', '🧪', '🌱', '🌿', '🍃', '🌾', '🚜',
+  '👷', '🔧', '🚰', '⛽', '🛢️', '💳', '🧾', '💰',
+  '☕', '🌶️', '🌳', '🌴', '🥑', '🍊', '🍋', '🥭',
+  '🍌', '🍍', '🍈', '🍇', '🥥', '🌽', '🥕', '🍅',
+  '⚖️', '📦', '🛍️', '🧰', '📏', '🧺', '🪣', '🚚',
+  '⏱️', '🔁', '🔢', '🏠', '🛠️', '☀️', '🌧️', '🎯',
+];
+
+let pendingIconCallback = null;
+
+function getAutoThemeMode() {
+  const hour = new Date().getHours();
+  return (hour >= 6 && hour < 18) ? 'light' : 'dark';
+}
+
+function applyTheme(preference = null) {
+  const pref = preference || localStorage.getItem('tp_theme_pref') || 'auto';
+  const effective = pref === 'auto' ? getAutoThemeMode() : pref;
+  document.documentElement.setAttribute('data-theme', effective);
+  if (state.farm3d?.setTheme) state.farm3d.setTheme(effective);
+
+  const btn = document.getElementById('btn-theme-toggle');
+  if (btn) {
+    if (pref === 'auto') {
+      btn.textContent = effective === 'light' ? '☀️ Sáng (Tự động)' : '🌙 Tối (Tự động)';
+    } else {
+      btn.textContent = effective === 'light' ? '☀️ Sáng' : '🌙 Tối';
+    }
+  }
+  if (state.activeTab === 'tab-harvest' && state.data) renderCharts();
+}
+
+function cycleThemePreference() {
+  const cur = localStorage.getItem('tp_theme_pref') || 'auto';
+  const next = cur === 'auto' ? (getAutoThemeMode() === 'light' ? 'dark' : 'light') : (cur === 'dark' ? 'light' : 'auto');
+  localStorage.setItem('tp_theme_pref', next);
+  applyTheme(next);
+}
+
+function openIconPicker(onSelect) {
+  pendingIconCallback = onSelect;
+  const grid = document.getElementById('icon-picker-grid');
+  if (grid && !grid.dataset.built) {
+    grid.innerHTML = CURATED_ICONS.map(ic => `<button type="button" class="icon-grid-choice" data-icon-val="${ic}">${ic}</button>`).join('');
+    grid.querySelectorAll('[data-icon-val]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const chosen = btn.dataset.iconVal;
+        closeModal('modal-icon-picker');
+        if (pendingIconCallback) pendingIconCallback(chosen);
+      });
+    });
+    grid.dataset.built = '1';
+  }
+  openModal('modal-icon-picker');
+}
 
 const UNIT_TO_KG = { kg: 1, 'yến': 10, 'tạ': 100, 'tấn': 1000 };
 
@@ -38,8 +95,9 @@ const TAB_TITLES = {
   'tab-care': 'Trang trại T&P — Chi Phí Mua Vào, Nhật Ký & Kho',
   'tab-harvest': 'Trang trại T&P — Thu Hoạch & Bảng Lãi / Lỗ',
   'tab-pests': 'Trang trại T&P — Cảnh Báo Sâu Bệnh',
-  'tab-categories': 'Trang trại T&P — Danh Mục Chi Phí & Doanh Thu',
-  'tab-snapshots': 'Trang trại T&P — Sao Lưu & CHANGELOG',
+  'tab-categories': 'Trang trại T&P — Danh Mục Chi Phí, Doanh Thu & Đơn Vị',
+  'tab-guide': 'Trang trại T&P — Hướng Dẫn Sử Dụng',
+  'tab-snapshots': 'Trang trại T&P — Lịch Sử Phiên Bản & Sao Lưu',
 };
 
 const state = {
@@ -169,7 +227,12 @@ function renderKpisAndBadges() {
   const { kpis, pnl_summary, snapshots, categories } = state.data;
   document.getElementById('sidebar-total-area').textContent = `${kpis.farm_total_area_ha} ha`;
   document.getElementById('badge-plots-count').textContent = `${kpis.total_rows} hàng`;
-  document.getElementById('badge-snapshots-count').textContent = String(snapshots.length);
+  const snapBadge = document.getElementById('badge-snapshots-count');
+  if (snapBadge) snapBadge.textContent = String(snapshots.length);
+  const verLabel = document.getElementById('sidebar-version-label');
+  const verSub = document.getElementById('sidebar-version-sub');
+  if (verLabel) verLabel.textContent = `v5.${Math.max(0, snapshots.length - 1)}`;
+  if (verSub) verSub.textContent = `${snapshots.length} bản lưu`;
   const catBadge = document.getElementById('badge-categories-count');
   if (catBadge) catBadge.textContent = String((categories || []).length);
 
@@ -591,6 +654,11 @@ function renderHarvestAndPnlTab() {
 
 function renderCharts() {
   if (!window.Chart || !state.data) return;
+  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+  const tickColor = isLight ? '#19382b' : '#a7f3d0';
+  const legendColor = isLight ? '#0f2e22' : '#d1fae5';
+  const gridColor = isLight ? 'rgba(15,46,34,0.08)' : 'rgba(255,255,255,0.06)';
+
   const pnlRows = state.data.pnl_summary?.rows || [];
   const labels = pnlRows.map(r => r.key === 'WHOLE_FARM' ? 'Dùng chung' : r.label);
 
@@ -607,7 +675,7 @@ function renderCharts() {
           { label: 'Lãi / Lỗ (Triệu ₫)', data: pnlRows.map(r => +(r.profit_vnd / 1e6).toFixed(2)), backgroundColor: 'rgba(59,130,246,0.82)', borderRadius: 6 },
         ],
       },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#d1fae5' } } }, scales: { x: { ticks: { color: '#a7f3d0' }, grid: { color: 'rgba(255,255,255,0.05)' } }, y: { ticks: { color: '#a7f3d0' }, grid: { color: 'rgba(255,255,255,0.06)' } } } },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: legendColor } } }, scales: { x: { ticks: { color: tickColor }, grid: { color: gridColor } }, y: { ticks: { color: tickColor }, grid: { color: gridColor } } } },
     });
   }
 
@@ -621,65 +689,53 @@ function renderCharts() {
       data: {
         labels: revCats.map(c => c.name),
         datasets: [
-          { label: 'Tấn tươi', data: revCats.map(c => hbc[c.code]?.fresh_tons || 0), backgroundColor: 'rgba(52,211,153,0.45)', borderColor: '#34d399', borderWidth: 1, borderRadius: 6 },
+          { label: 'Tấn tươi', data: revCats.map(c => hbc[c.code]?.fresh_tons || 0), backgroundColor: 'rgba(52,211,153,0.45)', borderColor: '#10b981', borderWidth: 1, borderRadius: 6 },
           { label: 'Tấn nhân / khô / bán', data: revCats.map(c => hbc[c.code]?.dry_tons || 0), backgroundColor: 'rgba(139,92,246,0.85)', borderRadius: 6 },
         ],
       },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#d1fae5' } } }, scales: { x: { ticks: { color: '#a7f3d0' }, grid: { color: 'rgba(255,255,255,0.05)' } }, y: { ticks: { color: '#a7f3d0' }, grid: { color: 'rgba(255,255,255,0.06)' } } } },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: legendColor } } }, scales: { x: { ticks: { color: tickColor }, grid: { color: gridColor } }, y: { ticks: { color: tickColor }, grid: { color: gridColor } } } },
     });
   }
 }
 
-// ==================== TAB DANH MỤC (CHI PHÍ & DOANH THU) ====================
+// ==================== TAB DANH MỤC (CHI PHÍ, DOANH THU, ĐƠN VỊ TÍNH + ĐỔI ICON ĐẸP) ====================
+
+function renderCategoryTable(tbodyId, items, btnWidth = 96) {
+  const body = document.getElementById(tbodyId);
+  if (!body) return;
+  body.innerHTML = (items || []).map(c => `
+    <tr>
+      <td style="text-align:center;width:60px;">
+        <button type="button" class="icon-cell-btn" data-change-icon-code="${c.code}" data-change-icon-name="${(c.name || '').replace(/"/g, '&quot;')}" title="Bấm để đổi icon">${c.icon || '📌'}</button>
+      </td>
+      <td><strong>${c.name}</strong></td>
+      <td style="width:${btnWidth}px;white-space:nowrap;"><button class="btn btn-danger btn-sm" style="white-space:nowrap;" data-del-cat="${c.code}">✕ Xóa</button></td>
+    </tr>
+  `).join('');
+
+  body.querySelectorAll('[data-change-icon-code]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const code = btn.dataset.changeIconCode;
+      const name = btn.dataset.changeIconName;
+      openIconPicker(async (newIcon) => {
+        const res = await apiCall(`/api/categories/${encodeURIComponent(code)}`, 'PUT', { name, icon: newIcon });
+        showToast(res.message);
+        await loadBootstrapData();
+      });
+    });
+  });
+
+  body.querySelectorAll('[data-del-cat]').forEach(btn => btn.addEventListener('click', async () => {
+    const res = await apiCall(`/api/categories/${encodeURIComponent(btn.dataset.delCat)}`, 'DELETE');
+    showToast(res.message);
+    await loadBootstrapData();
+  }));
+}
 
 function renderCategoriesTab() {
-  const expBody = document.getElementById('cat-expense-tbody');
-  if (expBody) {
-    expBody.innerHTML = (state.data.expense_categories || []).map(c => `
-      <tr>
-        <td style="font-size:18px;text-align:center;width:70px;">${c.icon || '🧾'}</td>
-        <td><strong>${c.name}</strong></td>
-        <td style="width:100px;white-space:nowrap;"><button class="btn btn-danger btn-sm" style="white-space:nowrap;" data-del-cat="${c.code}">✕ Xóa</button></td>
-      </tr>
-    `).join('');
-    expBody.querySelectorAll('[data-del-cat]').forEach(btn => btn.addEventListener('click', async () => {
-      const res = await apiCall(`/api/categories/${encodeURIComponent(btn.dataset.delCat)}`, 'DELETE');
-      showToast(res.message);
-      await loadBootstrapData();
-    }));
-  }
-
-  const revBody = document.getElementById('cat-revenue-tbody');
-  if (revBody) {
-    revBody.innerHTML = (state.data.revenue_categories || []).map(c => `
-      <tr>
-        <td style="font-size:18px;text-align:center;width:70px;">${c.icon || '🌿'}</td>
-        <td><strong>${c.name}</strong></td>
-        <td style="width:100px;white-space:nowrap;"><button class="btn btn-danger btn-sm" style="white-space:nowrap;" data-del-cat="${c.code}">✕ Xóa</button></td>
-      </tr>
-    `).join('');
-    revBody.querySelectorAll('[data-del-cat]').forEach(btn => btn.addEventListener('click', async () => {
-      const res = await apiCall(`/api/categories/${encodeURIComponent(btn.dataset.delCat)}`, 'DELETE');
-      showToast(res.message);
-      await loadBootstrapData();
-    }));
-  }
-
-  const unitBody = document.getElementById('cat-unit-tbody');
-  if (unitBody) {
-    unitBody.innerHTML = (state.data.unit_categories || []).map(c => `
-      <tr>
-        <td style="font-size:17px;text-align:center;width:54px;">${c.icon || '📏'}</td>
-        <td><strong>${c.name}</strong></td>
-        <td style="width:90px;white-space:nowrap;"><button class="btn btn-danger btn-sm" style="white-space:nowrap;" data-del-cat="${c.code}">✕ Xóa</button></td>
-      </tr>
-    `).join('');
-    unitBody.querySelectorAll('[data-del-cat]').forEach(btn => btn.addEventListener('click', async () => {
-      const res = await apiCall(`/api/categories/${encodeURIComponent(btn.dataset.delCat)}`, 'DELETE');
-      showToast(res.message);
-      await loadBootstrapData();
-    }));
-  }
+  renderCategoryTable('cat-expense-tbody', state.data.expense_categories, 96);
+  renderCategoryTable('cat-revenue-tbody', state.data.revenue_categories, 96);
+  renderCategoryTable('cat-unit-tbody', state.data.unit_categories, 88);
 }
 
 function renderPestsTab() {
@@ -836,7 +892,20 @@ function bindUiEvents() {
   document.getElementById('btn-tab-add-harvest').addEventListener('click', openHarvestModal);
   document.getElementById('btn-tab-add-pest').addEventListener('click', () => { document.getElementById('pest-date-input').value = todayIn2027(); openModal('modal-pest'); });
   document.getElementById('btn-tab-create-snapshot').addEventListener('click', () => openModal('modal-backup'));
-  document.getElementById('btn-open-gps-photo').addEventListener('click', () => openModal('modal-gps-photo'));
+  document.getElementById('btn-open-gps-photo')?.addEventListener('click', () => openModal('modal-gps-photo'));
+  document.getElementById('btn-sidebar-version')?.addEventListener('click', () => switchTab('tab-snapshots'));
+  document.getElementById('btn-theme-toggle')?.addEventListener('click', cycleThemePreference);
+
+  document.querySelectorAll('[data-pick-target]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.dataset.pickTarget;
+      openIconPicker((chosenIcon) => {
+        const hiddenInput = document.getElementById(targetId);
+        if (hiddenInput) hiddenInput.value = chosenIcon;
+        btn.textContent = chosenIcon;
+      });
+    });
+  });
 
   document.getElementById('btn-add-new-row').addEventListener('click', async () => {
     if (!state.activeRowsPlotId) return;
@@ -867,21 +936,27 @@ function bindUiEvents() {
     e.preventDefault();
     const fd = new FormData(e.target);
     const res = await apiCall('/api/categories', 'POST', { type: 'EXPENSE', icon: fd.get('icon'), name: fd.get('name') });
-    showToast(res.message); e.target.reset(); e.target.querySelector('[name="icon"]').value = '🧾';
+    showToast(res.message); e.target.reset();
+    document.getElementById('exp-cat-icon-val').value = '💧';
+    document.querySelector('[data-pick-target="exp-cat-icon-val"]').textContent = '💧';
     await loadBootstrapData();
   });
   document.getElementById('form-add-rev-cat').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const res = await apiCall('/api/categories', 'POST', { type: 'REVENUE', icon: fd.get('icon'), name: fd.get('name') });
-    showToast(res.message); e.target.reset(); e.target.querySelector('[name="icon"]').value = '🌿';
+    showToast(res.message); e.target.reset();
+    document.getElementById('rev-cat-icon-val').value = '🥑';
+    document.querySelector('[data-pick-target="rev-cat-icon-val"]').textContent = '🥑';
     await loadBootstrapData();
   });
   document.getElementById('form-add-unit-cat')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const res = await apiCall('/api/categories', 'POST', { type: 'UNIT', icon: fd.get('icon'), name: fd.get('name') });
-    showToast(res.message); e.target.reset(); e.target.querySelector('[name="icon"]').value = '📏';
+    showToast(res.message); e.target.reset();
+    document.getElementById('unit-cat-icon-val').value = '📦';
+    document.querySelector('[data-pick-target="unit-cat-icon-val"]').textContent = '📦';
     await loadBootstrapData();
   });
 
@@ -970,6 +1045,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('labels-3d-layer'),
     { onSelectPlot: (p) => renderPlotInspectorDrawer(p) }
   );
+  applyTheme();
   bindUiEvents();
   await loadBootstrapData(false);
 });

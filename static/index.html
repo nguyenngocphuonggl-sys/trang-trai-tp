@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=4.3" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=5.1" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -62,16 +62,16 @@
           <span class="nav-badge" id="badge-categories-count">10</span>
         </button>
 
-        <div class="nav-section-label">Quản Trị Phiên Bản</div>
-        <button class="nav-btn" data-tab="tab-snapshots" id="nav-snapshots">
-          <span class="nav-btn-left"><span class="nav-icon">💾</span><span>Sao Lưu &amp; CHANGELOG</span></span>
-          <span class="nav-badge" id="badge-snapshots-count">1</span>
+        <div class="nav-section-label">Hỗ Trợ</div>
+        <button class="nav-btn" data-tab="tab-guide" id="nav-guide">
+          <span class="nav-btn-left"><span class="nav-icon">📘</span><span>Hướng dẫn sử dụng</span></span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
-        <button class="btn-map-ref" id="btn-open-gps-photo">
-          🛰️ Đối chiếu Phác thảo &amp; GPS
+        <button class="version-pill-btn" id="btn-sidebar-version" title="Xem lịch sử phiên bản & bản sao lưu">
+          <span>🔖 <strong id="sidebar-version-label">v5.0</strong></span>
+          <span id="sidebar-version-sub" style="font-size:10.5px;opacity:0.8;">Bản mới nhất</span>
         </button>
       </div>
     </aside>
@@ -112,6 +112,9 @@
               <option value="2027-12">Tháng 12/2027</option>
             </select>
           </div>
+          <button type="button" class="theme-toggle-btn" id="btn-theme-toggle" title="Tự động đổi Sáng (06:00-17:59) / Tối (18:00-05:59). Bấm để chuyển tay.">
+            ☀️ Sáng (Tự động)
+          </button>
         </div>
       </header>
 
@@ -419,7 +422,8 @@
                 <h2>💸 Danh Mục Chi Phí</h2>
               </div>
               <form id="form-add-exp-cat" style="display:flex;gap:6px;margin-bottom:12px;">
-                <input type="text" name="icon" value="🧾" class="form-control" style="width:46px;text-align:center;padding:6px;" title="Biểu tượng" />
+                <input type="hidden" name="icon" id="exp-cat-icon-val" value="💧" />
+                <button type="button" class="icon-pick-btn" data-pick-target="exp-cat-icon-val" title="Chọn hình icon đẹp">💧</button>
                 <input type="text" name="name" class="form-control" placeholder="VD: Xăng dầu, Sửa máy..." required />
                 <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap;">+ Thêm</button>
               </form>
@@ -436,7 +440,8 @@
                 <h2>💰 Danh Mục Doanh Thu</h2>
               </div>
               <form id="form-add-rev-cat" style="display:flex;gap:6px;margin-bottom:12px;">
-                <input type="text" name="icon" value="🌿" class="form-control" style="width:46px;text-align:center;padding:6px;" title="Biểu tượng" />
+                <input type="hidden" name="icon" id="rev-cat-icon-val" value="🥑" />
+                <button type="button" class="icon-pick-btn" data-pick-target="rev-cat-icon-val" title="Chọn hình icon đẹp">🥑</button>
                 <input type="text" name="name" class="form-control" placeholder="VD: Bơ, Mắc ca, Mít..." required />
                 <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap;">+ Thêm</button>
               </form>
@@ -453,7 +458,8 @@
                 <h2>📏 Danh Mục Đơn Vị Tính</h2>
               </div>
               <form id="form-add-unit-cat" style="display:flex;gap:6px;margin-bottom:12px;">
-                <input type="text" name="icon" value="📏" class="form-control" style="width:46px;text-align:center;padding:6px;" title="Biểu tượng" />
+                <input type="hidden" name="icon" id="unit-cat-icon-val" value="📦" />
+                <button type="button" class="icon-pick-btn" data-pick-target="unit-cat-icon-val" title="Chọn hình icon đẹp">📦</button>
                 <input type="text" name="name" class="form-control" placeholder="VD: thùng, sọt, xe..." required />
                 <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap;">+ Thêm</button>
               </form>
@@ -467,7 +473,68 @@
           </div>
         </section>
 
-        <!-- ==================== TAB 6: SNAPSHOTS & CHANGELOG ==================== -->
+        <!-- ==================== TAB 5C: HƯỚNG DẪN SỬ DỤNG ==================== -->
+        <section class="tab-panel" id="tab-guide">
+          <div class="section-header">
+            <div>
+              <h2>📘 Hướng Dẫn Sử Dụng — Trang trại T&amp;P</h2>
+              <p style="font-size:12.5px;color:var(--text-dim);">Tổng hợp nhanh cách dùng các chức năng hàng ngày trong vòng 2 phút.</p>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btn-open-gps-photo">🛰️ Đối chiếu Bản phác thảo &amp; GPS gốc</button>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="guide-step-card">
+              <div class="guide-step-num">1</div>
+              <div>
+                <h3 style="margin-bottom:4px;">Thanh Thao Tác Nhanh ở góc trên cùng</h3>
+                <p style="font-size:13px;color:var(--text-dim);">Dù đang ở bất kỳ tab nào, bạn cũng bấm 1 chạm để mở ngay: <strong>+ Nhập chi phí</strong>, <strong>+ Doanh thu / Thu hoạch</strong>, <strong>+ Nhật ký</strong>, <strong>+ Báo sâu bệnh</strong>, <strong>Lưu Backup</strong> hoặc quay về <strong>Góc 3D mặc định</strong>.</p>
+              </div>
+            </div>
+
+            <div class="guide-step-card">
+              <div class="guide-step-num">2</div>
+              <div>
+                <h3 style="margin-bottom:4px;">Xem &amp; tương tác Mô hình 3D đồi dốc</h3>
+                <p style="font-size:13px;color:var(--text-dim);">Giữ chuột trái để xoay 360°, lăn chuột để phóng to/thu nhỏ. Dùng 3 nút góc nhìn: <strong>Góc nghiêng đồi 3D</strong>, <strong>Mặt cắt dốc đồi</strong>, và <strong>Trên cao (2D/GPS)</strong>. Bấm trực tiếp vào bất kỳ khu cà nào để mở bảng thông tin chi tiết, chỉnh sửa số lượng cây từng hàng hoặc nhập chi phí cho khu đó.</p>
+              </div>
+            </div>
+
+            <div class="guide-step-card">
+              <div class="guide-step-num">3</div>
+              <div>
+                <h3 style="margin-bottom:4px;">Thêm / bớt số lượng cây trên từng hàng</h3>
+                <p style="font-size:13px;color:var(--text-dim);">Vào tab <strong>Khu Cà &amp; Hàng Cây</strong> → bấm <strong>"Thêm / Bớt cây từng hàng"</strong> (31 hàng cà già, 16 hàng cà trung, 19 hàng cà nhỏ). Bấm dấu <strong>− / +</strong> hoặc gõ trực tiếp số cây <em>Cà phê, Tiêu, Sầu riêng, Cau, Cam/Ổi</em>, hệ thống sẽ tự cộng lại tổng số cây toàn trang trại.</p>
+              </div>
+            </div>
+
+            <div class="guide-step-card">
+              <div class="guide-step-num">4</div>
+              <div>
+                <h3 style="margin-bottom:4px;">Quản lý Chi phí &amp; Danh mục (có chọn hình Icon đẹp)</h3>
+                <p style="font-size:13px;color:var(--text-dim);">Vào tab <strong>Danh mục</strong> để tự thêm/xóa <strong>Chi phí</strong>, <strong>Doanh thu (loại cây)</strong> và <strong>Đơn vị tính</strong>. Bấm trực tiếp vào ô biểu tượng (icon) ở form thêm mới <em>hoặc trên từng dòng trong bảng</em> để chọn từ bộ icon có sẵn. Khi nhập chi phí, chọn đúng tên cây (<em>Cà phê, Hồ tiêu, Sầu riêng, Cau...</em>) hoặc <em>Dùng chung toàn trang trại</em> (ống nước, điện bơm...), chọn ngày bằng nút lịch <strong>📅</strong>.</p>
+              </div>
+            </div>
+
+            <div class="guide-step-card">
+              <div class="guide-step-num">5</div>
+              <div>
+                <h3 style="margin-bottom:4px;">Ghi nhận Thu hoạch &amp; Xem Bảng Lãi / Lỗ</h3>
+                <p style="font-size:13px;color:var(--text-dim);">Bấm <strong>+ Doanh thu / Thu hoạch</strong> → chọn <strong>Loại cây</strong>, chọn riêng <strong>Tươi / Nhân / Khô</strong>, chọn ngày trên lịch <strong>📅</strong>, nhập số lượng kèm đơn vị <strong>kg / yến / tạ / tấn</strong> và đơn giá bán. Hệ thống tự quy đổi thành tiền, trừ toàn bộ chi phí và cập nhật tức thì ở <strong>Bảng Tổng Hợp LÃI / LỖ</strong>.</p>
+              </div>
+            </div>
+
+            <div class="guide-step-card">
+              <div class="guide-step-num">6</div>
+              <div>
+                <h3 style="margin-bottom:4px;">Giao diện Sáng / Tối tự động &amp; Lưu phiên bản an toàn</h3>
+                <p style="font-size:13px;color:var(--text-dim);">Hệ thống tự đổi sang <strong>nền sáng ban ngày (06:00 – 17:59)</strong> và <strong>nền tối ban đêm (18:00 – 05:59)</strong>. Bạn có thể bấm nút <strong>☀️ Sáng / 🌙 Tối</strong> ở góc trên phải để chuyển tay bất kỳ lúc nào. Số phiên bản hiện tại luôn nằm gọn ở góc dưới bên trái (bấm vào nếu cần xem lại lịch sử sao lưu / khôi phục dữ liệu).</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 6: SNAPSHOTS & CHANGELOG (Mở qua nhãn phiên bản góc dưới trái) ==================== -->
         <section class="tab-panel" id="tab-snapshots">
           <div class="panel-card">
             <div class="section-header">
@@ -980,9 +1047,22 @@
     </div>
   </div>
 
+  <!-- 10. Modal Chọn Hình Icon Đẹp Cho Danh Mục -->
+  <div class="modal-backdrop" id="modal-icon-picker">
+    <div class="modal-card" style="max-width:520px;">
+      <div class="modal-header">
+        <h3>✨ Chọn Biểu Tượng (Icon) Đẹp</h3>
+        <button class="drawer-close" data-close-modal="modal-icon-picker">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="icon-picker-grid" class="icon-picker-grid"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=4.3"></script>
+  <script type="module" src="/static/js/app.js?v=5.0"></script>
 </body>
 </html>

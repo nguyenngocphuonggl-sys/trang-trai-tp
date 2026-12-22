@@ -846,7 +846,7 @@ html, body {
   font-size: 12px;
 }
 
-/* Top Quick Action Bar (Đưa lên trên cùng & đổi màu nền nổi bật dễ nhận biết) */
+/* Top Quick Action Bar (Màu nhẹ nhàng, hài hòa cả chế độ Sáng & Tối) */
 .floating-quick-bar {
   flex: 0 0 auto;
   width: 100%;
@@ -856,16 +856,15 @@ html, body {
   justify-content: flex-start;
   align-items: center;
   gap: 8px;
-  background: linear-gradient(90deg, #0d2a20 0%, #0a1f24 100%);
-  border-bottom: 1.5px solid rgba(52, 211, 153, 0.45);
+  background: rgba(11, 29, 22, 0.9);
+  border-bottom: 1px solid var(--border-subtle);
   padding: 8px 20px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
 }
 
 .quick-bar-tag {
-  font-size: 11.5px;
-  font-weight: 800;
-  color: #fde68a;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-dim);
   letter-spacing: 0.5px;
   padding-right: 4px;
   white-space: nowrap;
@@ -874,53 +873,52 @@ html, body {
 .quick-action-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: linear-gradient(135deg, #0284c7, #0369a1);
-  color: #ffffff;
-  font-size: 12.5px;
-  font-weight: 700;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.14);
+  color: #e0f2fe;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
-  transition: transform 0.14s ease, filter 0.14s ease;
+  transition: transform 0.14s ease, background 0.14s ease;
 }
 
 .quick-action-btn:hover {
   transform: translateY(-1px);
-  filter: brightness(1.12);
+  filter: brightness(1.06);
 }
 
 .quick-action-btn.primary {
-  background: linear-gradient(135deg, #ea580c, #f59e0b);
-  border-color: #fde68a;
-  color: #ffffff;
+  background: rgba(251, 146, 60, 0.16);
+  border-color: rgba(251, 146, 60, 0.42);
+  color: #fed7aa;
 }
 
 .quick-action-btn.harvest {
-  background: linear-gradient(135deg, #059669, #10b981);
-  border-color: #a7f3d0;
-  color: #ffffff;
+  background: rgba(52, 211, 153, 0.16);
+  border-color: rgba(52, 211, 153, 0.42);
+  color: #a7f3d0;
 }
 
 .quick-action-btn.pest {
-  background: linear-gradient(135deg, #dc2626, #ef4444);
-  border-color: #fca5a5;
-  color: #ffffff;
+  background: rgba(248, 113, 113, 0.15);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #fecaca;
 }
 
 .quick-action-btn.backup {
-  background: linear-gradient(135deg, #7c3aed, #8b5cf6);
-  border-color: #ddd6fe;
-  color: #ffffff;
+  background: rgba(167, 139, 250, 0.16);
+  border-color: rgba(167, 139, 250, 0.4);
+  color: #ddd6fe;
 }
 
 .quick-action-btn.reset3d {
-  background: linear-gradient(135deg, #0f766e, #14b8a6);
-  border-color: #99f6e4;
-  color: #ffffff;
+  background: rgba(45, 212, 191, 0.15);
+  border-color: rgba(45, 212, 191, 0.38);
+  color: #99f6e4;
 }
 
 /* Modals */
@@ -1184,4 +1182,298 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   .global-filters {
     flex-wrap: wrap;
   }
+}
+
+/* ==========================================================================
+   V5.0 — CHẾ ĐỘ SÁNG BAN NGÀY (LIGHT THEME) & BỘ CHỌN ICON ĐẸP
+   Tự động chuyển Sáng (06:00 - 17:59) ↔ Tối (18:00 - 05:59)
+   ========================================================================== */
+
+[data-theme="light"] {
+  --bg-root: #eef5f0;
+  --bg-sidebar: #f9fcfa;
+  --bg-surface: #ffffff;
+  --bg-card: #f6fbf8;
+  --bg-card-hover: #ebf5ef;
+  --bg-input: #f2f7f4;
+  --border-subtle: rgba(16, 120, 80, 0.16);
+  --border-strong: rgba(16, 140, 95, 0.34);
+
+  --text-primary: #0f2e22;
+  --text-secondary: #047857;
+  --text-muted: #059669;
+  --text-dim: #4b6b5d;
+  --shadow-lg: 0 12px 32px rgba(15, 46, 34, 0.12);
+  color-scheme: light;
+}
+
+[data-theme="light"] body,
+[data-theme="light"] html {
+  color-scheme: light;
+}
+
+[data-theme="light"] .sidebar {
+  background: linear-gradient(180deg, #ffffff 0%, #f1f8f4 100%);
+  border-right: 1px solid rgba(16, 120, 80, 0.14);
+}
+
+[data-theme="light"] .nav-btn {
+  color: #294d3e;
+}
+
+[data-theme="light"] .nav-btn.active {
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.18), rgba(16, 185, 129, 0.05));
+  color: #065f46;
+  border-color: rgba(16, 185, 129, 0.36);
+}
+
+[data-theme="light"] .topbar {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+[data-theme="light"] .floating-quick-bar {
+  background: #f5fbf7;
+  border-bottom: 1px solid rgba(16, 140, 95, 0.18);
+}
+
+[data-theme="light"] .quick-action-btn {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+[data-theme="light"] .quick-action-btn.primary {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #c2410c;
+}
+
+[data-theme="light"] .quick-action-btn.harvest {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
+[data-theme="light"] .quick-action-btn.pest {
+  background: #fff1f2;
+  border-color: #fda4af;
+  color: #be123c;
+}
+
+[data-theme="light"] .quick-action-btn.backup {
+  background: #f5f3ff;
+  border-color: #c4b5fd;
+  color: #6d28d9;
+}
+
+[data-theme="light"] .quick-action-btn.reset3d {
+  background: #f0fdfa;
+  border-color: #5eead4;
+  color: #0f766e;
+}
+
+[data-theme="light"] .data-table td {
+  color: #19382b;
+  border-bottom-color: rgba(16, 120, 80, 0.1);
+}
+
+[data-theme="light"] .data-table th {
+  background: rgba(16, 185, 129, 0.1);
+  color: #065f46;
+}
+
+[data-theme="light"] .form-control {
+  color-scheme: light;
+  color: #0f2e22;
+}
+
+[data-theme="light"] .filter-select option {
+  background: #ffffff;
+  color: #0f2e22;
+}
+
+[data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: none;
+}
+
+[data-theme="light"] .stage-3d-wrapper {
+  background: radial-gradient(circle at 50% 35%, #eaf6ee 0%, #d3eadb 100%);
+}
+
+[data-theme="light"] .label-3d-plot {
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f2e22;
+  border-color: rgba(5, 150, 105, 0.45);
+}
+
+[data-theme="light"] .plot-inspector-drawer {
+  background: rgba(255, 255, 255, 0.96);
+  color: #0f2e22;
+}
+
+[data-theme="light"] .metric-mini {
+  background: #f4faf6;
+  border-color: rgba(16, 140, 95, 0.16);
+}
+
+[data-theme="light"] .hud-toolbar {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(16, 140, 95, 0.2);
+}
+
+[data-theme="light"] .hud-btn {
+  background: rgba(16, 185, 129, 0.08);
+  color: #065f46;
+}
+
+[data-theme="light"] .hud-btn.active {
+  background: #059669;
+  color: #ffffff;
+}
+
+[data-theme="light"] .md-viewer {
+  background: #f2f7f4;
+  color: #19382b;
+}
+
+[data-theme="light"] .drawer-close {
+  background: rgba(15, 46, 34, 0.08);
+  color: #0f2e22;
+}
+
+[data-theme="light"] .toast {
+  background: #ffffff;
+  color: #065f46;
+}
+
+[data-theme="light"] .toast.error {
+  background: #fff1f2;
+  color: #be123c;
+}
+
+[data-theme="light"] .pnl-total-row td {
+  background: rgba(16, 185, 129, 0.12);
+}
+
+/* Version pill ở góc dưới trái sidebar */
+.version-pill-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.version-pill-btn:hover {
+  background: rgba(16, 185, 129, 0.1);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+/* Theme toggle pill in topbar */
+.theme-toggle-btn {
+  padding: 6px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.theme-toggle-btn:hover {
+  border-color: var(--emerald-400);
+}
+
+/* Icon picker button & grid */
+.icon-pick-btn {
+  flex: 0 0 auto;
+  width: 46px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-input);
+  font-size: 19px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s;
+}
+
+.icon-pick-btn:hover {
+  transform: scale(1.06);
+  border-color: var(--emerald-400);
+}
+
+.icon-cell-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  width: 38px;
+  height: 34px;
+  font-size: 19px;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.12s;
+}
+
+.icon-cell-btn:hover {
+  transform: scale(1.1);
+  border-color: var(--emerald-400);
+}
+
+.icon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.icon-grid-choice {
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  font-size: 22px;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.12s, background 0.12s;
+}
+
+.icon-grid-choice:hover {
+  transform: scale(1.12);
+  border-color: var(--emerald-400);
+  background: rgba(16, 185, 129, 0.18);
+}
+
+/* User Guide styling */
+.guide-step-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.guide-step-num {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(16, 185, 129, 0.18);
+  color: var(--emerald-500);
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }

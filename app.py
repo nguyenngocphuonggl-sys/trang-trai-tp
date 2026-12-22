@@ -330,6 +330,20 @@ def init_database() -> None:
                         (cat["code"], cat["type"], cat["name"], cat["icon"], cat["sort_order"]),
                     )
 
+        # Nâng cấp nhẹ các icon mặc định 🧾 trùng lặp sang icon đẹp phù hợp (không xóa/đổi tên bất kỳ dòng nào)
+        smart_icon_map = {
+            "nước": "💧",
+            "thuốc trừ sâu": "🧪",
+            "điện": "⚡",
+            "chi phí khác": "💳",
+            "cau": "🌴",
+            "thuê nhân công": "👷",
+        }
+        for row in conn.execute("SELECT code, name, icon FROM categories").fetchall():
+            nm = (row["name"] or "").strip().lower()
+            if nm in smart_icon_map and row["icon"] in ("🧾", "🌿", "📌", ""):
+                conn.execute("UPDATE categories SET icon = ? WHERE code = ?", (smart_icon_map[nm], row["code"]))
+
 
 def seed_initial_data(
     conn: sqlite3.Connection,
@@ -1095,6 +1109,18 @@ def api_create_category(payload: CategoryCreateOrUpdate):
             (code, cat_type, name_clean, (payload.icon or "📌").strip(), payload.sort_order or 99),
         )
     return {"status": "ok", "code": code, "message": f"Đã thêm danh mục '{name_clean}'."}
+
+
+@app.put("/api/categories/{code}")
+def api_update_category(code: str, payload: CategoryCreateOrUpdate):
+    with get_db() as conn:
+        existing = conn.execute("SELECT * FROM categories WHERE code = ?", (code,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Không tìm thấy danh mục.")
+        new_name = (payload.name or existing["name"]).strip()
+        new_icon = (payload.icon or existing["icon"]).strip()
+        conn.execute("UPDATE categories SET name = ?, icon = ? WHERE code = ?", (new_name, new_icon, code))
+    return {"status": "ok", "message": f"Đã cập nhật '{new_name}'."}
 
 
 @app.delete("/api/categories/{code}")

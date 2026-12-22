@@ -1303,6 +1303,17 @@ export class Farm3DEngine {
     });
   }
 
+  setTheme(mode) {
+    const isLight = mode === 'light';
+    if (this.scene) {
+      const bgHex = isLight ? 0xdff0e6 : 0x06140f;
+      this.scene.background = new THREE.Color(bgHex);
+      if (this.scene.fog) {
+        this.scene.fog.color.setHex(bgHex);
+      }
+    }
+  }
+
   tweenCamera(targetPos, targetLookAt) {
     if (!this.camera || !this.controls) return;
     this.cameraAnim = {
