@@ -4,6 +4,14 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v5.5.2] - 2026-12-22 (`2027_01`)
+### Bổ Sung Nút Tắt Biểu Tượng Xanh (`Trang trại T&P`) & `tao_nut_tat_desktop.bat`
+- **Thêm [tao_nut_tat_desktop.bat](tao_nut_tat_desktop.bat):** Bấm đúp 1 chạm để tạo ngay nút tắt biểu tượng xanh **`Trang trại T&P`** ngoài màn hình Desktop **và** **`Mở Trang trại T&P`** ngay trong thư mục dự án.
+- **Sửa mã hóa UTF-8 BOM cho [create_desktop_shortcut.ps1](create_desktop_shortcut.ps1):** Đảm bảo tên tiếng Việt có dấu hiển thị chuẩn trên PowerShell 5.1, tự trỏ đúng ổ đĩa hiện tại bằng `$PSScriptRoot`.
+- Loại bỏ file `*.lnk` khỏi `.gitignore` và gói ZIP di động (`dong_goi_chuyen_may.bat`) để tránh kẹt đường dẫn ổ đĩa khi sang máy mới.
+
+---
+
 ## [v5.5.1] - 2026-12-22 (`2027_01`)
 ### Đóng Gói Chuyển Máy Trọn Gói (Tự Cài Python + Xuất File ZIP 0.68 MB)
 - **Nâng cấp [cai_dat_lan_dau.bat](cai_dat_lan_dau.bat):** Tự động dò Python (bỏ qua stub `WindowsApps`), **tự tải & cài Python 3.12** qua `winget` (hoặc trình cài chính thức nếu thiếu `winget`), tự cài `requirements.txt`, tạo Shortcut Desktop và khởi chạy ứng dụng.

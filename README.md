@@ -9,8 +9,8 @@
 
 ## 1. Chuyển sang máy tính mới (Cần Internet lần đầu)
 1. **Giải nén** file `.zip` ra một thư mục bất kỳ (ví dụ `D:\TrangTraiTP`).
-2. Bấm đúp **`cai_dat_lan_dau.bat`** *(tự động cài Python 3.12 nếu máy chưa có, cài đủ thư viện từ `requirements.txt`, tạo nút tắt ngoài Desktop và mở ứng dụng)*.
-3. Những lần sau chỉ cần bấm **`khoi_dong.bat`** (hoặc biểu tượng **`Quản Lý Vườn Cà Phê 3D`** ngoài Desktop).
+2. Bấm đúp **`cai_dat_lan_dau.bat`** *(tự động cài Python 3.12 nếu máy chưa có, cài đủ thư viện từ `requirements.txt`, tạo nút tắt biểu tượng xanh **`Trang trại T&P`** ngoài Desktop + **`Mở Trang trại T&P`** ngay trong thư mục, và mở ứng dụng)*.
+3. Những lần sau chỉ cần bấm **`Trang trại T&P`** ngoài Desktop, **`Mở Trang trại T&P`** trong thư mục, hoặc **`khoi_dong.bat`**. *(Nếu muốn tạo lại nút tắt bất kỳ lúc nào, bấm đúp **`tao_nut_tat_desktop.bat`**).*
 
 ## 2. Mở & thao tác trên điện thoại
 - Bấm đúp **`chia_se_dien_thoai.bat`**, nhập **mã PIN bảo vệ** (khuyến nghị 4–6 số), sau đó mở địa chỉ `http://<IP-WiFi>:8686` hiển thị trên màn hình bằng trình duyệt điện thoại cùng mạng WiFi.

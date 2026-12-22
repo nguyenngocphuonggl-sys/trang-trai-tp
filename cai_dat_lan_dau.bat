@@ -48,7 +48,7 @@ if errorlevel 1 (
 )
 echo.
 
-echo [3/4] Tao nut tat (Shortcut) "Quan Ly Vuon Ca Phe 3D" ngoai Desktop...
+echo [3/4] Tao nut tat (Shortcut) "Trang trai T&P" ngoai Desktop & trong thu muc...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0create_desktop_shortcut.ps1"
 echo.
 

@@ -28,7 +28,7 @@ Get-ChildItem -LiteralPath $root -Force | Where-Object { $excludeDirs -notcontai
   Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $pkgRoot $_.Name) -Recurse -Force ^
 }; ^
 Get-ChildItem -LiteralPath $pkgRoot -Recurse -Directory -Force | Where-Object { $_.Name -eq '__pycache__' } | Remove-Item -Recurse -Force; ^
-Get-ChildItem -LiteralPath $pkgRoot -Recurse -File -Force | Where-Object { $_.Extension -in '.log','.pyc' } | Remove-Item -Force; ^
+Get-ChildItem -LiteralPath $pkgRoot -Recurse -File -Force | Where-Object { $_.Extension -in '.log','.pyc','.lnk' } | Remove-Item -Force; ^
 if(Test-Path $zipPath){ Remove-Item $zipPath -Force }; ^
 Compress-Archive -Path $pkgRoot -DestinationPath $zipPath -CompressionLevel Optimal -Force; ^
 Remove-Item $stage -Recurse -Force; ^

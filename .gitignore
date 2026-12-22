@@ -8,3 +8,4 @@ venv/
 Thumbs.db
 exports/
 data/security.json
+*.lnk
