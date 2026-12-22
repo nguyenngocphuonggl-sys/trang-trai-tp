@@ -4,6 +4,15 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v5.5.1] - 2026-12-22 (`2027_01`)
+### Đóng Gói Chuyển Máy Trọn Gói (Tự Cài Python + Xuất File ZIP 0.68 MB)
+- **Nâng cấp [cai_dat_lan_dau.bat](cai_dat_lan_dau.bat):** Tự động dò Python (bỏ qua stub `WindowsApps`), **tự tải & cài Python 3.12** qua `winget` (hoặc trình cài chính thức nếu thiếu `winget`), tự cài `requirements.txt`, tạo Shortcut Desktop và khởi chạy ứng dụng.
+- **Tự động sửa lỗi khi bấm nhầm [khoi_dong.bat](khoi_dong.bat) trên máy mới:** [launch_app.ps1](launch_app.ps1) tự chuyển sang chạy `cai_dat_lan_dau.bat` nếu chưa có Python hoặc thiếu thư viện.
+- **Thêm [dong_goi_chuyen_may.bat](dong_goi_chuyen_may.bat):** Tự tắt server chốt an toàn `data/farm_management.db`, loại bỏ file tạm (`.git`, `__pycache__`, `*.log`, `exports`), nén sạch toàn bộ dữ liệu + code + snapshots vào `exports\TrangTraiTP_Portable_YYYYMMDD_HHMM.zip`.
+- **Cập nhật [README.md](README.md)** và **[.gitignore](.gitignore)** (`exports/`, `data/security.json`). Tạo snapshot `v5.5_portable_ready` (`8` bản lưu) và xuất sẵn `exports\TrangTraiTP_Portable_20261222_1628.zip` (**0.68 MB**, 35 file).
+
+---
+
 ## [v5.5.0] - 2026-12-22 (`2027_01`)
 ### Hoàn Thiện Mobile Responsive, Tính Di Động (Chuyển Máy) & Bảo Mật Chia Sẻ Link
 - **Giao diện Mobile Responsive (`<= 900px`, đã kiểm thử `390×844`):**

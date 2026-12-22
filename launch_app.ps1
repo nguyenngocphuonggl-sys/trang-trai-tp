@@ -1,6 +1,7 @@
 ﻿# -*- coding: utf-8 -*-
 # Kịch bản khởi chạy di động (không gán cứng ổ đĩa):
 # Tự kiểm tra Server cổng 8686, bật ngầm nếu chưa chạy và mở trình duyệt ngay.
+# Nếu máy mới chưa có Python hoặc thiếu thư viện fastapi/uvicorn -> tự gọi cai_dat_lan_dau.bat!
 
 $ErrorActionPreference = "SilentlyContinue"
 $ProjectDir = $PSScriptRoot
@@ -25,7 +26,7 @@ function Test-FarmServer {
 
 function Find-PythonExe {
     $cmd = (Get-Command python -ErrorAction SilentlyContinue).Source
-    if ($cmd) { return $cmd }
+    if ($cmd -and ($cmd -notmatch "WindowsApps")) { return $cmd }
     $pyLauncher = (Get-Command py -ErrorAction SilentlyContinue).Source
     if ($pyLauncher) {
         $resolved = (& $pyLauncher -3 -c "import sys; print(sys.executable)" 2>$null)
@@ -39,10 +40,21 @@ function Find-PythonExe {
 
 if (-not (Test-FarmServer)) {
     $pythonCmd = Find-PythonExe
-    if (-not $pythonCmd) {
+    $depsOk = $false
+    if ($pythonCmd) {
+        & $pythonCmd -c "import fastapi, uvicorn, pydantic" 2>$null | Out-Null
+        $depsOk = ($LASTEXITCODE -eq 0)
+    }
+
+    if (-not $pythonCmd -or -not $depsOk) {
+        $setupBat = Join-Path $ProjectDir "cai_dat_lan_dau.bat"
+        if (Test-Path $setupBat) {
+            Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$setupBat`"" -WorkingDirectory $ProjectDir
+            exit 0
+        }
         Add-Type -AssemblyName System.Windows.Forms | Out-Null
         [System.Windows.Forms.MessageBox]::Show(
-            "Chưa tìm thấy Python trên máy tính. Vui lòng chạy file 'cai_dat_lan_dau.bat' hoặc cài Python 3.10+ (tick Add Python to PATH).",
+            "Chưa cài Python hoặc thiếu thư viện. Vui lòng chạy 'cai_dat_lan_dau.bat'.",
             "Trang trại T&P",
             [System.Windows.Forms.MessageBoxButtons]::OK,
             [System.Windows.Forms.MessageBoxIcon]::Warning
