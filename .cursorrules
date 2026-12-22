@@ -1,0 +1,9 @@
+# .cursorrules — Đồng Bộ Quy Tắc Vận Hành Từ AGENTS.md
+
+1. LUÔN đọc `AGENTS.md` trước khi thực hiện bất kỳ chỉnh sửa code nào để không lặp lại lỗi cũ.
+2. LUÔN kích hoạt và chạy các công cụ MCP (`kd_web_inspect_page`, `kd_web_call_api`, `kd_web_health` tại `http://127.0.0.1:8686`) trước khi viết tính năng mới, chẩn đoán hoặc sửa lỗi (render 3D, console JS, state, API, SQLite/Snapshot). Tuyệt đối không đoán mò.
+3. MỖI KHI sửa xong một lỗi, BẮT BUỘC ghi ngay vào mục "Nhật Ký Lỗi Đã Khắc Phục" trong `AGENTS.md` theo đúng định dạng:
+   `[Ngày/Giờ] - [Tên Lỗi] - [Nguyên Nhân] - [Giải Pháp Đã Fix]`
+4. KHÔNG chạy server ở cổng `8000` hay `8088` (đang có ứng dụng khác hoạt động); luôn sử dụng cổng `8686` (`http://127.0.0.1:8686`).
+5. LUÔN nạp thư viện 3D (`Three.js`, `OrbitControls`) và biểu đồ (`Chart.js`) từ `/static/vendor/` đã chuẩn hóa để đảm bảo tốc độ tải tức thì và không bị lỗi phụ thuộc CDN ngoại mạng.
+6. DUY TRÌ `CHANGELOG.md` và thực hiện `git commit` tường minh sau mỗi bước hoàn thiện tính năng hoặc sửa lỗi ổn định.

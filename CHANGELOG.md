@@ -1,0 +1,23 @@
+# CHANGELOG — Hệ Thống Quản Lý Trang Trại Thông Minh 3D
+
+Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và danh sách các bản sao lưu dữ liệu trang trại (**Snapshots**).
+
+---
+
+## [v1.0.0] - 2026-12-22 (`2026_12`)
+### Khởi tạo hệ thống & Mô hình 3D Bản sao số (Digital Twin)
+- **Phân tích địa hình thực tế:** Dựng mô hình 3D trang trại tỷ lệ thực theo 27 mốc đo đạc GPS (`Lat: 12.439884, Lng: 107.830175`, tổng diện tích `3,12 ha`, chu vi `706,1 m`, tái hiện chính xác góc khuyết chữ V phía Nam `Mốc 2 - 1 - 27`, hồ chứa nước trung tâm, nhà kho & sân phơi, đường giao thông bao quanh và đường nội bộ).
+- **Quản lý 5 phân khu canh tác:**
+  - `LOT-CF-01`: Lô Cà Phê Tây Nam (`0,82 ha` - Robusta TR4)
+  - `LOT-CF-02`: Lô Cà Phê Tây Bắc (`0,74 ha` - Robusta Thiện Trường)
+  - `LOT-XC-01`: Khu Xen Canh Bắc - Đông Bắc (`0,58 ha` - Cà phê + Sầu riêng Ri6)
+  - `LOT-HT-01`: Lô Hồ Tiêu Đông Trung Tâm (`0,46 ha` - Hồ tiêu Vĩnh Linh)
+  - `LOT-XC-02`: Khu Xen Canh Đông Nam (`0,41 ha` - Cà phê + Hồ tiêu trụ sống)
+- **Nghiệp vụ cốt lõi:** Quản lý lô đất & lịch sử cải tạo đất, Nhật ký canh tác tự động trừ kho vật tư & tính chi phí theo lô, Quản lý thu hoạch & biểu đồ lợi nhuận, Báo cáo cảnh báo sâu bệnh đồng bộ màu sắc 3D, Cụm nút tắt thao tác nhanh (Floating Quick Bar) và Hệ thống Sao lưu/Khôi phục Snapshot (`vX.X_YYYY-MM-DD` / `YYYY_MM`).
+
+---
+
+## Lịch Sử Bản Sao Lưu Dữ Liệu (Farm Data Snapshots)
+<!-- SNAPSHOT_HISTORY_START -->
+- `v1.0_2026-12-22` (`Kỳ 2026_12`) — Khởi tạo dữ liệu nền trang trại vụ mùa 2026-2027.
+<!-- SNAPSHOT_HISTORY_END -->
