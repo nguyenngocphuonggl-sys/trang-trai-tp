@@ -7,3 +7,4 @@
 4. KHÔNG chạy server ở cổng `8000` hay `8088` (đang có ứng dụng khác hoạt động); luôn sử dụng cổng `8686` (`http://127.0.0.1:8686`).
 5. LUÔN nạp thư viện 3D (`Three.js`, `OrbitControls`) và biểu đồ (`Chart.js`) từ `/static/vendor/` đã chuẩn hóa để đảm bảo tốc độ tải tức thì và không bị lỗi phụ thuộc CDN ngoại mạng.
 6. DUY TRÌ `CHANGELOG.md` và thực hiện `git commit` tường minh sau mỗi bước hoàn thiện tính năng hoặc sửa lỗi ổn định.
+7. BẢO VỆ NGỮ CẢNH WEBGL & RESPONSIVE 3D: Luôn đặt kích thước tường minh cho `.main-area` / `.stage-3d-wrapper`, chặn `renderer.setSize` khi khung nhìn `< 120px`, không bật ShadowMap `2048x2048` nặng trên GPU phần mềm, và luôn duy trì `plotsDataMap` + `2.5D Interactive Canvas Fallback` để mô hình trang trại và Drawer chi tiết lô hoạt động 100% trên mọi thiết bị.
