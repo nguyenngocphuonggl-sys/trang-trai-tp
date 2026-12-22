@@ -4,6 +4,13 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v1.0.3] - 2026-12-22 (`2026_12`)
+### Khắc phục triệt để bố cục Thanh **`⚡ CHỌN NHANH`** & Responsive `1024×768` – `1440×900`
+- Chuyển `#floating-quick-bar` từ dạng nổi (`position: fixed`) sang thanh **Docked Flex toàn chiều rộng** cố định ở đáy màn hình: hiển thị **1 dòng duy nhất** ở `1440×900` và **2 dòng gọn gàng** ở `1024×768`, **0% che khuất** mô hình 3D hay 5 nút chọn lô (`CF-01`..`XC-02`).
+- Cho phép `.topbar` tự giãn chiều cao & xuống dòng linh hoạt (`min-height: 68px; height: auto; flex-wrap: wrap`), loại bỏ hoàn toàn tình trạng cắt tiêu đề ở màn hình nhỏ/DPI cao.
+
+---
+
 ## [v1.0.2] - 2026-12-22 (`2026_12`)
 ### Bổ sung Nút Tắt Màn Hình Desktop (`.lnk`) & Tối ưu Thanh Chọn Nhanh Đa Độ Phân Giải
 - Tạo biểu tượng ứng dụng `farm_icon.ico`, kịch bản khởi chạy thông minh `launch_app.ps1` (tự động kiểm tra và bật ngầm FastAPI cổng `8686` nếu chưa chạy rồi mở ngay trình duyệt) và xuất nút tắt **`Quản Lý Vườn Cà Phê 3D.lnk`** trực tiếp ra màn hình **Windows Desktop**.
