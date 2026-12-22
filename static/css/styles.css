@@ -839,22 +839,34 @@ html, body {
   font-size: 12px;
 }
 
-/* Floating Quick Action Shortcuts Bar (Cố định trên màn hình) */
+/* Floating Quick Action Shortcuts Bar (Cố định trên màn hình, chống tràn ở mọi độ phân giải & DPI 125%-150%) */
 .floating-quick-bar {
   position: fixed;
-  bottom: 16px;
+  bottom: 14px;
   left: calc(var(--sidebar-width) + (100vw - var(--sidebar-width)) / 2);
   transform: translateX(-50%);
-  z-index: 45;
+  max-width: calc(100vw - var(--sidebar-width) - 24px);
+  z-index: 65;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 8px;
-  background: rgba(7, 20, 15, 0.94);
+  gap: 7px;
+  background: rgba(6, 22, 16, 0.96);
   backdrop-filter: blur(16px);
-  border: 1px solid var(--border-strong);
-  padding: 8px 12px;
-  border-radius: 999px;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(16, 185, 129, 0.18);
+  border: 1.5px solid #34d399;
+  padding: 8px 14px;
+  border-radius: 20px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.75), 0 0 20px rgba(16, 185, 129, 0.28);
+}
+
+.quick-bar-tag {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #34d399;
+  letter-spacing: 0.4px;
+  padding: 0 4px;
+  white-space: nowrap;
 }
 
 .quick-action-btn {

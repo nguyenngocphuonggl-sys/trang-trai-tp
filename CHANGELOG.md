@@ -4,6 +4,13 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v1.0.2] - 2026-12-22 (`2026_12`)
+### Bổ sung Nút Tắt Màn Hình Desktop (`.lnk`) & Tối ưu Thanh Chọn Nhanh Đa Độ Phân Giải
+- Tạo biểu tượng ứng dụng `farm_icon.ico`, kịch bản khởi chạy thông minh `launch_app.ps1` (tự động kiểm tra và bật ngầm FastAPI cổng `8686` nếu chưa chạy rồi mở ngay trình duyệt) và xuất nút tắt **`Quản Lý Vườn Cà Phê 3D.lnk`** trực tiếp ra màn hình **Windows Desktop**.
+- Nâng cấp thanh **`⚡ CHỌN NHANH`** cố định trên giao diện Web (`#floating-quick-bar`) với viền sáng Emerald, `z-index: 65` và `flex-wrap` chống khuất nút ở mọi tỷ lệ phóng màn hình Windows (`100%` – `150%`).
+
+---
+
 ## [v1.0.0] - 2026-12-22 (`2026_12`)
 ### Khởi tạo hệ thống & Mô hình 3D Bản sao số (Digital Twin)
 - **Phân tích địa hình thực tế:** Dựng mô hình 3D trang trại tỷ lệ thực theo 27 mốc đo đạc GPS (`Lat: 12.439884, Lng: 107.830175`, tổng diện tích `3,12 ha`, chu vi `706,1 m`, tái hiện chính xác góc khuyết chữ V phía Nam `Mốc 2 - 1 - 27`, hồ chứa nước trung tâm, nhà kho & sân phơi, đường giao thông bao quanh và đường nội bộ).
