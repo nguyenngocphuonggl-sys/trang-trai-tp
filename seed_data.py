@@ -1,16 +1,17 @@
 # -*- coding: utf-8 -*-
 """
-Dữ liệu khởi tạo v2.0 (Bản đồ vẽ tay thực địa + Địa hình đồi dốc).
-Tái hiện chính xác:
-- Ranh giới cam (vùng canh tác thực tế) & phần đất đỏ phía Tây Nam "Đất trống đã múc bỏ, đã bán"
-- 3 phân khu cà phê thực tế: Khu cà già (lâu năm), Khu cà trung (dưới 10 năm), Khu cà nhỏ (dưới 6 năm)
-- 2 ao tưới: Ao 1 nằm ngang & Ao 2 nằm dọc (bố trí bậc thang theo độ dốc sườn đồi)
-- Hệ thống lối đi nội bộ (Cổng chính, Lối đi chính dọc hàng cau, Lối đi ngang Ao 1, Lối đi khu cà trung)
-- Hàng cau dọc bên trái lối đi chính, Nhà kho, Cổng chính và 2 mốc Cổng Trời / Cổng Trời View
-- Tọa độ gốc: Lat 12.439884329148, Lng 107.830174863338 (Đắk Nông - Tây Nguyên).
+Dữ liệu khởi tạo v3.0 (Bắt đầu theo dõi từ Mùa vụ 2027).
+Đồng bộ đầy đủ bản đồ vệ tinh đồi dốc + bản phác thảo giấy chi tiết:
+- Bên trái lối đi chính (Khu cà già): 31 hàng cà phê + cây sầu riêng
+- Dọc lối đi chính: bên trái "trồng cau", bên phải phía trên Kho "trồng cau cà phê"
+- Bên phải phía dưới đường ngang (Khu cà nhỏ): 19 hàng cà
+- Khu cà trung (đỉnh đồi Bắc): 16 hàng cà + đường đi dọc ở giữa
+- Các cây đặc biệt theo phác thảo: * cây sầu riêng, * cây cam (góc Ao 2), * cây ổi (cạnh đường đi)
+- Theo dõi đầy đủ: Chi phí mua vào (riêng Cà phê / Tiêu / Sầu riêng / Trái cây / Toàn trang trại),
+  Thu hoạch theo TẤN & đơn giá bán từng loại, và Bảng Lãi / Lỗ (Doanh thu - Chi phí).
 """
 
-MAP_VERSION = "v2.0_hillside"
+MAP_VERSION = "v3.0_season_2027"
 
 FARM_META = {
     "name": "Trang Trại Cà Phê Đồi Dốc Đắk Nông",
@@ -26,22 +27,20 @@ FARM_META = {
     "elevation_peak_m": 711,
     "avg_slope_percent": 11.8,
     "soil_type": "Đất đỏ Bazan sườn đồi thoát nước tốt",
-    "default_season": "2026-2027",
-    "available_seasons": ["2026-2027", "2025-2026", "2024-2025"],
+    "default_season": "2027",
+    "available_seasons": ["2027", "2028", "2029"],
     "map_version": MAP_VERSION,
 }
 
-# Cấu hình địa hình đồi dốc (Đỉnh đồi hướng Bắc - Tây Bắc, thấp dần về Nam - Đông Nam)
 TERRAIN_CONFIG = {
     "base_elevation_m": 684.0,
     "max_rel_height": 27.0,
-    "north_slope_factor": 0.118,   # Dốc lên ~11.8% theo hướng Bắc (-Z)
-    "west_slope_factor": 0.024,    # Sườn Tây cao nhẹ hơn sườn Đông (~2.4%)
-    "undulation_amp": 1.15,        # Gợn sóng tự nhiên nhẹ của sườn đồi đất đỏ Bazan
-    "contour_step_m": 3.0,         # Khoảng cao đều đường đồng mức (3m)
+    "north_slope_factor": 0.118,
+    "west_slope_factor": 0.024,
+    "undulation_amp": 1.15,
+    "contour_step_m": 3.0,
 }
 
-# 27 Mốc ranh giới đo đạc GPS gốc (Đơn vị: mét so với tâm Crosshair (0,0); +X: Đông, -X: Tây, -Z: Bắc, +Z: Nam)
 BOUNDARY_VERTICES_27 = [
     {"id": 1, "x": -16.5, "z": 55.0, "edge_m": 60.12, "note": "Gần khu Cổng chính phía Nam"},
     {"id": 2, "x": -54.0, "z": 102.0, "edge_m": 17.38, "note": "Góc Tây Nam (vùng đất trống đã bán)"},
@@ -72,53 +71,26 @@ BOUNDARY_VERTICES_27 = [
     {"id": 27, "x": 17.5, "z": 97.44, "edge_m": 54.46, "note": "Chân dốc phía Nam (Mép trái lối vào CỔNG)"},
 ]
 
-# Ranh giới cam (phần đất canh tác thực tế còn lại, không gồm phần đã múc bỏ / đã bán)
 ACTIVE_BOUNDARY_XZ = [
-    [-76.5, 68.6],
-    [-89.5, 50.2],
-    [-101.5, 28.4],
-    [-100.0, 10.0],
-    [-95.0, -16.4],
-    [-89.5, -43.5],
-    [-82.5, -76.1],
-    [-75.5, -97.1],
-    [-66.5, -112.1],
-    [-60.2, -115.8],
-    [-53.0, -117.2],
-    [-36.5, -106.0],
-    [-20.2, -95.6],
-    [-1.8, -83.0],
-    [19.0, -68.7],
-    [31.5, -42.3],
-    [44.2, -21.5],
-    [42.5, -14.5],
-    [75.5, 45.8],
-    [92.5, 75.1],
-    [96.2, 84.9],
-    [62.4, 90.3],
-    [19.1, 97.2],
-    [12.5, 97.8],
-    [-4.5, 63.0],
-    [-14.5, 46.5],
+    [-76.5, 68.6], [-89.5, 50.2], [-101.5, 28.4], [-100.0, 10.0],
+    [-95.0, -16.4], [-89.5, -43.5], [-82.5, -76.1], [-75.5, -97.1],
+    [-66.5, -112.1], [-60.2, -115.8], [-53.0, -117.2], [-36.5, -106.0],
+    [-20.2, -95.6], [-1.8, -83.0], [19.0, -68.7], [31.5, -42.3],
+    [44.2, -21.5], [42.5, -14.5], [75.5, 45.8], [92.5, 75.1],
+    [96.2, 84.9], [62.4, 90.3], [19.1, 97.2], [12.5, 97.8],
+    [-4.5, 63.0], [-14.5, 46.5],
 ]
 
-# Khu đất trống phía Tây Nam đã múc bỏ, đã bán (viền đỏ trên hình vẽ tay)
 EXCLUDED_SOLD_ZONE = {
     "id": "ZONE-SOLD",
     "name": "Đất trống đã múc bỏ, đã bán",
     "area_m2": 2500,
     "polygon_xz": [
-        [-76.5, 68.6],
-        [-14.5, 46.5],
-        [-4.5, 63.0],
-        [12.5, 97.8],
-        [-18.0, 106.0],
-        [-54.0, 102.0],
-        [-63.5, 87.4],
+        [-76.5, 68.6], [-14.5, 46.5], [-4.5, 63.0], [12.5, 97.8],
+        [-18.0, 106.0], [-54.0, 102.0], [-63.5, 87.4],
     ],
 }
 
-# Hạ tầng chi tiết theo hình vẽ tay
 INFRASTRUCTURE_3D = {
     "pond_1": {
         "id": "INFRA-POND-1",
@@ -138,11 +110,11 @@ INFRASTRUCTURE_3D = {
         "rot_y": 0.44,
         "capacity_m3": 1020,
         "water_level_percent": 78,
-        "description": "Ao chứa nước bậc trên nằm dọc theo trục lối đi lên Khu cà trung, cấp nước tự chảy xuống khu thấp.",
+        "description": "Ao chứa nước bậc trên nằm dọc theo trục lối đi lên Khu cà trung, cấp nước tự chảy.",
     },
     "warehouse": {
         "id": "INFRA-WAREHOUSE",
-        "name": "Nhà kho",
+        "name": "Kho",
         "center": {"x": 0.5, "z": 28.0},
         "size": {"width": 15.0, "depth": 14.0},
         "area_m2": 220,
@@ -153,372 +125,445 @@ INFRASTRUCTURE_3D = {
         "name": "CỔNG",
         "center": {"x": -1.0, "z": 62.0},
         "rot_y": 0.42,
-        "description": "Cổng chính dẫn thẳng từ mặt đường phía Nam lên Nhà kho và trục lối đi giữa vườn.",
+        "description": "Cổng chính dẫn thẳng từ mặt đường phía Nam lên Kho và trục lối đi giữa vườn.",
     },
 }
 
-# Các tuyến lối đi nội bộ đúng màu sắc & hướng trên bản vẽ tay
 INTERNAL_PATHS = [
     {
         "id": "PATH-GATE",
         "name": "Lối đi cổng chính",
         "color": "#22c55e",
         "width": 4.2,
-        "points_xz": [
-            [15.0, 97.0],
-            [6.5, 78.5],
-            [-1.0, 62.0],
-            [-6.5, 45.0],
-            [-8.5, 31.0],
-        ],
+        "points_xz": [[15.0, 97.0], [6.5, 78.5], [-1.0, 62.0], [-6.5, 45.0], [-8.5, 31.0]],
     },
     {
         "id": "PATH-CENTRAL-ARECA",
-        "name": "Lối đi chính (dọc hàng cau bên trái)",
+        "name": "Lối đi chính (dọc hàng cau)",
         "color": "#3b82f6",
         "border_color": "#ef4444",
         "width": 4.0,
-        "points_xz": [
-            [-9.5, 25.0],
-            [-14.5, 11.0],
-            [-19.5, -2.5],
-            [-24.5, -14.5],
-        ],
+        "points_xz": [[-9.5, 25.0], [-14.5, 11.0], [-19.5, -2.5], [-24.5, -14.5]],
     },
     {
         "id": "PATH-POND-HORIZONTAL",
         "name": "Lối đi ngang qua Ao 1",
         "color": "#3b82f6",
         "width": 3.8,
-        "points_xz": [
-            [-26.0, -13.0],
-            [-7.0, -17.5],
-            [15.0, -23.0],
-            [42.5, -29.0],
-        ],
+        "points_xz": [[-26.0, -13.0], [-7.0, -17.5], [15.0, -23.0], [42.5, -29.0]],
     },
     {
         "id": "PATH-NORTH-RIDGE",
-        "name": "Lối đi dọc Khu cà trung",
+        "name": "Đường đi dọc Khu cà trung",
         "color": "#3b82f6",
         "width": 3.8,
-        "points_xz": [
-            [10.0, -31.5],
-            [-3.5, -49.5],
-            [-21.0, -72.0],
-            [-39.0, -94.0],
-            [-55.0, -113.5],
-        ],
+        "points_xz": [[10.0, -31.5], [-3.5, -49.5], [-21.0, -72.0], [-39.0, -94.0], [-55.0, -113.5]],
     },
 ]
 
-# Hàng cau dọc bên trái (phía Tây) lối đi chính từ Nhà kho hướng lên Ao 1
+# Hai dải cau theo bản phác thảo giấy:
+# - Bên trái lối đi chính: "trồng cau"
+# - Bên phải phía trên Kho: "trồng cau cà phê"
 ARECA_ROW = {
     "id": "ARECA-ROW-01",
-    "name": "Hàng cau dọc lối đi chính (bên trái)",
+    "name": "Trồng cau (bên trái lối đi chính)",
     "count": 14,
     "start_xz": [-14.0, 23.0],
     "end_xz": [-28.5, -12.5],
 }
 
-# Các mốc địa danh trên đường phía Tây để đối chiếu ảnh vệ tinh
+ARECA_EAST_STRIP = {
+    "id": "ARECA-ROW-02",
+    "name": "Trồng cau cà phê (bên phải trên Kho)",
+    "count": 7,
+    "start_xz": [-4.5, 19.5],
+    "end_xz": [-14.5, -8.5],
+}
+
+# Các cây đặc biệt đánh dấu dấu * trên bản phác thảo giấy
+SPECIAL_TREES = [
+    {"id": "SP-DURIAN", "type": "DURIAN", "name": "Cây sầu riêng", "x": -56.0, "z": 12.0, "note": "Cây sầu riêng đánh dấu (*) trong khu 31 hàng cà phê"},
+    {"id": "SP-ORANGE", "type": "ORANGE", "name": "Cây cam", "x": 11.5, "z": -28.0, "note": "Cây cam đánh dấu (*) ngay góc Ao 2 & đường đi lên"},
+    {"id": "SP-GUAVA", "type": "GUAVA", "name": "Cây ổi", "x": 14.5, "z": -48.0, "note": "Cây ổi đánh dấu (*) bên phải đường đi lên Khu cà trung"},
+]
+
 LANDMARKS = [
     {"id": "LM-1", "name": "Cổng Trời View", "x": -114.0, "z": 26.0, "color": "#10b981"},
     {"id": "LM-2", "name": "Cổng trời", "x": -96.0, "z": 72.0, "color": "#94a3b8"},
 ]
 
-# 3 Phân khu canh tác chính xác theo bản vẽ tay của người dùng
 INITIAL_PLOTS = [
     {
         "id": "LOT-CF-GIA",
         "code": "CF-GIA",
-        "name": "Khu cà già (trồng lâu năm)",
+        "name": "Khu cà già (31 hàng cà phê)",
         "crop_type": "COFFEE_OLD",
         "variety": "Cà phê Robusta già (trồng lâu năm)",
-        "intercrop_variety": "Hàng cau cảnh quan dọc biên Đông",
+        "intercrop_variety": "Cây sầu riêng, Cau dọc lối đi & Tiêu xen",
         "area_m2": 10500,
         "planted_year": 2012,
-        "tree_count": 1120,
-        "intercrop_count": 14,
+        "tree_count": 1085,
+        "intercrop_count": 32,
+        "row_count": 31,
+        "row_orientation": "HORIZONTAL",
         "status": "HARVESTING",
         "moisture_percent": 65.0,
         "soil_ph": 5.7,
         "elevation_m": 697.0,
         "slope_percent": 11.5,
         "irrigation_mode": "Tưới béc phun mưa gốc từ Ao 1",
-        "notes": "Nằm phía Tây lối đi chính (dọc hàng cau). Cây lâu năm tán dày, đang trong đợt thu hoạch chính vụ.",
+        "notes": "Bên trái lối đi chính theo bản phác thảo gồm đúng 31 hàng cà phê chạy ngang, có hàng cau bên trái đường và cây sầu riêng (*).",
         "polygon_xz": [
-            [-75.5, 65.5],
-            [-87.5, 49.0],
-            [-98.5, 28.0],
-            [-97.0, 10.0],
-            [-92.0, -16.0],
-            [-86.5, -42.5],
-            [-79.5, -72.0],
-            [-33.5, -24.5],
-            [-27.5, -13.5],
-            [-14.5, 23.0],
-            [-16.0, 44.5],
+            [-75.5, 65.5], [-87.5, 49.0], [-98.5, 28.0], [-97.0, 10.0],
+            [-92.0, -16.0], [-86.5, -42.5], [-79.5, -72.0], [-33.5, -24.5],
+            [-27.5, -13.5], [-14.5, 23.0], [-16.0, 44.5],
         ],
         "soil_history": [
-            {"date": "2026-05-12", "action": "Bón vôi Dolomite (1.000kg) + 6 tấn phân chuồng ủ nấm Trichoderma trên sườn dốc", "soil_ph_after": 5.7, "cost_vnd": 8200000},
-            {"date": "2025-05-18", "action": "Xẻ rãnh bậc thang giữ nước mưa & ủ vỏ cà phê chống xói mòn sườn Tây", "soil_ph_after": 5.5, "cost_vnd": 6400000},
+            {"date": "2027-01-12", "action": "Dự kiến bón vôi Dolomite & phân chuồng ủ Trichoderma đầu vụ 2027", "soil_ph_after": 5.8, "cost_vnd": 8200000},
         ],
     },
     {
         "id": "LOT-CF-TRUNG",
         "code": "CF-TRUNG",
-        "name": "Khu cà trung (trồng dưới 10 năm)",
+        "name": "Khu cà trung (dưới 10 năm)",
         "crop_type": "COFFEE_MID",
         "variety": "Cà phê Robusta TR4 (trồng dưới 10 năm)",
-        "intercrop_variety": "",
+        "intercrop_variety": "Cây ổi & Cây cam góc Ao 2",
         "area_m2": 8800,
         "planted_year": 2018,
-        "tree_count": 960,
-        "intercrop_count": 0,
+        "tree_count": 880,
+        "intercrop_count": 12,
+        "row_count": 16,
+        "row_orientation": "VERTICAL",
         "status": "HEALTHY",
         "moisture_percent": 69.0,
         "soil_ph": 5.9,
         "elevation_m": 706.0,
         "slope_percent": 14.0,
         "irrigation_mode": "Tưới nhỏ giọt theo đường đồng mức từ Ao 2",
-        "notes": "Khu vực đỉnh đồi phía Bắc (cao nhất ~711m), có lối đi chạy dọc giữa lô xuống sát Ao 2 nằm dọc. Cây khỏe, sinh trưởng ổn định.",
+        "notes": "Khu đỉnh đồi phía Bắc, có đường đi chạy dọc giữa lô xuống sát Ao 2 nằm dọc, góc phải có cây cam (*) và cây ổi (*).",
         "polygon_xz": [
-            [-79.5, -75.0],
-            [-73.0, -95.0],
-            [-65.0, -110.0],
-            [-59.5, -113.5],
-            [-53.0, -114.5],
-            [-36.5, -103.5],
-            [-20.5, -93.0],
-            [-2.5, -80.5],
-            [17.0, -67.0],
-            [29.5, -42.5],
-            [39.0, -30.5],
-            [11.0, -25.0],
-            [-3.5, -44.5],
-            [-28.5, -29.5],
+            [-79.5, -75.0], [-73.0, -95.0], [-65.0, -110.0], [-59.5, -113.5],
+            [-53.0, -114.5], [-36.5, -103.5], [-20.5, -93.0], [-2.5, -80.5],
+            [17.0, -67.0], [29.5, -42.5], [39.0, -30.5], [11.0, -25.0],
+            [-3.5, -44.5], [-28.5, -29.5],
         ],
         "soil_history": [
-            {"date": "2026-04-28", "action": "Bón phân hữu cơ vi sinh Sông Gianh (4 tấn) + giữ thảm cỏ lạc dại chống rửa trôi đỉnh đồi", "soil_ph_after": 5.9, "cost_vnd": 7500000},
+            {"date": "2027-01-18", "action": "Bổ sung hữu cơ vi sinh giữ ẩm sườn đỉnh đồi đầu vụ 2027", "soil_ph_after": 5.9, "cost_vnd": 7000000},
         ],
     },
     {
         "id": "LOT-CF-NHO",
         "code": "CF-NHO",
-        "name": "Khu cà nhỏ (trồng dưới 6 năm)",
+        "name": "Khu cà nhỏ (19 hàng cà)",
         "crop_type": "COFFEE_YOUNG",
         "variety": "Cà phê Robusta TRS1 (trồng dưới 6 năm)",
-        "intercrop_variety": "",
+        "intercrop_variety": "Trồng cau cà phê dải trên Kho",
         "area_m2": 9400,
         "planted_year": 2022,
-        "tree_count": 1040,
-        "intercrop_count": 0,
+        "tree_count": 760,
+        "intercrop_count": 7,
+        "row_count": 19,
+        "row_orientation": "VERTICAL",
         "status": "NEEDS_CARE",
         "moisture_percent": 52.0,
         "soil_ph": 5.8,
         "elevation_m": 690.0,
         "slope_percent": 9.8,
         "irrigation_mode": "Tưới phun mưa tầm thấp tự chảy từ Ao 1 & Ao 2",
-        "notes": "Nằm phía Đông Nam (dưới lối đi ngang Ao 1, bên phải Nhà kho và Cổng chính). Cây non dưới 6 năm, tán thoáng, sườn đón nắng cần tưới giữ ẩm thường xuyên.",
+        "notes": "Bên phải Kho và đường đi ngang gồm đúng 19 hàng cà chạy dọc từ trên xuống đường phía Nam.",
         "polygon_xz": [
-            [-14.5, -11.0],
-            [40.0, -23.0],
-            [41.5, -13.5],
-            [73.5, 45.5],
-            [89.5, 74.0],
-            [92.5, 82.8],
-            [61.5, 87.8],
-            [18.5, 94.0],
-            [3.5, 62.0],
-            [11.0, 31.0],
-            [-6.5, 19.0],
+            [-14.5, -11.0], [40.0, -23.0], [41.5, -13.5], [73.5, 45.5],
+            [89.5, 74.0], [92.5, 82.8], [61.5, 87.8], [18.5, 94.0],
+            [3.5, 62.0], [11.0, 31.0], [-6.5, 19.0],
         ],
         "soil_history": [
-            {"date": "2026-06-05", "action": "Đắp bồn giữ nước quanh gốc cà non trên sườn dốc Đông Nam & bón lân kích rễ", "soil_ph_after": 5.8, "cost_vnd": 5600000},
+            {"date": "2027-01-22", "action": "Vét bồn giữ nước quanh gốc cà non trên sườn dốc Đông Nam", "soil_ph_after": 5.8, "cost_vnd": 5200000},
         ],
     },
 ]
+
+# Khởi tạo chi tiết từng hàng cây (31 hàng Khu cà già, 16 hàng Khu cà trung, 19 hàng Khu cà nhỏ)
+def build_initial_plot_rows():
+    rows = []
+    # 31 hàng cà phê Khu cà già (mỗi hàng mặc định ~35 cây cà phê, hàng 14 có cây sầu riêng đánh dấu *, 1 số hàng có cau/tiêu)
+    for r in range(1, 32):
+        coffee = 35
+        pepper = 2 if r in (3, 7, 11) else 0
+        durian = 1 if r == 14 else (1 if r == 18 else 0)
+        areca = 1 if r <= 14 else 0
+        note = "Có cây sầu riêng (*)" if r == 14 else ("Có cau dọc đường" if r <= 14 else "")
+        rows.append({
+            "plot_id": "LOT-CF-GIA",
+            "row_number": r,
+            "row_label": f"Hàng {r}",
+            "coffee_count": coffee,
+            "pepper_count": pepper,
+            "durian_count": durian,
+            "areca_count": areca,
+            "other_fruit_count": 0,
+            "note": note,
+        })
+
+    # 16 hàng Khu cà trung (dưới 10 năm)
+    for r in range(1, 17):
+        other = 1 if r in (2, 8) else 0
+        note = "Gần góc * cây cam" if r == 2 else ("Gần * cây ổi cạnh đường đi" if r == 8 else "")
+        rows.append({
+            "plot_id": "LOT-CF-TRUNG",
+            "row_number": r,
+            "row_label": f"Hàng {r}",
+            "coffee_count": 55,
+            "pepper_count": 0,
+            "durian_count": 0,
+            "areca_count": 0,
+            "other_fruit_count": other,
+            "note": note,
+        })
+
+    # 19 hàng cà Khu cà nhỏ (chạy dọc phía Đông Nam theo bản phác thảo)
+    for r in range(1, 20):
+        areca = 1 if r <= 7 else 0
+        note = "Dải đầu trên Kho: trồng cau cà phê" if r <= 7 else ""
+        rows.append({
+            "plot_id": "LOT-CF-NHO",
+            "row_number": r,
+            "row_label": f"Hàng {r}",
+            "coffee_count": 40,
+            "pepper_count": 0,
+            "durian_count": 0,
+            "areca_count": areca,
+            "other_fruit_count": 0,
+            "note": note,
+        })
+    return rows
+
+
+INITIAL_PLOT_ROWS = build_initial_plot_rows()
 
 INITIAL_SUPPLIES = [
     {"id": "SUP-NPK-01", "name": "Phân bón NPK Đầu Trâu 16-16-8+TE", "category": "FERTILIZER", "stock_quantity": 1850.0, "min_threshold": 400.0, "unit": "kg", "unit_price_vnd": 16500},
     {"id": "SUP-KALI-02", "name": "Phân Kali Sunfat (K2SO4) nuôi hạt", "category": "FERTILIZER", "stock_quantity": 920.0, "min_threshold": 250.0, "unit": "kg", "unit_price_vnd": 19500},
     {"id": "SUP-ORG-03", "name": "Phân hữu cơ vi sinh Quế Lâm", "category": "ORGANIC", "stock_quantity": 4200.0, "min_threshold": 1000.0, "unit": "kg", "unit_price_vnd": 5200},
     {"id": "SUP-BIO-04", "name": "Chế phẩm sinh học Trichoderma - Bacillus", "category": "PESTICIDE_BIO", "stock_quantity": 48.0, "min_threshold": 15.0, "unit": "kg", "unit_price_vnd": 135000},
-    {"id": "SUP-BVTV-05", "name": "Tinh dầu Neem sinh học đặc trị rệp sáp/tuyến trùng", "category": "PESTICIDE_BIO", "stock_quantity": 12.0, "min_threshold": 15.0, "unit": "lít", "unit_price_vnd": 245000},
+    {"id": "SUP-BVTV-05", "name": "Tinh dầu Neem sinh học đặc trị rệp sáp", "category": "PESTICIDE_BIO", "stock_quantity": 12.0, "min_threshold": 15.0, "unit": "lít", "unit_price_vnd": 245000},
     {"id": "SUP-FUEL-06", "name": "Điện/Nhiên liệu vận hành bơm Ao 1 & Ao 2", "category": "IRRIGATION", "stock_quantity": 650.0, "min_threshold": 150.0, "unit": "giờ bơm", "unit_price_vnd": 42000},
+]
+
+# Chi phí mua vào tách bạch rõ theo từng loại cây (Cà phê / Tiêu / Sầu riêng / Dùng chung toàn trang trại) - Mùa vụ 2027
+INITIAL_EXPENSES = [
+    {
+        "id": "EXP-20270108-01",
+        "season": "2027",
+        "expense_date": "2027-01-08",
+        "target_scope": "COFFEE",
+        "plot_id": "LOT-CF-GIA",
+        "category": "FERTILIZER",
+        "item_name": "Mua phân NPK 16-16-8+TE bón riêng cho cà phê",
+        "quantity": 1200.0,
+        "unit": "kg",
+        "unit_price_vnd": 16500,
+        "total_amount_vnd": 19800000,
+        "note": "Đợt bón phục hồi sau thu hoạch đầu năm 2027",
+    },
+    {
+        "id": "EXP-20270114-02",
+        "season": "2027",
+        "expense_date": "2027-01-14",
+        "target_scope": "PEPPER",
+        "plot_id": "LOT-CF-GIA",
+        "category": "FERTILIZER",
+        "item_name": "Phân hữu cơ vi sinh & Trichoderma riêng cho tiêu",
+        "quantity": 150.0,
+        "unit": "kg",
+        "unit_price_vnd": 12000,
+        "total_amount_vnd": 1800000,
+        "note": "Bổ sung dinh dưỡng và phòng tuyến trùng gốc tiêu",
+    },
+    {
+        "id": "EXP-20270120-03",
+        "season": "2027",
+        "expense_date": "2027-01-20",
+        "target_scope": "DURIAN",
+        "plot_id": "LOT-CF-GIA",
+        "category": "PESTICIDE",
+        "item_name": "Phân bón lá & thuốc sinh học dưỡng bông sầu riêng",
+        "quantity": 6.0,
+        "unit": "bộ",
+        "unit_price_vnd": 450000,
+        "total_amount_vnd": 2700000,
+        "note": "Dùng cho các cây sầu riêng xen trong khu 31 hàng",
+    },
+    {
+        "id": "EXP-20270125-04",
+        "season": "2027",
+        "expense_date": "2027-01-25",
+        "target_scope": "WHOLE_FARM",
+        "plot_id": None,
+        "category": "EQUIPMENT",
+        "item_name": "Mua ống tưới HDPE & van khóa đầu tư chung cả vườn",
+        "quantity": 350.0,
+        "unit": "mét",
+        "unit_price_vnd": 28000,
+        "total_amount_vnd": 9800000,
+        "note": "Đầu tư đường ống cấp nước từ Ao 1 & Ao 2 đi toàn trang trại",
+    },
+    {
+        "id": "EXP-20270202-05",
+        "season": "2027",
+        "expense_date": "2027-02-02",
+        "target_scope": "COFFEE",
+        "plot_id": None,
+        "category": "LABOR",
+        "item_name": "Thuê nhân công tỉa cành, tạo tán cà phê toàn vườn",
+        "quantity": 18.0,
+        "unit": "công",
+        "unit_price_vnd": 320000,
+        "total_amount_vnd": 5760000,
+        "note": "Ưu tiên khu 31 hàng cà già & 19 hàng cà nhỏ",
+    },
+    {
+        "id": "EXP-20270210-06",
+        "season": "2027",
+        "expense_date": "2027-02-10",
+        "target_scope": "WHOLE_FARM",
+        "plot_id": None,
+        "category": "IRRIGATION",
+        "item_name": "Tiền điện bơm tưới nước đợt 1 cả trang trại",
+        "quantity": 1.0,
+        "unit": "đợt",
+        "unit_price_vnd": 3400000,
+        "total_amount_vnd": 3400000,
+        "note": "Bơm từ Ao 1 & Ao 2 lên các sườn đồi",
+    },
 ]
 
 INITIAL_CARE_LOGS = [
     {
-        "id": "LOG-20261218-01",
+        "id": "LOG-20270115-01",
         "plot_id": "LOT-CF-GIA",
-        "season": "2026-2027",
-        "log_date": "2026-12-18",
+        "season": "2027",
+        "log_date": "2027-01-15",
         "activity_type": "PRUNING",
-        "title": "Cắt tỉa cành tăm & dọn vệ sinh dọc hàng cau biên Đông",
+        "title": "Tỉa cành khô & vệ sinh 31 hàng cà phê sau thu hoạch",
         "supply_id": None,
         "supply_qty": 0,
         "supply_cost_vnd": 0,
-        "labor_cost_vnd": 2800000,
-        "total_cost_vnd": 2800000,
+        "labor_cost_vnd": 2600000,
+        "total_cost_vnd": 2600000,
         "performer": "Tổ canh tác 1",
-        "notes": "Giúp thông thoáng lối đi chính từ Nhà kho lên Ao 1 trong mùa thu hoạch.",
+        "notes": "Mở rộng thông thoáng lối đi dọc hàng cau.",
     },
     {
-        "id": "LOG-20261214-02",
+        "id": "LOG-20270128-02",
         "plot_id": "LOT-CF-TRUNG",
-        "season": "2026-2027",
-        "log_date": "2026-12-14",
+        "season": "2027",
+        "log_date": "2027-01-28",
         "activity_type": "IRRIGATION",
-        "title": "Tưới nhỏ giọt giữ ẩm từ Ao 2 nằm dọc (khu đỉnh đồi Bắc)",
+        "title": "Tưới giữ ẩm mùa khô đợt 1 từ Ao 2 nằm dọc",
         "supply_id": "SUP-FUEL-06",
-        "supply_qty": 26.0,
-        "supply_cost_vnd": 1092000,
-        "labor_cost_vnd": 650000,
-        "total_cost_vnd": 1742000,
+        "supply_qty": 22.0,
+        "supply_cost_vnd": 924000,
+        "labor_cost_vnd": 600000,
+        "total_cost_vnd": 1524000,
         "performer": "Kỹ thuật viên Minh",
-        "notes": "Tưới đều hai bên lối đi dọc chia đôi khu cà trung.",
+        "notes": "Tưới đều hai bên đường đi dọc Khu cà trung.",
     },
     {
-        "id": "LOG-20261210-03",
+        "id": "LOG-20270205-03",
         "plot_id": "LOT-CF-NHO",
-        "season": "2026-2027",
-        "log_date": "2026-12-10",
+        "season": "2027",
+        "log_date": "2027-02-05",
         "activity_type": "FERTILIZING",
-        "title": "Bón phân NPK 16-16-8+TE thúc cành cà non dưới 6 năm",
+        "title": "Bón thúc đầu vụ cho 19 hàng cà nhỏ",
         "supply_id": "SUP-NPK-01",
-        "supply_qty": 240.0,
-        "supply_cost_vnd": 3960000,
-        "labor_cost_vnd": 1150000,
-        "total_cost_vnd": 5110000,
+        "supply_qty": 180.0,
+        "supply_cost_vnd": 2970000,
+        "labor_cost_vnd": 950000,
+        "total_cost_vnd": 3920000,
         "performer": "Tổ canh tác 2",
-        "notes": "Bón vào rãnh giữ ẩm theo đường đồng mức trên sườn dốc Đông Nam.",
-    },
-    {
-        "id": "LOG-20261124-04",
-        "plot_id": "LOT-CF-GIA",
-        "season": "2026-2027",
-        "log_date": "2026-11-24",
-        "activity_type": "FERTILIZING",
-        "title": "Bón Kali nuôi nhân chắc cho khu cà già đợt cuối mùa mưa",
-        "supply_id": "SUP-KALI-02",
-        "supply_qty": 280.0,
-        "supply_cost_vnd": 5460000,
-        "labor_cost_vnd": 1350000,
-        "total_cost_vnd": 6810000,
-        "performer": "Tổ canh tác 1",
-        "notes": "Tỷ lệ quả chín đều, chống rụng quả trên sườn dốc.",
-    },
-    {
-        "id": "LOG-20261112-05",
-        "plot_id": "LOT-CF-TRUNG",
-        "season": "2026-2027",
-        "log_date": "2026-11-12",
-        "activity_type": "PEST_CONTROL",
-        "title": "Phun phòng nấm rễ & rệp sáp bằng Trichoderma sinh học",
-        "supply_id": "SUP-BIO-04",
-        "supply_qty": 10.0,
-        "supply_cost_vnd": 1350000,
-        "labor_cost_vnd": 800000,
-        "total_cost_vnd": 2150000,
-        "performer": "Kỹ thuật viên Hùng",
-        "notes": "Kiểm tra sau mưa lớn, không bị đọng nước nhờ độ dốc tự nhiên.",
-    },
-    {
-        "id": "LOG-20251215-06",
-        "plot_id": "LOT-CF-GIA",
-        "season": "2025-2026",
-        "log_date": "2025-12-15",
-        "activity_type": "FERTILIZING",
-        "title": "Phục hồi vườn cà già sau thu hoạch vụ 2025-2026",
-        "supply_id": "SUP-ORG-03",
-        "supply_qty": 2000.0,
-        "supply_cost_vnd": 10400000,
-        "labor_cost_vnd": 2400000,
-        "total_cost_vnd": 12800000,
-        "performer": "Tổ canh tác 1",
-        "notes": "Bổ sung hữu cơ tầng mặt chống xói mòn.",
+        "notes": "Bón theo rãnh chống rửa trôi trên sườn dốc.",
     },
 ]
 
+# Dự kiến / Ghi nhận thu hoạch mùa vụ 2027 (hiển thị rõ theo TẤN và ĐƠN GIÁ BÁN từng loại)
 INITIAL_HARVESTS = [
     {
-        "id": "HARV-20261220-01",
+        "id": "HARV-20271120-01",
         "plot_id": "LOT-CF-GIA",
-        "season": "2026-2027",
-        "harvest_date": "2026-12-20",
+        "season": "2027",
+        "harvest_date": "2027-11-20",
         "crop_category": "COFFEE",
-        "product_form": "Cà phê tươi -> Cà phê nhân xô",
-        "fresh_weight_kg": 18200.0,
-        "dry_weight_kg": 4150.0,
+        "product_form": "Cà phê nhân xô (từ 31 hàng cà già)",
+        "fresh_weight_kg": 18500.0,
+        "dry_weight_kg": 4200.0,     # 4.2 tấn nhân
+        "unit_price_vnd": 120000,    # 120.000 ₫/kg
+        "revenue_vnd": 504000000,
+        "quality_note": "4,20 tấn nhân • Cà già hạt nặng, quả chín 95%",
+    },
+    {
+        "id": "HARV-20271128-02",
+        "plot_id": "LOT-CF-TRUNG",
+        "season": "2027",
+        "harvest_date": "2027-11-28",
+        "crop_category": "COFFEE",
+        "product_form": "Cà phê nhân xô (Khu cà trung)",
+        "fresh_weight_kg": 14000.0,
+        "dry_weight_kg": 3200.0,     # 3.2 tấn nhân
         "unit_price_vnd": 119000,
-        "revenue_vnd": 493850000,
-        "quality_note": "Cà già lâu năm, hạt chắc nặng, tỷ lệ quả chín 96%",
+        "revenue_vnd": 380800000,
+        "quality_note": "3,20 tấn nhân • Sàng 18 đều đẹp",
     },
     {
-        "id": "HARV-20261216-02",
-        "plot_id": "LOT-CF-TRUNG",
-        "season": "2026-2027",
-        "harvest_date": "2026-12-16",
-        "crop_category": "COFFEE",
-        "product_form": "Cà phê tươi -> Cà phê nhân xô",
-        "fresh_weight_kg": 14600.0,
-        "dry_weight_kg": 3340.0,
-        "unit_price_vnd": 118500,
-        "revenue_vnd": 395790000,
-        "quality_note": "Cà trung dưới 10 năm trên đỉnh đồi, sàng 18 đẹp",
-    },
-    {
-        "id": "HARV-20261212-03",
+        "id": "HARV-20271205-03",
         "plot_id": "LOT-CF-NHO",
-        "season": "2026-2027",
-        "harvest_date": "2026-12-12",
+        "season": "2027",
+        "harvest_date": "2027-12-05",
         "crop_category": "COFFEE",
-        "product_form": "Cà phê tươi -> Cà phê nhân xô",
-        "fresh_weight_kg": 8600.0,
-        "dry_weight_kg": 1950.0,
+        "product_form": "Cà phê nhân xô (19 hàng cà nhỏ)",
+        "fresh_weight_kg": 7900.0,
+        "dry_weight_kg": 1800.0,     # 1.8 tấn nhân
         "unit_price_vnd": 118000,
-        "revenue_vnd": 230100000,
-        "quality_note": "Thu bói năm 4 (khu cà nhỏ dưới 6 năm)",
+        "revenue_vnd": 212400000,
+        "quality_note": "1,80 tấn nhân • Thu hoạch năm thứ 5",
     },
     {
-        "id": "HARV-20251220-04",
+        "id": "HARV-20270315-04",
         "plot_id": "LOT-CF-GIA",
-        "season": "2025-2026",
-        "harvest_date": "2025-12-20",
-        "crop_category": "COFFEE",
-        "product_form": "Cà phê tươi -> Cà phê nhân xô",
-        "fresh_weight_kg": 17100.0,
-        "dry_weight_kg": 3880.0,
-        "unit_price_vnd": 105000,
-        "revenue_vnd": 407400000,
-        "quality_note": "Tổng kết vụ 2025-2026 khu cà già",
+        "season": "2027",
+        "harvest_date": "2027-03-15",
+        "crop_category": "PEPPER",
+        "product_form": "Hồ tiêu đen khô",
+        "fresh_weight_kg": 480.0,
+        "dry_weight_kg": 160.0,      # 0.16 tấn tiêu khô
+        "unit_price_vnd": 148000,
+        "revenue_vnd": 23680000,
+        "quality_note": "0,16 tấn tiêu khô • Hạt chắc cay thơm",
     },
     {
-        "id": "HARV-20251214-05",
-        "plot_id": "LOT-CF-TRUNG",
-        "season": "2025-2026",
-        "harvest_date": "2025-12-14",
-        "crop_category": "COFFEE",
-        "product_form": "Cà phê tươi -> Cà phê nhân xô",
-        "fresh_weight_kg": 13400.0,
-        "dry_weight_kg": 3040.0,
-        "unit_price_vnd": 104500,
-        "revenue_vnd": 317680000,
-        "quality_note": "Tổng kết vụ 2025-2026 khu cà trung",
+        "id": "HARV-20270710-05",
+        "plot_id": "LOT-CF-GIA",
+        "season": "2027",
+        "harvest_date": "2027-07-10",
+        "crop_category": "DURIAN",
+        "product_form": "Sầu riêng tươi loại 1",
+        "fresh_weight_kg": 450.0,
+        "dry_weight_kg": 450.0,      # 0.45 tấn sầu riêng tươi
+        "unit_price_vnd": 75000,
+        "revenue_vnd": 33750000,
+        "quality_note": "0,45 tấn sầu riêng • Trái đẹp đều cơm",
     },
 ]
 
 INITIAL_PEST_REPORTS = [
     {
-        "id": "PEST-20261118-01",
+        "id": "PEST-20270212-01",
         "plot_id": "LOT-CF-GIA",
-        "season": "2026-2027",
-        "report_date": "2026-11-18",
-        "pest_name": "Rệp sáp chùm quả cục bộ sườn thấp gần hàng cau",
+        "season": "2027",
+        "report_date": "2027-02-12",
+        "pest_name": "Rệp sáp chùm quả nhẹ gần hàng cau",
         "severity": "LOW",
-        "affected_trees": 14,
+        "affected_trees": 8,
         "status": "RESOLVED",
         "treatment_plan": "Phun tinh dầu Neem sinh học & cắt tỉa cành khuất tán.",
     },

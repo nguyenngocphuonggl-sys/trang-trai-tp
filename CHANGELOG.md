@@ -4,6 +4,18 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v3.0.0] - 2026-12-22 (`2027_01`)
+### Nâng cấp Theo Bản Phác Thảo Giấy, Mùa Vụ 2027, Quản Lý Hàng Cây, Chi Phí & Báo Cáo Lãi / Lỗ
+- **Bản đồ 3D theo phác thảo giấy (`farm_sketch_v3.jpg`):**
+  - Tái hiện **`31 hàng cà phê`** chạy ngang khu cà già, **`19 hàng cà`** chạy dọc khu cà nhỏ, dải **`Trồng cau`** (bên trái đường) & **`Cau cà phê`** (bên phải phía trên Kho).
+  - Bổ sung 3 cây đánh dấu đặc biệt: **`* Cây sầu riêng`** (trong khu 31 hàng), **`* Cây cam`** (góc Ao 2 & đường đi lên), **`* Cây ổi`** (bên phải đường đi lên Khu cà trung).
+- **Quản lý thêm / bớt số lượng cây trên từng hàng (`plot_rows`):** Bảng tương tác 66 hàng (`31 + 16 + 19`) với nút **`− / +`** trực tiếp cho **Cà phê, Tiêu, Sầu riêng, Cau, Cam/Ổi**, tự động tính lại tổng cây của từng khu & toàn trang trại.
+- **Bắt đầu theo dõi từ mùa vụ `2027`:** Bộ lọc toàn hệ thống đặt mặc định **`Vụ 2027`** (`2027`, `2028`, `2029`, `ALL`). Tự động sao lưu dữ liệu cũ vào `snapshots/v2.1_backup_before_v3.json` trước khi nâng cấp.
+- **Đổi tên `"Nhật Ký & Kho Vật Tư"` → `"Chi phí"`:** Bổ sung bảng **`expenses`** & nút **`+ Nhập chi phí mua vào`** tách bạch chi phí riêng cho **Cà phê / Hồ tiêu / Sầu riêng / Cam-Ổi** hoặc **Dùng chung toàn trang trại** (ống nước, điện bơm, nhân công...), giữ nguyên 2 sub-tab **Nhật ký canh tác** và **Kho vật tư**.
+- **Thu hoạch theo Tấn & Đơn giá từng loại + Bảng LÃI / LỖ:** Hiển thị sản lượng theo **`tấn`**, đơn giá bán bình quân **`₫/kg`** từng loại cây và **`Bảng Tổng Hợp LÃI / LỖ Mùa Vụ (Doanh Thu − Chi Phí = Lãi / Lỗ)`** kèm 2 biểu đồ đối sánh.
+
+---
+
 ## [v2.0.0] - 2026-12-22 (`2026_12`)
 ### Cập nhật Bản Đồ Vẽ Tay Thực Địa & Mô Phỏng Địa Hình Đồi Dốc 3D
 - **Địa hình đồi dốc tự nhiên (`getTerrainHeight`):** Dựng lưới đồi 3D dốc từ đỉnh Bắc (**~711 m**) xuống chân dốc Cổng chính phía Nam (**~684 m**, độ dốc trung bình **~11,8%**), kèm **đường đồng mức mỗi 3 m** (`📐 Đường đồng mức`) và chế độ góc nhìn **`⛰️ Mặt cắt dốc đồi`**.
@@ -47,6 +59,7 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ## Lịch Sử Bản Sao Lưu Dữ Liệu (Farm Data Snapshots)
 <!-- SNAPSHOT_HISTORY_START -->
+- `v3.0_2027_init` (`Kỳ 2027_01` | `2026-12-22 14:29:28`) — Nâng cấp v3.0: bản phác thảo giấy (31 hàng, 19 hàng, cau, sầu riêng, cam, ổi), mùa vụ 2027, Chi phí & Lãi/Lỗ
 - `v2.0_2026-12-22_hillside` (`Kỳ 2026_12` | `2026-12-22 14:04:11`) — Cập nhật bản đồ vẽ tay thực địa v2.0 (đồi dốc, 3 khu cà, Ao 1 ngang, Ao 2 dọc, hàng cau, cổng chính & đất đã bán)
 - `v1.1_2026-12-22_114210` (`Kỳ 2026_12` | `2026-12-22 11:42:10`) — Sao lưu trạng thái canh tác, kho vật tư & sản lượng mới nhất
 - `v1.0_2026-12-22` (`Kỳ 2026_12`) — Khởi tạo dữ liệu nền trang trại vụ mùa 2026-2027.

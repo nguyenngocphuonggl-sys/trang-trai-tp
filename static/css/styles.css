@@ -371,10 +371,11 @@ html, body {
 }
 
 .kpi-value {
-  font-size: 20px;
+  font-size: clamp(14.5px, 1.16vw, 18px);
   font-weight: 800;
   color: var(--text-primary);
-  letter-spacing: -0.3px;
+  letter-spacing: -0.35px;
+  white-space: nowrap;
 }
 
 .kpi-value.emerald { color: var(--emerald-400); }
@@ -1079,6 +1080,55 @@ html, body {
   position: relative;
   height: 300px;
   width: 100%;
+}
+
+.row-qty-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.row-qty-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(16, 185, 129, 0.12);
+  color: #ecfdf5;
+  font-weight: 800;
+  cursor: pointer;
+}
+.row-qty-btn:hover {
+  background: var(--emerald-600);
+}
+
+.row-qty-input {
+  width: 40px;
+  text-align: center;
+  padding: 2px 3px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  color: #fff;
+  font-size: 12px;
+}
+
+#modal-rows .data-table th,
+#modal-rows .data-table td {
+  padding: 7px 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.pnl-total-row td {
+  background: rgba(16, 185, 129, 0.14);
+  border-top: 2px solid var(--emerald-400);
+  font-size: 14px;
+  font-weight: 800;
+}
+.pnl-total-row.loss td {
+  background: rgba(239, 68, 68, 0.16);
+  border-top-color: var(--red-500);
 }
 
 @media (max-width: 1200px) {

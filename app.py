@@ -1,12 +1,15 @@
 # -*- coding: utf-8 -*-
 """
-Backend FastAPI + SQLite + Snapshot Version Engine
-Hệ Thống Quản Lý Trang Trại Thông Minh 3D (Cà phê - Hồ tiêu - Xen canh)
-Chạy trên cổng độc lập: http://127.0.0.1:8686
+Backend FastAPI + SQLite + Snapshot Version Engine v3.0 (Mùa vụ 2027)
+Hệ Thống Quản Lý Trang Trại Thông Minh 3D:
+- Bản đồ đồi dốc + Bản phác thảo giấy (31 hàng cà già, 19 hàng cà nhỏ, hàng cau, cây sầu riêng, cây cam, cây ổi)
+- Quản lý thêm/bớt số lượng cây cà phê, tiêu, sầu riêng, cau... trên từng hàng (plot_rows)
+- Quản lý Chi phí mua vào tách bạch theo từng loại cây hoặc dùng chung toàn trang trại (expenses)
+- Quản lý Thu hoạch theo TẤN & đơn giá bán từng loại cây (Cà phê, Tiêu, Sầu riêng, Cam/Ổi)
+- Báo cáo Lãi / Lỗ (Doanh thu - Chi phí = Lãi/Lỗ) đồng bộ thời gian thực
 """
 
 import json
-import os
 import re
 import sqlite3
 from contextlib import contextmanager
@@ -23,19 +26,23 @@ from pydantic import BaseModel, Field
 
 from seed_data import (
     ACTIVE_BOUNDARY_XZ,
+    ARECA_EAST_STRIP,
     ARECA_ROW,
     BOUNDARY_VERTICES_27,
     EXCLUDED_SOLD_ZONE,
     FARM_META,
     INFRASTRUCTURE_3D,
     INITIAL_CARE_LOGS,
+    INITIAL_EXPENSES,
     INITIAL_HARVESTS,
     INITIAL_PEST_REPORTS,
+    INITIAL_PLOT_ROWS,
     INITIAL_PLOTS,
     INITIAL_SUPPLIES,
     INTERNAL_PATHS,
     LANDMARKS,
     MAP_VERSION,
+    SPECIAL_TREES,
     TERRAIN_CONFIG,
 )
 
@@ -52,9 +59,8 @@ SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(
-    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D",
-    version="1.0.0",
-    description="AgriTech 3D Digital Twin & Farm ERP cho Cà phê, Hồ tiêu và Cây xen canh",
+    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v3.0 — Mùa vụ 2027)",
+    version="3.0.0",
 )
 
 app.add_middleware(
@@ -85,10 +91,47 @@ def row_to_dict(row: sqlite3.Row) -> Dict[str, Any]:
     return dict(row) if row is not None else {}
 
 
+def recalc_plot_counts_from_rows(conn: sqlite3.Connection, plot_id: str) -> None:
+    agg = conn.execute(
+        """
+        SELECT
+            COUNT(*) AS cnt,
+            COALESCE(SUM(coffee_count), 0) AS sum_coffee,
+            COALESCE(SUM(pepper_count), 0) AS sum_pepper,
+            COALESCE(SUM(durian_count), 0) AS sum_durian,
+            COALESCE(SUM(areca_count), 0) AS sum_areca,
+            COALESCE(SUM(other_fruit_count), 0) AS sum_other
+        FROM plot_rows
+        WHERE plot_id = ?
+        """,
+        (plot_id,),
+    ).fetchone()
+    if agg and int(agg["cnt"]) > 0:
+        intercrop_total = (
+            int(agg["sum_pepper"])
+            + int(agg["sum_durian"])
+            + int(agg["sum_areca"])
+            + int(agg["sum_other"])
+        )
+        conn.execute(
+            """
+            UPDATE plots
+            SET row_count = ?, tree_count = ?, intercrop_count = ?
+            WHERE id = ?
+            """,
+            (int(agg["cnt"]), int(agg["sum_coffee"]), intercrop_total, plot_id),
+        )
+
+
 def init_database() -> None:
     with get_db() as conn:
         conn.executescript(
             """
+            CREATE TABLE IF NOT EXISTS meta (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS plots (
                 id TEXT PRIMARY KEY,
                 code TEXT NOT NULL,
@@ -100,6 +143,8 @@ def init_database() -> None:
                 planted_year INTEGER NOT NULL,
                 tree_count INTEGER NOT NULL,
                 intercrop_count INTEGER DEFAULT 0,
+                row_count INTEGER DEFAULT 0,
+                row_orientation TEXT DEFAULT 'HORIZONTAL',
                 status TEXT NOT NULL DEFAULT 'HEALTHY',
                 moisture_percent REAL DEFAULT 65.0,
                 soil_ph REAL DEFAULT 5.8,
@@ -108,6 +153,20 @@ def init_database() -> None:
                 irrigation_mode TEXT DEFAULT '',
                 notes TEXT DEFAULT '',
                 polygon_xz_json TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS plot_rows (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                plot_id TEXT NOT NULL,
+                row_number INTEGER NOT NULL,
+                row_label TEXT NOT NULL,
+                coffee_count INTEGER DEFAULT 0,
+                pepper_count INTEGER DEFAULT 0,
+                durian_count INTEGER DEFAULT 0,
+                areca_count INTEGER DEFAULT 0,
+                other_fruit_count INTEGER DEFAULT 0,
+                note TEXT DEFAULT '',
+                FOREIGN KEY (plot_id) REFERENCES plots(id) ON DELETE CASCADE
             );
 
             CREATE TABLE IF NOT EXISTS soil_history (
@@ -128,6 +187,21 @@ def init_database() -> None:
                 min_threshold REAL NOT NULL DEFAULT 0,
                 unit TEXT NOT NULL,
                 unit_price_vnd REAL NOT NULL DEFAULT 0
+            );
+
+            CREATE TABLE IF NOT EXISTS expenses (
+                id TEXT PRIMARY KEY,
+                season TEXT NOT NULL DEFAULT '2027',
+                expense_date TEXT NOT NULL,
+                target_scope TEXT NOT NULL DEFAULT 'WHOLE_FARM',
+                plot_id TEXT,
+                category TEXT NOT NULL DEFAULT 'FERTILIZER',
+                item_name TEXT NOT NULL,
+                quantity REAL DEFAULT 1,
+                unit TEXT DEFAULT 'lần',
+                unit_price_vnd REAL DEFAULT 0,
+                total_amount_vnd REAL NOT NULL DEFAULT 0,
+                note TEXT DEFAULT ''
             );
 
             CREATE TABLE IF NOT EXISTS care_logs (
@@ -187,31 +261,54 @@ def init_database() -> None:
             """
         )
 
-        # Đảm bảo cột elevation_m và slope_percent tồn tại nếu DB cũ từ v1.x
+        # Đảm bảo đủ cột nếu nâng cấp từ v2.0
         plot_cols = {r["name"] for r in conn.execute("PRAGMA table_info(plots)").fetchall()}
-        if "elevation_m" not in plot_cols:
-            conn.execute("ALTER TABLE plots ADD COLUMN elevation_m REAL DEFAULT 695.0;")
-        if "slope_percent" not in plot_cols:
-            conn.execute("ALTER TABLE plots ADD COLUMN slope_percent REAL DEFAULT 11.0;")
+        for col, ddl in [
+            ("elevation_m", "ALTER TABLE plots ADD COLUMN elevation_m REAL DEFAULT 695.0;"),
+            ("slope_percent", "ALTER TABLE plots ADD COLUMN slope_percent REAL DEFAULT 11.0;"),
+            ("row_count", "ALTER TABLE plots ADD COLUMN row_count INTEGER DEFAULT 0;"),
+            ("row_orientation", "ALTER TABLE plots ADD COLUMN row_orientation TEXT DEFAULT 'HORIZONTAL';"),
+        ]:
+            if col not in plot_cols:
+                conn.execute(ddl)
 
-        existing_ids = {r["id"] for r in conn.execute("SELECT id FROM plots").fetchall()}
-        if not existing_ids:
-            seed_initial_data(conn)
-        elif "LOT-CF-01" in existing_ids and "LOT-CF-GIA" not in existing_ids:
-            # Tự động nâng cấp từ bản đồ mẫu v1.x (5 lô) lên bản đồ vẽ tay v2.0 (đồi dốc, 3 khu cà, 2 ao, hàng cau)
+        ver_row = conn.execute("SELECT value FROM meta WHERE key = 'map_version'").fetchone()
+        current_ver = ver_row["value"] if ver_row else ""
+        if current_ver != MAP_VERSION:
+            # Sao lưu bản cũ trước khi nâng cấp lên v3.0_season_2027 (nếu có dữ liệu)
+            old_cnt = conn.execute("SELECT COUNT(*) AS c FROM plots").fetchone()["c"]
+            if old_cnt > 0:
+                export_snapshot_internal(
+                    conn,
+                    version_tag="v2.1_backup_before_v3",
+                    period_code="2026_12",
+                    note="Tự động sao lưu dữ liệu cũ trước khi nâng cấp lên v3.0 (Mùa vụ 2027 & bản phác thảo giấy)",
+                    update_changelog=False,
+                )
+            conn.execute("DELETE FROM plot_rows")
             conn.execute("DELETE FROM soil_history")
             conn.execute("DELETE FROM care_logs")
+            conn.execute("DELETE FROM expenses")
             conn.execute("DELETE FROM harvests")
             conn.execute("DELETE FROM pest_reports")
             conn.execute("DELETE FROM supplies")
             conn.execute("DELETE FROM plots")
-            seed_initial_data(conn, snapshot_tag="v2.0_2026-12-22_hillside", snapshot_note="Cập nhật bản đồ vẽ tay thực địa v2.0 (đồi dốc, 3 khu cà, Ao 1 ngang, Ao 2 dọc, hàng cau, cổng chính & đất đã bán)", update_changelog=True)
+            seed_initial_data(
+                conn,
+                snapshot_tag="v3.0_2027_init",
+                snapshot_note="Nâng cấp v3.0: bản phác thảo giấy (31 hàng, 19 hàng, cau, sầu riêng, cam, ổi), mùa vụ 2027, Chi phí & Lãi/Lỗ",
+                update_changelog=True,
+            )
+            conn.execute(
+                "INSERT OR REPLACE INTO meta (key, value) VALUES ('map_version', ?)",
+                (MAP_VERSION,),
+            )
 
 
 def seed_initial_data(
     conn: sqlite3.Connection,
-    snapshot_tag: str = "v2.0_2026-12-22_hillside",
-    snapshot_note: str = "Khởi tạo dữ liệu nền trang trại đồi dốc v2.0 (bản đồ vẽ tay thực địa)",
+    snapshot_tag: str = "v3.0_2027_init",
+    snapshot_note: str = "Khởi tạo dữ liệu nền trang trại mùa vụ 2027 (v3.0)",
     update_changelog: bool = False,
 ) -> None:
     for p in INITIAL_PLOTS:
@@ -219,10 +316,10 @@ def seed_initial_data(
             """
             INSERT INTO plots (
                 id, code, name, crop_type, variety, intercrop_variety,
-                area_m2, planted_year, tree_count, intercrop_count,
+                area_m2, planted_year, tree_count, intercrop_count, row_count, row_orientation,
                 status, moisture_percent, soil_ph, elevation_m, slope_percent,
                 irrigation_mode, notes, polygon_xz_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 p["id"],
@@ -235,6 +332,8 @@ def seed_initial_data(
                 p["planted_year"],
                 p["tree_count"],
                 p.get("intercrop_count", 0),
+                p.get("row_count", 0),
+                p.get("row_orientation", "HORIZONTAL"),
                 p["status"],
                 p["moisture_percent"],
                 p["soil_ph"],
@@ -254,20 +353,60 @@ def seed_initial_data(
                 (p["id"], sh["date"], sh["action"], sh["soil_ph_after"], sh.get("cost_vnd", 0)),
             )
 
+    for rw in INITIAL_PLOT_ROWS:
+        conn.execute(
+            """
+            INSERT INTO plot_rows (
+                plot_id, row_number, row_label, coffee_count, pepper_count,
+                durian_count, areca_count, other_fruit_count, note
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                rw["plot_id"],
+                rw["row_number"],
+                rw["row_label"],
+                rw["coffee_count"],
+                rw["pepper_count"],
+                rw["durian_count"],
+                rw["areca_count"],
+                rw["other_fruit_count"],
+                rw.get("note", ""),
+            ),
+        )
+
+    for p in INITIAL_PLOTS:
+        recalc_plot_counts_from_rows(conn, p["id"])
+
     for s in INITIAL_SUPPLIES:
         conn.execute(
             """
             INSERT INTO supplies (id, name, category, stock_quantity, min_threshold, unit, unit_price_vnd)
             VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
+            (s["id"], s["name"], s["category"], s["stock_quantity"], s["min_threshold"], s["unit"], s["unit_price_vnd"]),
+        )
+
+    for ex in INITIAL_EXPENSES:
+        conn.execute(
+            """
+            INSERT INTO expenses (
+                id, season, expense_date, target_scope, plot_id, category,
+                item_name, quantity, unit, unit_price_vnd, total_amount_vnd, note
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
             (
-                s["id"],
-                s["name"],
-                s["category"],
-                s["stock_quantity"],
-                s["min_threshold"],
-                s["unit"],
-                s["unit_price_vnd"],
+                ex["id"],
+                ex["season"],
+                ex["expense_date"],
+                ex["target_scope"],
+                ex.get("plot_id"),
+                ex["category"],
+                ex["item_name"],
+                ex["quantity"],
+                ex["unit"],
+                ex["unit_price_vnd"],
+                ex["total_amount_vnd"],
+                ex.get("note", ""),
             ),
         )
 
@@ -281,19 +420,9 @@ def seed_initial_data(
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                log["id"],
-                log["plot_id"],
-                log["season"],
-                log["log_date"],
-                log["activity_type"],
-                log["title"],
-                log["supply_id"],
-                log["supply_qty"],
-                log["supply_cost_vnd"],
-                log["labor_cost_vnd"],
-                log["total_cost_vnd"],
-                log["performer"],
-                log["notes"],
+                log["id"], log["plot_id"], log["season"], log["log_date"], log["activity_type"],
+                log["title"], log["supply_id"], log["supply_qty"], log["supply_cost_vnd"],
+                log["labor_cost_vnd"], log["total_cost_vnd"], log["performer"], log["notes"],
             ),
         )
 
@@ -306,17 +435,9 @@ def seed_initial_data(
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                h["id"],
-                h["plot_id"],
-                h["season"],
-                h["harvest_date"],
-                h["crop_category"],
-                h["product_form"],
-                h["fresh_weight_kg"],
-                h["dry_weight_kg"],
-                h["unit_price_vnd"],
-                h["revenue_vnd"],
-                h["quality_note"],
+                h["id"], h["plot_id"], h["season"], h["harvest_date"], h["crop_category"],
+                h["product_form"], h["fresh_weight_kg"], h["dry_weight_kg"], h["unit_price_vnd"],
+                h["revenue_vnd"], h["quality_note"],
             ),
         )
 
@@ -329,35 +450,21 @@ def seed_initial_data(
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                pr["id"],
-                pr["plot_id"],
-                pr["season"],
-                pr["report_date"],
-                pr["pest_name"],
-                pr["severity"],
-                pr["affected_trees"],
-                pr["status"],
-                pr["treatment_plan"],
+                pr["id"], pr["plot_id"], pr["season"], pr["report_date"], pr["pest_name"],
+                pr["severity"], pr["affected_trees"], pr["status"], pr["treatment_plan"],
             ),
         )
 
-    # Tạo bản Snapshot nền v2.0 ngay khi khởi tạo / nâng cấp
     export_snapshot_internal(
         conn,
         version_tag=snapshot_tag,
-        period_code="2026_12",
+        period_code="2027_01",
         note=snapshot_note,
         update_changelog=update_changelog,
     )
 
 
 def build_raw_dump(conn: sqlite3.Connection) -> Dict[str, Any]:
-    plots = [row_to_dict(r) for r in conn.execute("SELECT * FROM plots ORDER BY id").fetchall()]
-    soil_history = [row_to_dict(r) for r in conn.execute("SELECT * FROM soil_history ORDER BY action_date DESC, id DESC").fetchall()]
-    supplies = [row_to_dict(r) for r in conn.execute("SELECT * FROM supplies ORDER BY id").fetchall()]
-    care_logs = [row_to_dict(r) for r in conn.execute("SELECT * FROM care_logs ORDER BY log_date DESC, id DESC").fetchall()]
-    harvests = [row_to_dict(r) for r in conn.execute("SELECT * FROM harvests ORDER BY harvest_date DESC, id DESC").fetchall()]
-    pest_reports = [row_to_dict(r) for r in conn.execute("SELECT * FROM pest_reports ORDER BY report_date DESC, id DESC").fetchall()]
     return {
         "map_version": MAP_VERSION,
         "farm_meta": FARM_META,
@@ -368,13 +475,17 @@ def build_raw_dump(conn: sqlite3.Connection) -> Dict[str, Any]:
         "infrastructure_3d": INFRASTRUCTURE_3D,
         "internal_paths": INTERNAL_PATHS,
         "areca_row": ARECA_ROW,
+        "areca_east_strip": ARECA_EAST_STRIP,
+        "special_trees": SPECIAL_TREES,
         "landmarks": LANDMARKS,
-        "plots": plots,
-        "soil_history": soil_history,
-        "supplies": supplies,
-        "care_logs": care_logs,
-        "harvests": harvests,
-        "pest_reports": pest_reports,
+        "plots": [row_to_dict(r) for r in conn.execute("SELECT * FROM plots ORDER BY id").fetchall()],
+        "plot_rows": [row_to_dict(r) for r in conn.execute("SELECT * FROM plot_rows ORDER BY plot_id, row_number").fetchall()],
+        "soil_history": [row_to_dict(r) for r in conn.execute("SELECT * FROM soil_history ORDER BY action_date DESC, id DESC").fetchall()],
+        "supplies": [row_to_dict(r) for r in conn.execute("SELECT * FROM supplies ORDER BY id").fetchall()],
+        "expenses": [row_to_dict(r) for r in conn.execute("SELECT * FROM expenses ORDER BY expense_date DESC, id DESC").fetchall()],
+        "care_logs": [row_to_dict(r) for r in conn.execute("SELECT * FROM care_logs ORDER BY log_date DESC, id DESC").fetchall()],
+        "harvests": [row_to_dict(r) for r in conn.execute("SELECT * FROM harvests ORDER BY harvest_date DESC, id DESC").fetchall()],
+        "pest_reports": [row_to_dict(r) for r in conn.execute("SELECT * FROM pest_reports ORDER BY report_date DESC, id DESC").fetchall()],
     }
 
 
@@ -401,16 +512,17 @@ def export_snapshot_internal(
 ) -> Dict[str, Any]:
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     dump_data = build_raw_dump(conn)
+    total_exp = sum(float(e["total_amount_vnd"] or 0) for e in dump_data["expenses"])
+    total_care = sum(float(c["total_cost_vnd"] or 0) for c in dump_data["care_logs"])
     summary = {
         "plots_count": len(dump_data["plots"]),
+        "rows_count": len(dump_data["plot_rows"]),
+        "expenses_count": len(dump_data["expenses"]),
         "care_logs_count": len(dump_data["care_logs"]),
         "harvests_count": len(dump_data["harvests"]),
-        "supplies_count": len(dump_data["supplies"]),
-        "open_pests": sum(1 for p in dump_data["pest_reports"] if p["status"] == "OPEN"),
         "total_revenue_vnd": sum(float(h["revenue_vnd"] or 0) for h in dump_data["harvests"]),
-        "total_cost_vnd": sum(float(c["total_cost_vnd"] or 0) for c in dump_data["care_logs"]),
+        "total_cost_vnd": total_exp + total_care,
     }
-
     safe_tag = re.sub(r"[^a-zA-Z0-9._-]", "_", version_tag)
     filename = f"{safe_tag}.json"
     filepath = SNAPSHOT_DIR / filename
@@ -435,10 +547,8 @@ def export_snapshot_internal(
         """,
         (snap_id, version_tag, period_code, now_str, note, filename, json.dumps(summary, ensure_ascii=False)),
     )
-
     if update_changelog:
         append_snapshot_to_changelog(version_tag, period_code, note, now_str)
-
     return {
         "id": snap_id,
         "version_tag": version_tag,
@@ -465,8 +575,35 @@ class PlotUpdateModel(BaseModel):
     status: str
     moisture_percent: float = Field(ge=0, le=100)
     soil_ph: float = Field(ge=3.0, le=9.0)
+    elevation_m: Optional[float] = 695.0
+    slope_percent: Optional[float] = 11.0
     irrigation_mode: Optional[str] = ""
     notes: Optional[str] = ""
+
+
+class PlotRowCreateOrUpdate(BaseModel):
+    row_number: Optional[int] = None
+    row_label: Optional[str] = None
+    coffee_count: int = Field(default=0, ge=0)
+    pepper_count: int = Field(default=0, ge=0)
+    durian_count: int = Field(default=0, ge=0)
+    areca_count: int = Field(default=0, ge=0)
+    other_fruit_count: int = Field(default=0, ge=0)
+    note: Optional[str] = ""
+
+
+class ExpenseCreate(BaseModel):
+    season: str = "2027"
+    expense_date: str
+    target_scope: str = "WHOLE_FARM"   # COFFEE | PEPPER | DURIAN | FRUIT_OTHER | WHOLE_FARM
+    plot_id: Optional[str] = None
+    category: str = "FERTILIZER"       # FERTILIZER | PESTICIDE | LABOR | EQUIPMENT | IRRIGATION | OTHER
+    item_name: str
+    quantity: float = Field(default=1, ge=0)
+    unit: str = "lần"
+    unit_price_vnd: float = Field(default=0, ge=0)
+    total_amount_vnd: Optional[float] = None
+    note: Optional[str] = ""
 
 
 class SoilImprovementCreate(BaseModel):
@@ -478,7 +615,7 @@ class SoilImprovementCreate(BaseModel):
 
 class CareLogCreate(BaseModel):
     plot_id: str
-    season: str = "2026-2027"
+    season: str = "2027"
     log_date: str
     activity_type: str
     title: str
@@ -506,19 +643,19 @@ class SupplyRestock(BaseModel):
 
 class HarvestCreate(BaseModel):
     plot_id: str
-    season: str = "2026-2027"
+    season: str = "2027"
     harvest_date: str
-    crop_category: str
+    crop_category: str          # COFFEE | PEPPER | DURIAN | FRUIT_OTHER
     product_form: Optional[str] = ""
-    fresh_weight_kg: float = Field(ge=0)
-    dry_weight_kg: float = Field(ge=0)
-    unit_price_vnd: float = Field(ge=0)
+    fresh_weight_kg: float = Field(default=0, ge=0)
+    dry_weight_kg: float = Field(default=0, ge=0)
+    unit_price_vnd: float = Field(default=0, ge=0)
     quality_note: Optional[str] = ""
 
 
 class PestReportCreate(BaseModel):
     plot_id: str
-    season: str = "2026-2027"
+    season: str = "2027"
     report_date: str
     pest_name: str
     severity: str = "MEDIUM"
@@ -539,27 +676,49 @@ class SnapshotCreate(BaseModel):
 def api_health():
     with get_db() as conn:
         plots_cnt = conn.execute("SELECT COUNT(*) AS c FROM plots").fetchone()["c"]
+        rows_cnt = conn.execute("SELECT COUNT(*) AS c FROM plot_rows").fetchone()["c"]
+        exp_cnt = conn.execute("SELECT COUNT(*) AS c FROM expenses").fetchone()["c"]
         snaps_cnt = conn.execute("SELECT COUNT(*) AS c FROM snapshots").fetchone()["c"]
     return {
         "status": "ok",
         "app": "Hệ Thống Quản Lý Trang Trại Thông Minh 3D",
-        "version": "1.0.0",
+        "version": "3.0.0",
+        "map_version": MAP_VERSION,
         "port": 8686,
         "plots_count": plots_cnt,
+        "rows_count": rows_cnt,
+        "expenses_count": exp_cnt,
         "snapshots_count": snaps_cnt,
     }
 
 
 @app.get("/api/bootstrap")
 def api_bootstrap(
-    season: str = Query(default="2026-2027"),
+    season: str = Query(default="2027"),
     month: str = Query(default="ALL"),
 ):
-    current_year = datetime.now().year
+    current_year = 2027
     with get_db() as conn:
         raw_plots = [row_to_dict(r) for r in conn.execute("SELECT * FROM plots ORDER BY id").fetchall()]
+        all_rows = [row_to_dict(r) for r in conn.execute("SELECT * FROM plot_rows ORDER BY plot_id, row_number ASC").fetchall()]
         soil_rows = [row_to_dict(r) for r in conn.execute("SELECT * FROM soil_history ORDER BY action_date DESC, id DESC").fetchall()]
         supplies = [row_to_dict(r) for r in conn.execute("SELECT * FROM supplies ORDER BY category, name").fetchall()]
+
+        exp_query = """
+            SELECT e.*, p.code AS plot_code, p.name AS plot_name
+            FROM expenses e
+            LEFT JOIN plots p ON p.id = e.plot_id
+            WHERE 1=1
+        """
+        exp_params: List[Any] = []
+        if season != "ALL":
+            exp_query += " AND e.season = ?"
+            exp_params.append(season)
+        if month != "ALL":
+            exp_query += " AND substr(e.expense_date, 1, 7) = ?"
+            exp_params.append(month)
+        exp_query += " ORDER BY e.expense_date DESC, e.id DESC"
+        expenses = [row_to_dict(r) for r in conn.execute(exp_query, exp_params).fetchall()]
 
         log_query = """
             SELECT c.*, p.name AS plot_name, p.code AS plot_code, s.name AS supply_name, s.unit AS supply_unit
@@ -619,22 +778,28 @@ def api_bootstrap(
         p["age_years"] = max(1, current_year - int(p["planted_year"]))
         area_ha = float(p["area_m2"]) / 10000.0
         p["area_ha"] = round(area_ha, 2)
-        total_plants_in_plot = int(p["tree_count"]) + int(p.get("intercrop_count") or 0)
-        p["density_per_ha"] = int(round(total_plants_in_plot / area_ha)) if area_ha > 0 else 0
+        p_rows = [rw for rw in all_rows if rw["plot_id"] == pid]
+        p["plot_rows"] = p_rows
+        p["row_totals"] = {
+            "rows": len(p_rows),
+            "coffee": sum(int(rw["coffee_count"] or 0) for rw in p_rows),
+            "pepper": sum(int(rw["pepper_count"] or 0) for rw in p_rows),
+            "durian": sum(int(rw["durian_count"] or 0) for rw in p_rows),
+            "areca": sum(int(rw["areca_count"] or 0) for rw in p_rows),
+            "other_fruit": sum(int(rw["other_fruit_count"] or 0) for rw in p_rows),
+        }
+        total_plants = int(p["tree_count"]) + int(p.get("intercrop_count") or 0)
+        p["density_per_ha"] = int(round(total_plants / area_ha)) if area_ha > 0 else 0
 
         p_soil = [sh for sh in soil_rows if sh["plot_id"] == pid]
         p_logs = [cl for cl in care_logs if cl["plot_id"] == pid]
+        p_exps = [ex for ex in expenses if ex.get("plot_id") == pid]
         p_harvs = [hv for hv in harvests if hv["plot_id"] == pid]
         p_pests_open = [pr for pr in pest_reports if pr["plot_id"] == pid and pr["status"] == "OPEN"]
 
-        soil_cost = sum(
-            float(sh["cost_vnd"] or 0)
-            for sh in p_soil
-            if (month == "ALL" or str(sh["action_date"]).startswith(month))
-            and (season == "ALL" or sh["action_date"][:4] in season)
-        )
         care_cost = sum(float(cl["total_cost_vnd"] or 0) for cl in p_logs)
-        season_cost = care_cost + soil_cost
+        exp_cost = sum(float(ex["total_amount_vnd"] or 0) for ex in p_exps)
+        season_cost = care_cost + exp_cost
         season_rev = sum(float(hv["revenue_vnd"] or 0) for hv in p_harvs)
 
         p["soil_history"] = p_soil
@@ -643,18 +808,94 @@ def api_bootstrap(
         p["open_pests"] = p_pests_open
         p["open_pests_count"] = len(p_pests_open)
         p["care_cost_vnd"] = care_cost
-        p["soil_cost_vnd"] = soil_cost
+        p["expense_cost_vnd"] = exp_cost
         p["season_cost_vnd"] = season_cost
         p["season_revenue_vnd"] = season_rev
         p["season_profit_vnd"] = season_rev - season_cost
         p["season_fresh_kg"] = sum(float(hv["fresh_weight_kg"] or 0) for hv in p_harvs)
         p["season_dry_kg"] = sum(float(hv["dry_weight_kg"] or 0) for hv in p_harvs)
-        p["last_care_summary"] = (
-            f"{p_logs[0]['title']} ({p_logs[0]['log_date']})"
-            if p_logs
-            else "Chưa có nhật ký trong kỳ lọc"
-        )
         plots_enriched.append(p)
+
+    # Tổng hợp Chi phí mua vào + Chi phí nhật ký theo từng loại cây & dùng chung toàn trang trại
+    scopes = ["COFFEE", "PEPPER", "DURIAN", "FRUIT_OTHER", "WHOLE_FARM"]
+    scope_labels = {
+        "COFFEE": "Cà phê",
+        "PEPPER": "Hồ tiêu",
+        "DURIAN": "Sầu riêng",
+        "FRUIT_OTHER": "Cam / Ổi / Khác",
+        "WHOLE_FARM": "Dùng chung toàn trang trại",
+    }
+    expense_summary = {sc: 0.0 for sc in scopes}
+    for ex in expenses:
+        sc = ex["target_scope"] if ex["target_scope"] in expense_summary else "WHOLE_FARM"
+        expense_summary[sc] += float(ex["total_amount_vnd"] or 0)
+
+    total_expenses_vnd = sum(expense_summary.values())
+    total_care_logs_cost_vnd = sum(float(cl["total_cost_vnd"] or 0) for cl in care_logs)
+    total_all_cost_vnd = total_expenses_vnd + total_care_logs_cost_vnd
+
+    # Tổng hợp Thu hoạch & Đơn giá bình quân theo từng loại cây (TẤN & ₫/kg)
+    crop_keys = ["COFFEE", "PEPPER", "DURIAN", "FRUIT_OTHER"]
+    harvest_by_crop: Dict[str, Dict[str, Any]] = {}
+    for ck in crop_keys:
+        items = [h for h in harvests if h["crop_category"] == ck]
+        fresh_kg = sum(float(h["fresh_weight_kg"] or 0) for h in items)
+        dry_kg = sum(float(h["dry_weight_kg"] or 0) for h in items)
+        billable_kg = sum(float(h["dry_weight_kg"] or h["fresh_weight_kg"] or 0) for h in items)
+        rev = sum(float(h["revenue_vnd"] or 0) for h in items)
+        avg_price = round(rev / billable_kg, 0) if billable_kg > 0 else 0
+        harvest_by_crop[ck] = {
+            "crop_category": ck,
+            "label": scope_labels[ck],
+            "fresh_kg": fresh_kg,
+            "dry_kg": dry_kg,
+            "fresh_tons": round(fresh_kg / 1000.0, 3),
+            "dry_tons": round(dry_kg / 1000.0, 3),
+            "avg_price_per_kg": avg_price,
+            "revenue_vnd": rev,
+            "records_count": len(items),
+        }
+
+    # Bảng LÃI / LỖ (P&L Statement): Doanh thu - Chi phí = Lãi / Lỗ
+    pnl_rows = []
+    for ck in crop_keys:
+        rev = harvest_by_crop[ck]["revenue_vnd"]
+        direct_cost = expense_summary[ck]
+        if ck == "COFFEE":
+            direct_cost += total_care_logs_cost_vnd  # nhật ký chăm sóc mặc định ghi vào lô cà phê
+        pnl_rows.append({
+            "key": ck,
+            "label": scope_labels[ck],
+            "revenue_vnd": rev,
+            "cost_vnd": direct_cost,
+            "profit_vnd": rev - direct_cost,
+            "tons_saleable": harvest_by_crop[ck]["dry_tons"] if harvest_by_crop[ck]["dry_tons"] > 0 else harvest_by_crop[ck]["fresh_tons"],
+            "avg_price_per_kg": harvest_by_crop[ck]["avg_price_per_kg"],
+        })
+
+    pnl_rows.append({
+        "key": "WHOLE_FARM",
+        "label": "Chi phí dùng chung toàn trang trại",
+        "revenue_vnd": 0.0,
+        "cost_vnd": expense_summary["WHOLE_FARM"],
+        "profit_vnd": -expense_summary["WHOLE_FARM"],
+        "tons_saleable": 0.0,
+        "avg_price_per_kg": 0.0,
+    })
+
+    total_revenue_vnd = sum(float(h["revenue_vnd"] or 0) for h in harvests)
+    net_profit_vnd = total_revenue_vnd - total_all_cost_vnd
+
+    pnl_summary = {
+        "rows": pnl_rows,
+        "total_revenue_vnd": total_revenue_vnd,
+        "total_expenses_vnd": total_expenses_vnd,
+        "total_care_logs_cost_vnd": total_care_logs_cost_vnd,
+        "total_all_cost_vnd": total_all_cost_vnd,
+        "net_profit_vnd": net_profit_vnd,
+        "is_profit": net_profit_vnd >= 0,
+        "margin_percent": round((net_profit_vnd / total_revenue_vnd) * 100, 1) if total_revenue_vnd > 0 else 0.0,
+    }
 
     for sn in snapshots_raw:
         sn["summary"] = json.loads(sn.pop("summary_json", "{}"))
@@ -662,38 +903,30 @@ def api_bootstrap(
     total_plot_area_m2 = sum(float(p["area_m2"]) for p in plots_enriched)
     total_main_trees = sum(int(p["tree_count"]) for p in plots_enriched)
     total_intercrop_trees = sum(int(p["intercrop_count"] or 0) for p in plots_enriched)
-    total_rev = sum(float(p["season_revenue_vnd"]) for p in plots_enriched)
-    total_cost = sum(float(p["season_cost_vnd"]) for p in plots_enriched)
-    coffee_dry_kg = sum(
-        float(h["dry_weight_kg"])
-        for h in harvests
-        if h["crop_category"] in ("COFFEE", "INTERCROP")
-    )
-    pepper_dry_kg = sum(
-        float(h["dry_weight_kg"])
-        for h in harvests
-        if h["crop_category"] == "PEPPER"
-    )
+    total_pepper = sum(int(rw["pepper_count"] or 0) for rw in all_rows)
+    total_durian = sum(int(rw["durian_count"] or 0) for rw in all_rows)
+    total_areca = sum(int(rw["areca_count"] or 0) for rw in all_rows)
 
     kpis = {
-        "farm_total_area_ha": round(FARM_META.get("active_area_m2", FARM_META["total_area_m2"]) / 10000.0, 2),
-        "original_total_area_ha": round(FARM_META["total_area_m2"] / 10000.0, 2),
-        "sold_area_ha": round(FARM_META.get("sold_area_m2", 0) / 10000.0, 2),
+        "farm_total_area_ha": round(FARM_META["active_area_m2"] / 10000.0, 2),
+        "sold_area_ha": round(FARM_META["sold_area_m2"] / 10000.0, 2),
         "cultivated_area_ha": round(total_plot_area_m2 / 10000.0, 2),
         "total_trees": total_main_trees + total_intercrop_trees,
         "main_trees": total_main_trees,
         "intercrop_trees": total_intercrop_trees,
-        "season_revenue_vnd": total_rev,
-        "season_cost_vnd": total_cost,
-        "season_profit_vnd": total_rev - total_cost,
-        "coffee_and_intercrop_dry_kg": coffee_dry_kg,
-        "pepper_dry_kg": pepper_dry_kg,
+        "total_rows": len(all_rows),
+        "total_pepper": total_pepper,
+        "total_durian": total_durian,
+        "total_areca": total_areca,
+        "season_revenue_vnd": total_revenue_vnd,
+        "season_cost_vnd": total_all_cost_vnd,
+        "season_profit_vnd": net_profit_vnd,
+        "coffee_dry_tons": harvest_by_crop["COFFEE"]["dry_tons"],
+        "pepper_dry_tons": harvest_by_crop["PEPPER"]["dry_tons"],
+        "durian_tons": harvest_by_crop["DURIAN"]["fresh_tons"],
         "open_pest_alerts": sum(1 for pr in pest_reports if pr["status"] == "OPEN"),
         "low_stock_supplies": sum(1 for s in supplies if s["is_low_stock"]),
     }
-
-    changelog_text = CHANGELOG_PATH.read_text(encoding="utf-8") if CHANGELOG_PATH.exists() else ""
-    agents_text = AGENTS_PATH.read_text(encoding="utf-8") if AGENTS_PATH.exists() else ""
 
     return {
         "map_version": MAP_VERSION,
@@ -705,19 +938,140 @@ def api_bootstrap(
         "infrastructure_3d": INFRASTRUCTURE_3D,
         "internal_paths": INTERNAL_PATHS,
         "areca_row": ARECA_ROW,
+        "areca_east_strip": ARECA_EAST_STRIP,
+        "special_trees": SPECIAL_TREES,
         "landmarks": LANDMARKS,
         "filters": {"season": season, "month": month},
         "kpis": kpis,
         "plots": plots_enriched,
         "supplies": supplies,
+        "expenses": expenses,
+        "expense_summary": expense_summary,
         "care_logs": care_logs,
         "harvests": harvests,
+        "harvest_by_crop": harvest_by_crop,
+        "pnl_summary": pnl_summary,
         "pest_reports": pest_reports,
         "snapshots": snapshots_raw,
-        "changelog_md": changelog_text,
-        "agents_md": agents_text,
+        "changelog_md": CHANGELOG_PATH.read_text(encoding="utf-8") if CHANGELOG_PATH.exists() else "",
+        "agents_md": AGENTS_PATH.read_text(encoding="utf-8") if AGENTS_PATH.exists() else "",
     }
 
+
+# ---------- QUẢN LÝ HÀNG CÂY (THÊM / BỚT CÂY CÀ PHÊ, TIÊU, SẦU RIÊNG, CAU MỖI HÀNG) ----------
+
+@app.post("/api/plots/{plot_id}/rows")
+def api_add_plot_row(plot_id: str, payload: PlotRowCreateOrUpdate):
+    with get_db() as conn:
+        exists = conn.execute("SELECT id FROM plots WHERE id = ?", (plot_id,)).fetchone()
+        if not exists:
+            raise HTTPException(status_code=404, detail="Không tìm thấy khu canh tác.")
+        max_num = conn.execute("SELECT COALESCE(MAX(row_number), 0) AS m FROM plot_rows WHERE plot_id = ?", (plot_id,)).fetchone()["m"]
+        row_num = payload.row_number if payload.row_number else int(max_num) + 1
+        row_label = payload.row_label or f"Hàng {row_num}"
+        cur = conn.execute(
+            """
+            INSERT INTO plot_rows (
+                plot_id, row_number, row_label, coffee_count, pepper_count,
+                durian_count, areca_count, other_fruit_count, note
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                plot_id, row_num, row_label,
+                payload.coffee_count, payload.pepper_count, payload.durian_count,
+                payload.areca_count, payload.other_fruit_count, payload.note or "",
+            ),
+        )
+        recalc_plot_counts_from_rows(conn, plot_id)
+    return {"status": "ok", "id": cur.lastrowid, "message": f"Đã thêm {row_label} và cập nhật tổng số cây."}
+
+
+@app.put("/api/rows/{row_id}")
+def api_update_plot_row(row_id: int, payload: PlotRowCreateOrUpdate):
+    with get_db() as conn:
+        existing = conn.execute("SELECT * FROM plot_rows WHERE id = ?", (row_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Không tìm thấy hàng cây.")
+        conn.execute(
+            """
+            UPDATE plot_rows
+            SET row_label = ?, coffee_count = ?, pepper_count = ?, durian_count = ?,
+                areca_count = ?, other_fruit_count = ?, note = ?
+            WHERE id = ?
+            """,
+            (
+                payload.row_label or existing["row_label"],
+                payload.coffee_count,
+                payload.pepper_count,
+                payload.durian_count,
+                payload.areca_count,
+                payload.other_fruit_count,
+                payload.note if payload.note is not None else existing["note"],
+                row_id,
+            ),
+        )
+        recalc_plot_counts_from_rows(conn, existing["plot_id"])
+    return {"status": "ok", "message": "Đã cập nhật số lượng cây trên hàng và đồng bộ tổng lô."}
+
+
+@app.delete("/api/rows/{row_id}")
+def api_delete_plot_row(row_id: int):
+    with get_db() as conn:
+        existing = conn.execute("SELECT plot_id, row_label FROM plot_rows WHERE id = ?", (row_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Không tìm thấy hàng cây.")
+        conn.execute("DELETE FROM plot_rows WHERE id = ?", (row_id,))
+        recalc_plot_counts_from_rows(conn, existing["plot_id"])
+    return {"status": "ok", "message": f"Đã xóa {existing['row_label']} và cập nhật lại tổng số cây."}
+
+
+# ---------- QUẢN LÝ CHI PHÍ MUA VÀO (RIÊNG TỪNG LOẠI CÂY / TOÀN TRANG TRẠI) ----------
+
+@app.post("/api/expenses")
+def api_create_expense(payload: ExpenseCreate):
+    valid_scopes = {"COFFEE", "PEPPER", "DURIAN", "FRUIT_OTHER", "WHOLE_FARM"}
+    if payload.target_scope not in valid_scopes:
+        raise HTTPException(status_code=400, detail="Phạm vi chi phí không hợp lệ.")
+    total = (
+        float(payload.total_amount_vnd)
+        if payload.total_amount_vnd is not None and payload.total_amount_vnd > 0
+        else round(float(payload.quantity) * float(payload.unit_price_vnd), 0)
+    )
+    exp_id = f"EXP-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+    with get_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO expenses (
+                id, season, expense_date, target_scope, plot_id, category,
+                item_name, quantity, unit, unit_price_vnd, total_amount_vnd, note
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                exp_id,
+                payload.season,
+                payload.expense_date,
+                payload.target_scope,
+                payload.plot_id or None,
+                payload.category,
+                payload.item_name,
+                payload.quantity,
+                payload.unit,
+                payload.unit_price_vnd,
+                total,
+                payload.note or "",
+            ),
+        )
+    return {"status": "ok", "id": exp_id, "total_amount_vnd": total, "message": f"Đã ghi nhận chi phí '{payload.item_name}'."}
+
+
+@app.delete("/api/expenses/{expense_id}")
+def api_delete_expense(expense_id: str):
+    with get_db() as conn:
+        conn.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
+    return {"status": "ok", "message": "Đã xóa khoản chi phí."}
+
+
+# ---------- CÁC API LÔ ĐẤT, NHẬT KÝ, VẬT TƯ, THU HOẠCH, SÂU BỆNH, SNAPSHOT ----------
 
 @app.put("/api/plots/{plot_id}")
 def api_update_plot(plot_id: str, payload: PlotUpdateModel):
@@ -734,23 +1088,16 @@ def api_update_plot(plot_id: str, payload: PlotUpdateModel):
             SET name = ?, variety = ?, intercrop_variety = ?, area_m2 = ?,
                 planted_year = ?, tree_count = ?, intercrop_count = ?,
                 status = ?, moisture_percent = ?, soil_ph = ?,
+                elevation_m = ?, slope_percent = ?,
                 irrigation_mode = ?, notes = ?
             WHERE id = ?
             """,
             (
-                payload.name,
-                payload.variety,
-                payload.intercrop_variety or "",
-                payload.area_m2,
-                payload.planted_year,
-                payload.tree_count,
-                payload.intercrop_count,
-                payload.status,
-                payload.moisture_percent,
-                payload.soil_ph,
-                payload.irrigation_mode or "",
-                payload.notes or "",
-                plot_id,
+                payload.name, payload.variety, payload.intercrop_variety or "",
+                payload.area_m2, payload.planted_year, payload.tree_count, payload.intercrop_count,
+                payload.status, payload.moisture_percent, payload.soil_ph,
+                payload.elevation_m or 695.0, payload.slope_percent or 11.0,
+                payload.irrigation_mode or "", payload.notes or "", plot_id,
             ),
         )
     return {"status": "ok", "message": f"Đã cập nhật thông tin {payload.name}."}
@@ -763,14 +1110,11 @@ def api_add_soil_improvement(plot_id: str, payload: SoilImprovementCreate):
         if not exists:
             raise HTTPException(status_code=404, detail="Không tìm thấy lô đất.")
         conn.execute(
-            """
-            INSERT INTO soil_history (plot_id, action_date, action, soil_ph_after, cost_vnd)
-            VALUES (?, ?, ?, ?, ?)
-            """,
+            "INSERT INTO soil_history (plot_id, action_date, action, soil_ph_after, cost_vnd) VALUES (?, ?, ?, ?, ?)",
             (plot_id, payload.action_date, payload.action, payload.soil_ph_after, payload.cost_vnd),
         )
         conn.execute("UPDATE plots SET soil_ph = ? WHERE id = ?", (payload.soil_ph_after, plot_id))
-    return {"status": "ok", "message": "Đã ghi nhận lịch sử cải tạo đất và cập nhật độ pH."}
+    return {"status": "ok", "message": "Đã ghi nhận lịch sử cải tạo đất."}
 
 
 @app.post("/api/care-logs")
@@ -779,32 +1123,22 @@ def api_create_care_log(payload: CareLogCreate):
         plot = conn.execute("SELECT * FROM plots WHERE id = ?", (payload.plot_id,)).fetchone()
         if not plot:
             raise HTTPException(status_code=404, detail="Không tìm thấy lô đất.")
-
         supply_cost = 0.0
         supply_id = payload.supply_id if payload.supply_id else None
         supply_qty = float(payload.supply_qty or 0)
-
         if supply_id and supply_qty > 0:
             sup = conn.execute("SELECT * FROM supplies WHERE id = ?", (supply_id,)).fetchone()
             if not sup:
-                raise HTTPException(status_code=404, detail="Không tìm thấy vật tư trong kho.")
+                raise HTTPException(status_code=404, detail="Không tìm thấy vật tư.")
             if float(sup["stock_quantity"]) < supply_qty:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Tồn kho '{sup['name']}' chỉ còn {sup['stock_quantity']} {sup['unit']}, không đủ để xuất {supply_qty} {sup['unit']}.",
-                )
+                raise HTTPException(status_code=400, detail=f"Tồn kho '{sup['name']}' không đủ.")
             supply_cost = round(supply_qty * float(sup["unit_price_vnd"]), 0)
-            conn.execute(
-                "UPDATE supplies SET stock_quantity = ROUND(stock_quantity - ?, 3) WHERE id = ?",
-                (supply_qty, supply_id),
-            )
+            conn.execute("UPDATE supplies SET stock_quantity = ROUND(stock_quantity - ?, 3) WHERE id = ?", (supply_qty, supply_id))
         else:
             supply_id = None
             supply_qty = 0.0
-
         total_cost = round(supply_cost + float(payload.labor_cost_vnd or 0), 0)
         log_id = f"LOG-{datetime.now().strftime('%Y%m%d%H%M%S')}"
-
         conn.execute(
             """
             INSERT INTO care_logs (
@@ -814,33 +1148,19 @@ def api_create_care_log(payload: CareLogCreate):
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                log_id,
-                payload.plot_id,
-                payload.season,
-                payload.log_date,
-                payload.activity_type,
-                payload.title,
-                supply_id,
-                supply_qty,
-                supply_cost,
-                payload.labor_cost_vnd,
-                total_cost,
-                payload.performer or "Đội kỹ thuật",
-                payload.notes or "",
+                log_id, payload.plot_id, payload.season, payload.log_date, payload.activity_type,
+                payload.title, supply_id, supply_qty, supply_cost, payload.labor_cost_vnd,
+                total_cost, payload.performer or "Đội kỹ thuật", payload.notes or "",
             ),
         )
-
-        # Tự động cập nhật độ ẩm hoặc trạng thái lô đất nếu có tưới nước / chỉ định trạng thái mới
         if payload.activity_type == "IRRIGATION":
             new_moisture = min(85.0, max(float(plot["moisture_percent"]) + 14.0, 68.0))
             conn.execute("UPDATE plots SET moisture_percent = ? WHERE id = ?", (new_moisture, payload.plot_id))
             if plot["status"] == "NEEDS_CARE" and not payload.update_plot_status:
                 conn.execute("UPDATE plots SET status = 'HEALTHY' WHERE id = ?", (payload.plot_id,))
-
         if payload.update_plot_status in {"HEALTHY", "NEEDS_CARE", "HARVESTING", "PEST_ALERT"}:
             conn.execute("UPDATE plots SET status = ? WHERE id = ?", (payload.update_plot_status, payload.plot_id))
-
-    return {"status": "ok", "id": log_id, "total_cost_vnd": total_cost, "message": "Đã lưu nhật ký canh tác và tự động kết chuyển chi phí."}
+    return {"status": "ok", "id": log_id, "total_cost_vnd": total_cost, "message": "Đã lưu nhật ký chăm sóc."}
 
 
 @app.delete("/api/care-logs/{log_id}")
@@ -848,14 +1168,11 @@ def api_delete_care_log(log_id: str):
     with get_db() as conn:
         row = conn.execute("SELECT * FROM care_logs WHERE id = ?", (log_id,)).fetchone()
         if not row:
-            raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi nhật ký.")
+            raise HTTPException(status_code=404, detail="Không tìm thấy nhật ký.")
         if row["supply_id"] and float(row["supply_qty"] or 0) > 0:
-            conn.execute(
-                "UPDATE supplies SET stock_quantity = ROUND(stock_quantity + ?, 3) WHERE id = ?",
-                (float(row["supply_qty"]), row["supply_id"]),
-            )
+            conn.execute("UPDATE supplies SET stock_quantity = ROUND(stock_quantity + ?, 3) WHERE id = ?", (float(row["supply_qty"]), row["supply_id"]))
         conn.execute("DELETE FROM care_logs WHERE id = ?", (log_id,))
-    return {"status": "ok", "message": "Đã xóa nhật ký và hoàn trả tồn kho vật tư."}
+    return {"status": "ok", "message": "Đã xóa nhật ký và hoàn trả vật tư."}
 
 
 @app.post("/api/supplies")
@@ -863,21 +1180,10 @@ def api_create_supply(payload: SupplyCreateOrUpdate):
     sup_id = f"SUP-{datetime.now().strftime('%Y%m%d%H%M%S')}"
     with get_db() as conn:
         conn.execute(
-            """
-            INSERT INTO supplies (id, name, category, stock_quantity, min_threshold, unit, unit_price_vnd)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                sup_id,
-                payload.name,
-                payload.category,
-                payload.stock_quantity,
-                payload.min_threshold,
-                payload.unit,
-                payload.unit_price_vnd,
-            ),
+            "INSERT INTO supplies (id, name, category, stock_quantity, min_threshold, unit, unit_price_vnd) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (sup_id, payload.name, payload.category, payload.stock_quantity, payload.min_threshold, payload.unit, payload.unit_price_vnd),
         )
-    return {"status": "ok", "id": sup_id, "message": f"Đã thêm vật tư '{payload.name}' vào kho."}
+    return {"status": "ok", "id": sup_id, "message": f"Đã thêm vật tư '{payload.name}'."}
 
 
 @app.post("/api/supplies/{supply_id}/restock")
@@ -887,13 +1193,8 @@ def api_restock_supply(supply_id: str, payload: SupplyRestock):
         if not sup:
             raise HTTPException(status_code=404, detail="Không tìm thấy vật tư.")
         new_qty = round(float(sup["stock_quantity"]) + float(payload.added_quantity), 3)
-        if new_qty < 0:
-            raise HTTPException(status_code=400, detail="Số lượng tồn kho sau điều chỉnh không được âm.")
         price = float(payload.new_unit_price_vnd) if payload.new_unit_price_vnd is not None else float(sup["unit_price_vnd"])
-        conn.execute(
-            "UPDATE supplies SET stock_quantity = ?, unit_price_vnd = ? WHERE id = ?",
-            (new_qty, price, supply_id),
-        )
+        conn.execute("UPDATE supplies SET stock_quantity = ?, unit_price_vnd = ? WHERE id = ?", (new_qty, price, supply_id))
     return {"status": "ok", "message": f"Đã cập nhật tồn kho '{sup['name']}' thành {new_qty} {sup['unit']}."}
 
 
@@ -903,11 +1204,9 @@ def api_create_harvest(payload: HarvestCreate):
         plot = conn.execute("SELECT * FROM plots WHERE id = ?", (payload.plot_id,)).fetchone()
         if not plot:
             raise HTTPException(status_code=404, detail="Không tìm thấy lô đất.")
-
-        billable_weight = payload.dry_weight_kg if payload.dry_weight_kg > 0 else payload.fresh_weight_kg
-        revenue_vnd = round(billable_weight * payload.unit_price_vnd, 0)
+        billable_kg = payload.dry_weight_kg if payload.dry_weight_kg > 0 else payload.fresh_weight_kg
+        revenue_vnd = round(billable_kg * payload.unit_price_vnd, 0)
         harv_id = f"HARV-{datetime.now().strftime('%Y%m%d%H%M%S')}"
-
         conn.execute(
             """
             INSERT INTO harvests (
@@ -916,21 +1215,11 @@ def api_create_harvest(payload: HarvestCreate):
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                harv_id,
-                payload.plot_id,
-                payload.season,
-                payload.harvest_date,
-                payload.crop_category,
-                payload.product_form or "Nông sản tiêu chuẩn",
-                payload.fresh_weight_kg,
-                payload.dry_weight_kg,
-                payload.unit_price_vnd,
-                revenue_vnd,
-                payload.quality_note or "",
+                harv_id, payload.plot_id, payload.season, payload.harvest_date, payload.crop_category,
+                payload.product_form or "Nông sản tiêu chuẩn", payload.fresh_weight_kg,
+                payload.dry_weight_kg, payload.unit_price_vnd, revenue_vnd, payload.quality_note or "",
             ),
         )
-        if plot["status"] != "PEST_ALERT":
-            conn.execute("UPDATE plots SET status = 'HARVESTING' WHERE id = ?", (payload.plot_id,))
     return {"status": "ok", "id": harv_id, "revenue_vnd": revenue_vnd, "message": "Đã ghi nhận sản lượng và doanh thu thu hoạch."}
 
 
@@ -956,18 +1245,12 @@ def api_create_pest_report(payload: PestReportCreate):
             ) VALUES (?, ?, ?, ?, ?, ?, ?, 'OPEN', ?)
             """,
             (
-                rep_id,
-                payload.plot_id,
-                payload.season,
-                payload.report_date,
-                payload.pest_name,
-                payload.severity,
-                payload.affected_trees,
-                payload.treatment_plan or "",
+                rep_id, payload.plot_id, payload.season, payload.report_date,
+                payload.pest_name, payload.severity, payload.affected_trees, payload.treatment_plan or "",
             ),
         )
         conn.execute("UPDATE plots SET status = 'PEST_ALERT' WHERE id = ?", (payload.plot_id,))
-    return {"status": "ok", "id": rep_id, "message": f"Đã phát cảnh báo sâu bệnh trên {plot['name']} (đồng bộ màu đỏ trên mô hình 3D)."}
+    return {"status": "ok", "id": rep_id, "message": f"Đã phát cảnh báo sâu bệnh trên {plot['name']}."}
 
 
 @app.put("/api/pest-reports/{report_id}/resolve")
@@ -975,15 +1258,12 @@ def api_resolve_pest_report(report_id: str):
     with get_db() as conn:
         rep = conn.execute("SELECT * FROM pest_reports WHERE id = ?", (report_id,)).fetchone()
         if not rep:
-            raise HTTPException(status_code=404, detail="Không tìm thấy báo cáo sâu bệnh.")
+            raise HTTPException(status_code=404, detail="Không tìm thấy báo cáo.")
         conn.execute("UPDATE pest_reports SET status = 'RESOLVED' WHERE id = ?", (report_id,))
-        remaining = conn.execute(
-            "SELECT COUNT(*) AS c FROM pest_reports WHERE plot_id = ? AND status = 'OPEN'",
-            (rep["plot_id"],),
-        ).fetchone()["c"]
+        remaining = conn.execute("SELECT COUNT(*) AS c FROM pest_reports WHERE plot_id = ? AND status = 'OPEN'", (rep["plot_id"],)).fetchone()["c"]
         if remaining == 0:
             conn.execute("UPDATE plots SET status = 'HEALTHY' WHERE id = ?", (rep["plot_id"],))
-    return {"status": "ok", "message": "Đã xác nhận xử lý dứt điểm ổ sâu bệnh và cập nhật lại trạng thái lô đất."}
+    return {"status": "ok", "message": "Đã xác nhận xử lý ổ sâu bệnh."}
 
 
 @app.post("/api/snapshots")
@@ -991,17 +1271,10 @@ def api_create_snapshot(payload: SnapshotCreate):
     now = datetime.now()
     with get_db() as conn:
         cnt = conn.execute("SELECT COUNT(*) AS c FROM snapshots").fetchone()["c"]
-        minor_ver = cnt
-        version_tag = f"v1.{minor_ver}_{now.strftime('%Y-%m-%d_%H%M%S')}"
-        period_code = payload.custom_period or now.strftime("%Y_%m")
-        snap = export_snapshot_internal(
-            conn,
-            version_tag=version_tag,
-            period_code=period_code,
-            note=payload.note or f"Bản sao lưu định kỳ {period_code}",
-            update_changelog=True,
-        )
-    return {"status": "ok", "snapshot": snap, "message": f"Đã lưu phiên bản {version_tag} (Kỳ {period_code}) và cập nhật CHANGELOG.md."}
+        version_tag = f"v3.{cnt}_{now.strftime('%Y-%m-%d_%H%M%S')}"
+        period_code = payload.custom_period or "2027_01"
+        snap = export_snapshot_internal(conn, version_tag=version_tag, period_code=period_code, note=payload.note or "Bản sao lưu nhanh", update_changelog=True)
+    return {"status": "ok", "snapshot": snap, "message": f"Đã lưu phiên bản {version_tag}."}
 
 
 @app.post("/api/snapshots/{snapshot_id}/restore")
@@ -1012,142 +1285,61 @@ def api_restore_snapshot(snapshot_id: str):
             raise HTTPException(status_code=404, detail="Không tìm thấy bản sao lưu.")
         filepath = SNAPSHOT_DIR / snap["filename"]
         if not filepath.exists():
-            raise HTTPException(status_code=404, detail="File JSON của bản sao lưu không tồn tại trên ổ đĩa.")
-
+            raise HTTPException(status_code=404, detail="File JSON không tồn tại.")
         raw_json = json.loads(filepath.read_text(encoding="utf-8"))
         data = raw_json.get("data", {})
 
-        conn.execute("DELETE FROM soil_history")
-        conn.execute("DELETE FROM care_logs")
-        conn.execute("DELETE FROM harvests")
-        conn.execute("DELETE FROM pest_reports")
-        conn.execute("DELETE FROM supplies")
-        conn.execute("DELETE FROM plots")
+        for tbl in ["plot_rows", "soil_history", "care_logs", "expenses", "harvests", "pest_reports", "supplies", "plots"]:
+            conn.execute(f"DELETE FROM {tbl}")
 
         for p in data.get("plots", []):
             conn.execute(
                 """
                 INSERT INTO plots (
                     id, code, name, crop_type, variety, intercrop_variety,
-                    area_m2, planted_year, tree_count, intercrop_count,
-                    status, moisture_percent, soil_ph, irrigation_mode, notes, polygon_xz_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    area_m2, planted_year, tree_count, intercrop_count, row_count, row_orientation,
+                    status, moisture_percent, soil_ph, elevation_m, slope_percent,
+                    irrigation_mode, notes, polygon_xz_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    p["id"],
-                    p["code"],
-                    p["name"],
-                    p["crop_type"],
-                    p["variety"],
-                    p.get("intercrop_variety", ""),
-                    p["area_m2"],
-                    p["planted_year"],
-                    p["tree_count"],
-                    p.get("intercrop_count", 0),
-                    p["status"],
-                    p["moisture_percent"],
-                    p["soil_ph"],
-                    p.get("irrigation_mode", ""),
-                    p.get("notes", ""),
-                    p["polygon_xz_json"],
+                    p["id"], p["code"], p["name"], p["crop_type"], p["variety"], p.get("intercrop_variety", ""),
+                    p["area_m2"], p["planted_year"], p["tree_count"], p.get("intercrop_count", 0),
+                    p.get("row_count", 0), p.get("row_orientation", "HORIZONTAL"),
+                    p["status"], p["moisture_percent"], p["soil_ph"], p.get("elevation_m", 695.0),
+                    p.get("slope_percent", 11.0), p.get("irrigation_mode", ""), p.get("notes", ""), p["polygon_xz_json"],
                 ),
             )
-
+        for rw in data.get("plot_rows", []):
+            conn.execute(
+                "INSERT INTO plot_rows (plot_id, row_number, row_label, coffee_count, pepper_count, durian_count, areca_count, other_fruit_count, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (rw["plot_id"], rw["row_number"], rw["row_label"], rw["coffee_count"], rw["pepper_count"], rw["durian_count"], rw["areca_count"], rw["other_fruit_count"], rw.get("note", "")),
+            )
         for sh in data.get("soil_history", []):
-            conn.execute(
-                """
-                INSERT INTO soil_history (plot_id, action_date, action, soil_ph_after, cost_vnd)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (sh["plot_id"], sh["action_date"], sh["action"], sh["soil_ph_after"], sh.get("cost_vnd", 0)),
-            )
-
+            conn.execute("INSERT INTO soil_history (plot_id, action_date, action, soil_ph_after, cost_vnd) VALUES (?, ?, ?, ?, ?)", (sh["plot_id"], sh["action_date"], sh["action"], sh["soil_ph_after"], sh.get("cost_vnd", 0)))
         for s in data.get("supplies", []):
+            conn.execute("INSERT INTO supplies (id, name, category, stock_quantity, min_threshold, unit, unit_price_vnd) VALUES (?, ?, ?, ?, ?, ?, ?)", (s["id"], s["name"], s["category"], s["stock_quantity"], s["min_threshold"], s["unit"], s["unit_price_vnd"]))
+        for ex in data.get("expenses", []):
             conn.execute(
-                """
-                INSERT INTO supplies (id, name, category, stock_quantity, min_threshold, unit, unit_price_vnd)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                (s["id"], s["name"], s["category"], s["stock_quantity"], s["min_threshold"], s["unit"], s["unit_price_vnd"]),
+                "INSERT INTO expenses (id, season, expense_date, target_scope, plot_id, category, item_name, quantity, unit, unit_price_vnd, total_amount_vnd, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (ex["id"], ex["season"], ex["expense_date"], ex["target_scope"], ex.get("plot_id"), ex["category"], ex["item_name"], ex["quantity"], ex["unit"], ex["unit_price_vnd"], ex["total_amount_vnd"], ex.get("note", "")),
             )
-
         for cl in data.get("care_logs", []):
             conn.execute(
-                """
-                INSERT INTO care_logs (
-                    id, plot_id, season, log_date, activity_type, title,
-                    supply_id, supply_qty, supply_cost_vnd, labor_cost_vnd,
-                    total_cost_vnd, performer, notes
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    cl["id"],
-                    cl["plot_id"],
-                    cl["season"],
-                    cl["log_date"],
-                    cl["activity_type"],
-                    cl["title"],
-                    cl.get("supply_id"),
-                    cl.get("supply_qty", 0),
-                    cl.get("supply_cost_vnd", 0),
-                    cl.get("labor_cost_vnd", 0),
-                    cl.get("total_cost_vnd", 0),
-                    cl.get("performer", ""),
-                    cl.get("notes", ""),
-                ),
+                "INSERT INTO care_logs (id, plot_id, season, log_date, activity_type, title, supply_id, supply_qty, supply_cost_vnd, labor_cost_vnd, total_cost_vnd, performer, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (cl["id"], cl["plot_id"], cl["season"], cl["log_date"], cl["activity_type"], cl["title"], cl.get("supply_id"), cl.get("supply_qty", 0), cl.get("supply_cost_vnd", 0), cl.get("labor_cost_vnd", 0), cl.get("total_cost_vnd", 0), cl.get("performer", ""), cl.get("notes", "")),
             )
-
         for hv in data.get("harvests", []):
             conn.execute(
-                """
-                INSERT INTO harvests (
-                    id, plot_id, season, harvest_date, crop_category, product_form,
-                    fresh_weight_kg, dry_weight_kg, unit_price_vnd, revenue_vnd, quality_note
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    hv["id"],
-                    hv["plot_id"],
-                    hv["season"],
-                    hv["harvest_date"],
-                    hv["crop_category"],
-                    hv.get("product_form", ""),
-                    hv["fresh_weight_kg"],
-                    hv["dry_weight_kg"],
-                    hv["unit_price_vnd"],
-                    hv["revenue_vnd"],
-                    hv.get("quality_note", ""),
-                ),
+                "INSERT INTO harvests (id, plot_id, season, harvest_date, crop_category, product_form, fresh_weight_kg, dry_weight_kg, unit_price_vnd, revenue_vnd, quality_note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (hv["id"], hv["plot_id"], hv["season"], hv["harvest_date"], hv["crop_category"], hv.get("product_form", ""), hv["fresh_weight_kg"], hv["dry_weight_kg"], hv["unit_price_vnd"], hv["revenue_vnd"], hv.get("quality_note", "")),
             )
-
         for pr in data.get("pest_reports", []):
             conn.execute(
-                """
-                INSERT INTO pest_reports (
-                    id, plot_id, season, report_date, pest_name,
-                    severity, affected_trees, status, treatment_plan
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    pr["id"],
-                    pr["plot_id"],
-                    pr["season"],
-                    pr["report_date"],
-                    pr["pest_name"],
-                    pr["severity"],
-                    pr.get("affected_trees", 0),
-                    pr["status"],
-                    pr.get("treatment_plan", ""),
-                ),
+                "INSERT INTO pest_reports (id, plot_id, season, report_date, pest_name, severity, affected_trees, status, treatment_plan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (pr["id"], pr["plot_id"], pr["season"], pr["report_date"], pr["pest_name"], pr["severity"], pr.get("affected_trees", 0), pr["status"], pr.get("treatment_plan", "")),
             )
-
-    append_snapshot_to_changelog(
-        snap["version_tag"],
-        snap["period_code"],
-        f"[KHÔI PHỤC DỮ LIỆU] Đã khôi phục trạng thái trang trại về bản sao lưu {snap['version_tag']}",
-        datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-    )
-    return {"status": "ok", "message": f"Đã khôi phục hoàn chỉnh dữ liệu về phiên bản {snap['version_tag']}."}
+    return {"status": "ok", "message": f"Đã khôi phục dữ liệu về phiên bản {snap['version_tag']}."}
 
 
 @app.get("/api/snapshots/{snapshot_id}/download")
@@ -1158,7 +1350,7 @@ def api_download_snapshot(snapshot_id: str):
             raise HTTPException(status_code=404, detail="Không tìm thấy bản sao lưu.")
         filepath = SNAPSHOT_DIR / snap["filename"]
         if not filepath.exists():
-            raise HTTPException(status_code=404, detail="Không tìm thấy file JSON.")
+            raise HTTPException(status_code=404, detail="Không tìm thấy file.")
     return FileResponse(path=str(filepath), filename=snap["filename"], media_type="application/json")
 
 
@@ -1178,10 +1370,7 @@ def serve_favicon():
 
 @app.get("/")
 def serve_index():
-    index_file = STATIC_DIR / "index.html"
-    if not index_file.exists():
-        return JSONResponse({"message": "Frontend index.html đang được khởi tạo..."})
-    return FileResponse(str(index_file))
+    return FileResponse(str(STATIC_DIR / "index.html"))
 
 
 init_database()

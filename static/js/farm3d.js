@@ -406,15 +406,19 @@ export class Farm3DEngine {
       if (z > maxZ) maxZ = z;
     }
 
-    // Khu cà già: mật độ tán dày; Khu cà trung: đều; Khu cà nhỏ: thưa thoáng hơn
-    const step = plot.crop_type === 'COFFEE_YOUNG' ? 6.2 : (plot.crop_type === 'COFFEE_OLD' ? 4.4 : 4.8);
+    const isOld = plot.crop_type === 'COFFEE_OLD';
+    const isYoung = plot.crop_type === 'COFFEE_YOUNG';
+    const isMid = plot.crop_type === 'COFFEE_MID';
+    // Tái hiện rõ hướng hàng theo bản phác thảo: 31 hàng ngang (CF-GIA), 19 hàng dọc (CF-NHO)
+    const stepX = isOld ? 5.0 : (isYoung ? 5.4 : 4.8);
+    const stepZ = isOld ? 4.1 : (isYoung ? 6.8 : 4.8);
     const paths = this.rawFarmData?.internal_paths || [];
     const positions = [];
 
-    for (let x = minX + 2.5; x <= maxX - 2.5; x += step) {
-      for (let z = minZ + 2.5; z <= maxZ - 2.5; z += step) {
-        const jx = x + (Math.sin(x * 12.9898 + z * 78.233) * 0.45);
-        const jz = z + (Math.cos(x * 43.123 + z * 19.871) * 0.45);
+    for (let x = minX + 2.5; x <= maxX - 2.5; x += stepX) {
+      for (let z = minZ + 2.5; z <= maxZ - 2.5; z += stepZ) {
+        const jx = x + (isMid ? Math.sin(x * 12.98 + z * 78.2) * 0.3 : 0);
+        const jz = z + (isMid ? Math.cos(x * 43.12 + z * 19.8) * 0.3 : 0);
         if (!pointInPolygon(jx, jz, poly) || distanceToPolygonEdges(jx, jz, poly) < 2.2) continue;
 
         // Tránh đặt cây cà phê đè lên các lối đi nội bộ (nhất là lối đi dọc giữa Khu cà trung)
@@ -461,12 +465,18 @@ export class Farm3DEngine {
     const infra = data.infrastructure_3d || {};
     const paths = data.internal_paths || [];
     const arecaRow = data.areca_row || null;
+    const arecaEast = data.areca_east_strip || null;
+    const specialTrees = data.special_trees || [];
     const landmarks = data.landmarks || [];
 
     this.plotsDataMap.clear();
     this.plotCropPoints.clear();
-    this.arecaPoints = this.computeArecaRowPoints(arecaRow);
-    let totalTreeInstances = this.arecaPoints.length;
+    this.arecaPoints = [
+      ...this.computeArecaRowPoints(arecaRow),
+      ...this.computeArecaRowPoints(arecaEast),
+    ];
+    this.specialTrees = specialTrees;
+    let totalTreeInstances = this.arecaPoints.length + specialTrees.length;
 
     plots.forEach(p => {
       this.plotsDataMap.set(p.id, p);
@@ -499,9 +509,19 @@ export class Farm3DEngine {
       this.createInfraLabel('🚪 CỔNG', new THREE.Vector3(c.x, this.getTerrainHeight(c.x, c.z) + 5.5, c.z), 'gate');
     }
     if (arecaRow && this.arecaPoints.length) {
-      const mid = this.arecaPoints[Math.floor(this.arecaPoints.length / 2)];
-      this.createInfraLabel('🌴 Hàng cau (bên trái lối đi)', new THREE.Vector3(mid[0] - 2.5, this.getTerrainHeight(mid[0], mid[1]) + 8.8, mid[1]), 'areca');
+      const mid = this.computeArecaRowPoints(arecaRow)[6] || this.arecaPoints[0];
+      this.createInfraLabel('🌴 Trồng cau', new THREE.Vector3(mid[0] - 4, this.getTerrainHeight(mid[0], mid[1]) + 8.6, mid[1] + 2), 'areca');
     }
+    if (arecaEast) {
+      const em = arecaEast.start_xz;
+      this.createInfraLabel('🌴 Cau cà phê', new THREE.Vector3(em[0] + 6, this.getTerrainHeight(em[0], em[1]) + 7.2, em[1] - 9), 'areca');
+    }
+    specialTrees.forEach(sp => {
+      const icon = sp.type === 'DURIAN' ? '🌳' : (sp.type === 'ORANGE' ? '🍊' : '🍈');
+      const ox = sp.type === 'ORANGE' ? 14 : (sp.type === 'DURIAN' ? -8 : 10);
+      const oz = sp.type === 'ORANGE' ? 6 : (sp.type === 'DURIAN' ? 10 : -4);
+      this.createInfraLabel(`${icon} * ${sp.name}`, new THREE.Vector3(sp.x + ox, this.getTerrainHeight(sp.x, sp.z) + 7.2, sp.z + oz), 'special');
+    });
     if (soldZone && soldZone.polygon_xz?.length) {
       const sc = getPolygonCentroid(soldZone.polygon_xz);
       this.createInfraLabel('⛔ Đất trống đã múc bỏ, đã bán', new THREE.Vector3(sc.x, this.getTerrainHeight(sc.x, sc.z) + 3.2, sc.z), 'sold');
@@ -547,8 +567,9 @@ export class Farm3DEngine {
     this.farmRoot.add(this.cropsGroup3D);
     plots.forEach(plot => this.buildSlopedPlotAndCrops3D(plot));
 
-    // 7. Hàng cau dọc bên trái lối đi chính
+    // 7. Hàng cau dọc lối đi chính & dải cau cà phê trên Kho + Cây đặc biệt (* sầu riêng, * cam, * ổi)
     this.buildArecaRow3D();
+    this.buildSpecialTrees3D(specialTrees);
 
     // 8. Ao 1 nằm ngang, Ao 2 nằm dọc, Nhà kho, Cổng chính
     this.buildInfrastructure3D(infra);
@@ -926,6 +947,48 @@ export class Farm3DEngine {
     this.cropsGroup3D.add(trunkInst, crownInst);
   }
 
+  buildSpecialTrees3D(specialTrees) {
+    if (!specialTrees || !specialTrees.length) return;
+    specialTrees.forEach(sp => {
+      const gy = this.getTerrainHeight(sp.x, sp.z) + 0.25;
+      const g = new THREE.Group();
+      g.position.set(sp.x, gy, sp.z);
+
+      const isDurian = sp.type === 'DURIAN';
+      const isOrange = sp.type === 'ORANGE';
+
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(isDurian ? 0.35 : 0.2, isDurian ? 0.5 : 0.28, isDurian ? 3.8 : 2.2, 7),
+        new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 })
+      );
+      trunk.position.y = isDurian ? 1.9 : 1.1;
+      g.add(trunk);
+
+      const crown = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(isDurian ? 3.0 : 1.8, 1),
+        new THREE.MeshStandardMaterial({ color: isDurian ? 0x065f46 : (isOrange ? 0x15803d : 0x16a34a), roughness: 0.72 })
+      );
+      crown.position.y = isDurian ? 4.8 : 2.8;
+      g.add(crown);
+
+      if (isOrange || isDurian) {
+        const fruitColor = isOrange ? 0xf97316 : 0xca8a04;
+        for (let k = 0; k < 4; k++) {
+          const ang = (k / 4) * Math.PI * 2;
+          const r = isDurian ? 1.5 : 1.0;
+          const fruit = new THREE.Mesh(
+            new THREE.SphereGeometry(isDurian ? 0.42 : 0.28, 6, 6),
+            new THREE.MeshStandardMaterial({ color: fruitColor, roughness: 0.45 })
+          );
+          fruit.position.set(Math.cos(ang) * r, isDurian ? 3.8 : 2.6, Math.sin(ang) * r);
+          g.add(fruit);
+        }
+      }
+
+      this.cropsGroup3D.add(g);
+    });
+  }
+
   buildPond3D(pondCfg) {
     if (!pondCfg) return;
     const c = pondCfg.center;
@@ -1083,6 +1146,10 @@ export class Farm3DEngine {
       el.style.background = 'rgba(15, 38, 25, 0.9)';
       el.style.borderColor = '#22c55e';
       el.style.color = '#bbf7d0';
+    } else if (kind === 'special') {
+      el.style.background = 'rgba(66, 32, 6, 0.92)';
+      el.style.borderColor = '#f59e0b';
+      el.style.color = '#fef3c7';
     }
     el.textContent = text;
     this.labelsLayer.appendChild(el);
@@ -1444,7 +1511,7 @@ export class Farm3DEngine {
       });
     });
 
-    // 9. Hàng cau dọc bên trái lối đi chính
+    // 9. Hàng cau dọc bên trái lối đi chính & dải cau cà phê
     this.arecaPoints.forEach(([ax, az]) => {
       const gy = this.getTerrainHeight(ax, az) + 0.3;
       const base = this.projectFallbackPoint(ax, gy, az, w, h);
@@ -1453,6 +1520,19 @@ export class Farm3DEngine {
       ctx.strokeStyle = '#d6d3d1'; ctx.lineWidth = 2 * c.zoom; ctx.stroke();
       ctx.beginPath(); ctx.arc(top.x, top.y, 3.2 * c.zoom, 0, Math.PI * 2);
       ctx.fillStyle = '#22c55e'; ctx.fill();
+    });
+
+    // 9b. Các cây đặc biệt (*) theo phác thảo giấy (Sầu riêng, Cam, Ổi)
+    (this.specialTrees || []).forEach(sp => {
+      const gy = this.getTerrainHeight(sp.x, sp.z) + 0.3;
+      const top = this.projectFallbackPoint(sp.x, gy + (sp.type === 'DURIAN' ? 5.2 : 3.2), sp.z, w, h);
+      ctx.beginPath();
+      ctx.arc(top.x, top.y, (sp.type === 'DURIAN' ? 6.5 : 4.5) * c.zoom, 0, Math.PI * 2);
+      ctx.fillStyle = sp.type === 'ORANGE' ? '#f97316' : (sp.type === 'DURIAN' ? '#eab308' : '#84cc16');
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
     });
 
     // 10. Ao 1 nằm ngang & Ao 2 nằm dọc

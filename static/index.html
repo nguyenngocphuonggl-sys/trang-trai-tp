@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hệ Thống Quản Lý Trang Trại Thông Minh 3D — Cà Phê & Hồ Tiêu</title>
+  <title>Hệ Thống Quản Lý Trang Trại Thông Minh 3D — Mùa Vụ 2027</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=2.1" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=3.1" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -25,7 +25,7 @@
           <div class="brand-icon">🌿</div>
           <div>
             <div class="brand-title">AgriTwin 3D</div>
-            <div class="brand-sub">Trang Trại Cà Phê Đồi Dốc</div>
+            <div class="brand-sub">Trang Trại Đồi Dốc • Vụ 2027</div>
           </div>
         </div>
         <div class="gps-pill" title="Tọa độ đo đạc thực địa từ bản đồ GPS">
@@ -37,21 +37,21 @@
       <nav class="nav-menu">
         <div class="nav-section-label">Không Gian Số & Tổng Quan</div>
         <button class="nav-btn active" data-tab="tab-overview" id="nav-overview">
-          <span class="nav-btn-left"><span class="nav-icon">🗺️</span><span>Mô Hình 3D & Tổng Quan</span></span>
+          <span class="nav-btn-left"><span class="nav-icon">🗺️</span><span>Mô Hình 3D &amp; Tổng Quan</span></span>
           <span class="nav-badge">3D</span>
         </button>
         <button class="nav-btn" data-tab="tab-plots" id="nav-plots">
-          <span class="nav-btn-left"><span class="nav-icon">🌱</span><span>Khu Cà &amp; Cây Trồng</span></span>
-          <span class="nav-badge" id="badge-plots-count">3</span>
+          <span class="nav-btn-left"><span class="nav-icon">🌱</span><span>Khu Cà &amp; Hàng Cây</span></span>
+          <span class="nav-badge" id="badge-plots-count">66 hàng</span>
         </button>
 
-        <div class="nav-section-label">Nghiệp Vụ Canh Tác</div>
+        <div class="nav-section-label">Quản Lý Tài Chính &amp; Canh Tác</div>
         <button class="nav-btn" data-tab="tab-care" id="nav-care">
-          <span class="nav-btn-left"><span class="nav-icon">📋</span><span>Nhật Ký & Kho Vật Tư</span></span>
+          <span class="nav-btn-left"><span class="nav-icon">💸</span><span>Chi phí</span></span>
           <span class="nav-badge" id="badge-low-stock" style="display:none;">!</span>
         </button>
         <button class="nav-btn" data-tab="tab-harvest" id="nav-harvest">
-          <span class="nav-btn-left"><span class="nav-icon">⚖️</span><span>Thu Hoạch & Lợi Nhuận</span></span>
+          <span class="nav-btn-left"><span class="nav-icon">⚖️</span><span>Thu Hoạch &amp; Lãi/Lỗ</span></span>
         </button>
         <button class="nav-btn" data-tab="tab-pests" id="nav-pests">
           <span class="nav-btn-left"><span class="nav-icon">🛡️</span><span>Cảnh Báo Sâu Bệnh</span></span>
@@ -60,27 +60,27 @@
 
         <div class="nav-section-label">Quản Trị Phiên Bản</div>
         <button class="nav-btn" data-tab="tab-snapshots" id="nav-snapshots">
-          <span class="nav-btn-left"><span class="nav-icon">💾</span><span>Sao Lưu & CHANGELOG</span></span>
+          <span class="nav-btn-left"><span class="nav-icon">💾</span><span>Sao Lưu &amp; CHANGELOG</span></span>
           <span class="nav-badge" id="badge-snapshots-count">1</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
         <button class="btn-map-ref" id="btn-open-gps-photo">
-          🛰️ Đối chiếu Bản đồ Vẽ tay &amp; GPS
+          🛰️ Đối chiếu Phác thảo &amp; GPS
         </button>
       </div>
     </aside>
 
     <!-- ==================== MAIN WORKSPACE ==================== -->
     <div class="main-area">
-      <!-- Top Header & Synchronized Filters -->
+      <!-- Top Header & Synchronized Filters (Bắt đầu từ mùa vụ 2027) -->
       <header class="topbar">
         <div class="topbar-title-group">
-          <h1 id="page-heading">Bản Sao Số 3D Trang Trại & Điều Hành Trực Quan</h1>
+          <h1 id="page-heading">Bản Sao Số 3D Trang Trại &amp; Điều Hành Trực Quan</h1>
           <div class="topbar-subtitle">
             <span class="live-dot"></span>
-            <span id="farm-subtitle">Địa hình đồi dốc (684m → 711m, dốc ~11,8%) • 3 Khu cà • Ao 1 ngang &amp; Ao 2 dọc • Hàng cau</span>
+            <span id="farm-subtitle">Đồi dốc (684m → 711m) • 31 hàng cà già • 19 hàng cà nhỏ • Ao 1 &amp; Ao 2 • Theo dõi từ mùa vụ 2027</span>
           </div>
         </div>
 
@@ -88,21 +88,28 @@
           <div class="filter-group">
             <label for="filter-season">Mùa vụ:</label>
             <select id="filter-season" class="filter-select">
-              <option value="2026-2027" selected>Vụ 2026-2027 (Hiện tại)</option>
-              <option value="2025-2026">Vụ 2025-2026</option>
-              <option value="2024-2025">Vụ 2024-2025</option>
-              <option value="ALL">Tất cả mùa vụ</option>
+              <option value="2027" selected>Vụ 2027 (Hiện tại)</option>
+              <option value="2028">Vụ 2028</option>
+              <option value="2029">Vụ 2029</option>
+              <option value="ALL">Tất cả từ 2027</option>
             </select>
           </div>
           <div class="filter-group">
-            <label for="filter-month">Kỳ / Tháng:</label>
+            <label for="filter-month">Tháng:</label>
             <select id="filter-month" class="filter-select">
-              <option value="ALL" selected>Toàn bộ kỳ</option>
-              <option value="2026-12">Tháng 12/2026</option>
-              <option value="2026-11">Tháng 11/2026</option>
-              <option value="2026-10">Tháng 10/2026</option>
-              <option value="2025-12">Tháng 12/2025</option>
-              <option value="2025-11">Tháng 11/2025</option>
+              <option value="ALL" selected>Cả năm / Kỳ</option>
+              <option value="2027-01">Tháng 01/2027</option>
+              <option value="2027-02">Tháng 02/2027</option>
+              <option value="2027-03">Tháng 03/2027</option>
+              <option value="2027-04">Tháng 04/2027</option>
+              <option value="2027-05">Tháng 05/2027</option>
+              <option value="2027-06">Tháng 06/2027</option>
+              <option value="2027-07">Tháng 07/2027</option>
+              <option value="2027-08">Tháng 08/2027</option>
+              <option value="2027-09">Tháng 09/2027</option>
+              <option value="2027-10">Tháng 10/2027</option>
+              <option value="2027-11">Tháng 11/2027</option>
+              <option value="2027-12">Tháng 12/2027</option>
             </select>
           </div>
         </div>
@@ -110,39 +117,38 @@
 
       <!-- Scrollable Content -->
       <main class="content-viewport">
-        <!-- Global KPI Strip (Đồng bộ giữa mọi Tab) -->
+        <!-- Global KPI Strip -->
         <section class="kpi-grid" id="kpi-strip">
           <div class="kpi-card">
-            <div class="kpi-header"><span>Tổng Diện Tích & Cây</span><span>🌳</span></div>
-            <div class="kpi-value" id="kpi-area-trees">3.12 ha</div>
-            <div class="kpi-sub" id="kpi-trees-sub">3.558 gốc cà phê, tiêu & xen canh</div>
+            <div class="kpi-header"><span>Diện Tích &amp; Tổng Cây</span><span>🌳</span></div>
+            <div class="kpi-value" id="kpi-area-trees">2.87 ha</div>
+            <div class="kpi-sub" id="kpi-trees-sub">Đang tải số cây theo hàng...</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-header"><span>Doanh Thu Mùa Vụ</span><span>💰</span></div>
             <div class="kpi-value emerald" id="kpi-revenue">0 ₫</div>
-            <div class="kpi-sub" id="kpi-yield-sub">Cà phê & Tiêu thương phẩm</div>
+            <div class="kpi-sub" id="kpi-yield-sub">Cà phê • Tiêu • Sầu riêng</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-header"><span>Chi Phí Canh Tác</span><span>🧪</span></div>
+            <div class="kpi-header"><span>Tổng Chi Phí</span><span>💸</span></div>
             <div class="kpi-value amber" id="kpi-cost">0 ₫</div>
-            <div class="kpi-sub">Vật tư, phân bón, tưới & nhân công</div>
+            <div class="kpi-sub" id="kpi-cost-sub">Mua vào riêng + Chung + Nhân công</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-header"><span>Lợi Nhuận Ròng</span><span>📈</span></div>
+            <div class="kpi-header"><span>Lãi / Lỗ Ròng</span><span>📈</span></div>
             <div class="kpi-value emerald" id="kpi-profit">0 ₫</div>
-            <div class="kpi-sub" id="kpi-margin-sub">Hiệu suất sinh lời theo kỳ lọc</div>
+            <div class="kpi-sub" id="kpi-margin-sub">Doanh thu − Chi phí</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-header"><span>Cảnh Báo Vận Hành</span><span>🚨</span></div>
             <div class="kpi-value" id="kpi-alerts">0 cảnh báo</div>
-            <div class="kpi-sub" id="kpi-alerts-sub">Sâu bệnh & Tồn kho vật tư</div>
+            <div class="kpi-sub" id="kpi-alerts-sub">Sâu bệnh &amp; Tồn kho vật tư</div>
           </div>
         </section>
 
         <!-- ==================== TAB 1: 3D OVERVIEW ==================== -->
         <section class="tab-panel active" id="tab-overview">
           <div class="stage-3d-wrapper">
-            <!-- Top-left 3D Controls & Status Legend -->
             <div class="hud-top-left">
               <div class="hud-toolbar">
                 <button class="hud-btn active" id="btn-view-iso">🧊 Góc nghiêng đồi 3D</button>
@@ -160,124 +166,196 @@
               </div>
             </div>
 
-            <!-- Quick Plot Pills bottom-left -->
             <div class="hud-plot-pills" id="hud-plot-pills"></div>
 
-            <!-- Three.js WebGL Container & HTML Projected Labels -->
             <div id="farm-3d-container">
               <div id="labels-3d-layer"></div>
             </div>
 
-            <!-- Slide-over Plot Detail Drawer (Mở tức thì khi bấm vào lô đất 3D) -->
+            <!-- Slide-over Plot Detail Drawer -->
             <aside class="plot-inspector-drawer" id="plot-inspector-drawer">
               <div class="drawer-header">
                 <div>
                   <div id="drawer-plot-badge" style="margin-bottom:4px;"></div>
-                  <h3 id="drawer-plot-name" style="font-size:16px;">Chi tiết lô đất</h3>
-                  <div id="drawer-plot-variety" style="font-size:12px;color:var(--text-dim);"></div>
+                  <h3 id="drawer-plot-name" style="font-size:15.5px;">Chi tiết khu canh tác</h3>
+                  <div id="drawer-plot-variety" style="font-size:11.5px;color:var(--text-dim);"></div>
                 </div>
                 <button class="drawer-close" id="btn-close-drawer" title="Đóng">✕</button>
               </div>
               <div class="drawer-body" id="drawer-body-content"></div>
               <div class="drawer-actions">
-                <button class="btn btn-primary btn-sm" id="btn-drawer-care">+ Ghi chăm sóc</button>
-                <button class="btn btn-secondary btn-sm" id="btn-drawer-harvest">+ Ghi thu hoạch</button>
-                <button class="btn btn-danger btn-sm" id="btn-drawer-pest">+ Báo sâu bệnh</button>
-                <button class="btn btn-amber btn-sm" id="btn-drawer-edit">✏️ Sửa lô / Đất</button>
+                <button class="btn btn-primary btn-sm" id="btn-drawer-rows">🌿 Sửa cây từng hàng</button>
+                <button class="btn btn-secondary btn-sm" id="btn-drawer-expense">+ Nhập chi phí</button>
+                <button class="btn btn-amber btn-sm" id="btn-drawer-harvest">+ Ghi thu hoạch</button>
+                <button class="btn btn-danger btn-sm" id="btn-drawer-edit">✏️ Sửa khu đất</button>
               </div>
             </aside>
           </div>
         </section>
 
-        <!-- ==================== TAB 2: PLOTS & SOIL HISTORY ==================== -->
+        <!-- ==================== TAB 2: PLOTS & TREE ROWS ==================== -->
         <section class="tab-panel" id="tab-plots">
           <div class="section-header">
             <div>
-              <h2>Quản Lý Phân Khu Lô Đất, Mật Độ Cây Trồng & Lịch Sử Cải Tạo Đất</h2>
-              <p style="font-size:12.5px;color:var(--text-dim);">Theo dõi giống cà phê, hồ tiêu, cây xen canh, độ pH đất đỏ Bazan và nhật ký cải tạo đất lâu năm.</p>
+              <h2>Quản Lý Khu Cà Phê &amp; Thêm/Bớt Số Lượng Cây Trên Từng Hàng</h2>
+              <p style="font-size:12.5px;color:var(--text-dim);">Bấm <strong>"Quản lý hàng cây"</strong> ở mỗi khu để thêm/bớt số cây <strong>Cà phê, Tiêu, Sầu riêng, Cau, Cam/Ổi</strong> trên từng hàng (31 hàng cà già, 16 hàng cà trung, 19 hàng cà nhỏ).</p>
             </div>
           </div>
           <div class="grid-2" id="plots-cards-container"></div>
         </section>
 
-        <!-- ==================== TAB 3: CARE LOGS & SUPPLIES ==================== -->
+        <!-- ==================== TAB 3: CHI PHÍ (RENAMED FROM NHẬT KÝ & KHO VẬT TƯ) ==================== -->
         <section class="tab-panel" id="tab-care">
-          <div class="grid-2" style="grid-template-columns: 1.55fr 1fr;">
-            <div class="panel-card">
-              <div class="section-header">
-                <h2>Nhật Ký Canh Tác (Tưới, Bón Phân, BVTV, Tỉa Cành)</h2>
-                <div style="display:flex;gap:8px;">
-                  <select id="care-filter-plot" class="form-control" style="padding:5px 10px;font-size:12.5px;">
-                    <option value="ALL">Tất cả lô đất</option>
-                  </select>
-                  <button class="btn btn-primary btn-sm" id="btn-tab-add-care">+ Ghi nhật ký mới</button>
-                </div>
-              </div>
-              <div class="data-table-wrap">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th>Ngày</th>
-                      <th>Lô đất</th>
-                      <th>Hạng mục</th>
-                      <th>Vật tư xuất kho</th>
-                      <th>Tổng chi phí</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody id="care-logs-tbody"></tbody>
-                </table>
-              </div>
+          <div class="section-header">
+            <div>
+              <h2>Quản Lý Chi Phí Đầu Tư &amp; Mua Vào Theo Loại Cây / Toàn Trang Trại</h2>
+              <p style="font-size:12.5px;color:var(--text-dim);">Tách bạch chi phí mua phân bón, thuốc, nhân công riêng cho <strong>Cà phê, Hồ tiêu, Sầu riêng</strong> hoặc <strong>dùng chung toàn trang trại</strong> (ống nước, điện bơm, thiết bị...).</p>
             </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary" id="btn-open-expense-modal">➕ Nhập chi phí mua vào</button>
+              <button class="btn btn-secondary btn-sm" id="btn-tab-add-care">+ Ghi nhật ký</button>
+              <button class="btn btn-secondary btn-sm" id="btn-add-supply">+ Thêm vật tư</button>
+            </div>
+          </div>
 
-            <div class="panel-card">
-              <div class="section-header">
-                <h2>Tồn Kho Vật Tư Nông Nghiệp</h2>
-                <button class="btn btn-secondary btn-sm" id="btn-add-supply">+ Thêm vật tư</button>
-              </div>
-              <div id="supplies-list-container" style="display:flex;flex-direction:column;gap:10px;"></div>
+          <!-- 5 Thẻ tổng hợp chi phí theo đối tượng -->
+          <div class="kpi-grid" style="margin-bottom:14px;" id="expense-summary-cards"></div>
+
+          <!-- Sub-tabs inside Chi phí -->
+          <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+            <button class="hud-btn active" data-cost-subtab="sub-expenses" id="subtab-btn-expenses">💰 Danh sách Chi phí mua vào</button>
+            <button class="hud-btn" data-cost-subtab="sub-carelogs" id="subtab-btn-carelogs">📋 Nhật ký canh tác</button>
+            <button class="hud-btn" data-cost-subtab="sub-supplies" id="subtab-btn-supplies">📦 Kho vật tư nông nghiệp</button>
+          </div>
+
+          <!-- Sub-tab 1: Chi phí mua vào -->
+          <div id="sub-expenses" class="panel-card">
+            <div class="section-header">
+              <h2>Bảng Chi Phí Mua Vào &amp; Đầu Tư (Vụ <span id="cost-season-label">2027</span>)</h2>
+              <select id="expense-filter-scope" class="form-control" style="padding:5px 10px;font-size:12.5px;">
+                <option value="ALL">Tất cả đối tượng chi</option>
+                <option value="COFFEE">☕ Riêng Cà phê</option>
+                <option value="PEPPER">🌶️ Riêng Hồ tiêu</option>
+                <option value="DURIAN">🌳 Riêng Sầu riêng</option>
+                <option value="FRUIT_OTHER">🍊 Cam / Ổi / Khác</option>
+                <option value="WHOLE_FARM">🌐 Dùng chung toàn trang trại</option>
+              </select>
             </div>
+            <div class="data-table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Ngày</th>
+                    <th>Phạm vi / Loại cây</th>
+                    <th>Hạng mục</th>
+                    <th>Nội dung mua / Chi</th>
+                    <th>Số lượng × Đơn giá</th>
+                    <th>Thành tiền</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="expenses-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Sub-tab 2: Nhật ký canh tác -->
+          <div id="sub-carelogs" class="panel-card" style="display:none;">
+            <div class="section-header">
+              <h2>Nhật Ký Canh Tác (Tưới, Bón Phân, BVTV, Tỉa Cành)</h2>
+              <select id="care-filter-plot" class="form-control" style="padding:5px 10px;font-size:12.5px;">
+                <option value="ALL">Tất cả khu cà</option>
+              </select>
+            </div>
+            <div class="data-table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Ngày</th>
+                    <th>Khu cà</th>
+                    <th>Hạng mục</th>
+                    <th>Vật tư xuất kho</th>
+                    <th>Tổng chi phí</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="care-logs-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Sub-tab 3: Kho vật tư -->
+          <div id="sub-supplies" class="panel-card" style="display:none;">
+            <div class="section-header">
+              <h2>Tồn Kho Vật Tư Nông Nghiệp</h2>
+            </div>
+            <div class="grid-2" id="supplies-list-container" style="gap:10px;"></div>
           </div>
         </section>
 
-        <!-- ==================== TAB 4: HARVEST & ANALYTICS ==================== -->
+        <!-- ==================== TAB 4: HARVEST, TONS, PRICE & P&L (LÃI / LỖ) ==================== -->
         <section class="tab-panel" id="tab-harvest">
+          <div class="section-header">
+            <div>
+              <h2>Thu Hoạch Theo Từng Loại Cây (Tấn • Đơn Giá) &amp; Bảng Lãi / Lỗ</h2>
+              <p style="font-size:12.5px;color:var(--text-dim);">Tổng hợp tự động số tấn thu hoạch, đơn giá bán bình quân của <strong>Cà phê, Hồ tiêu, Sầu riêng, Cam/Ổi</strong> và tính <strong>Lãi / Lỗ = Doanh thu − Chi phí</strong>.</p>
+            </div>
+            <button class="btn btn-primary" id="btn-tab-add-harvest">⚖️ + Ghi nhận thu hoạch (Tấn &amp; Giá)</button>
+          </div>
+
+          <!-- Thẻ tóm tắt thu hoạch từng loại cây -->
+          <div class="grid-4" id="harvest-crop-cards" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px;"></div>
+
+          <!-- Bảng LÃI / LỖ RÕ RÀNG -->
+          <div class="panel-card" style="border-color: var(--border-strong);">
+            <div class="section-header">
+              <h2>📊 Bảng Tổng Hợp LÃI / LỖ Mùa Vụ (Doanh Thu − Chi Phí = Lãi / Lỗ)</h2>
+              <span id="pnl-status-pill" class="badge HEALTHY" style="font-size:13px;padding:5px 14px;">Đang tính...</span>
+            </div>
+            <div class="data-table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Loại cây / Khoản mục</th>
+                    <th>Sản lượng bán (Tấn)</th>
+                    <th>Đơn giá TB (₫/kg)</th>
+                    <th>Doanh thu (₫)</th>
+                    <th>Chi phí (₫)</th>
+                    <th>Lãi / Lỗ (₫)</th>
+                  </tr>
+                </thead>
+                <tbody id="pnl-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
           <div class="grid-2">
             <div class="panel-card">
-              <div class="section-header">
-                <h2>Biểu Đồ Doanh Thu • Chi Phí • Lợi Nhuận Theo Lô</h2>
-              </div>
-              <div class="chart-box">
-                <canvas id="chart-profit-by-plot"></canvas>
-              </div>
+              <div class="section-header"><h2>Biểu Đồ Doanh Thu • Chi Phí • Lãi/Lỗ Theo Loại Cây</h2></div>
+              <div class="chart-box"><canvas id="chart-profit-by-plot"></canvas></div>
             </div>
             <div class="panel-card">
-              <div class="section-header">
-                <h2>Sản Lượng Thu Hoạch Thực Tế (Tươi vs Nhân/Khô - kg)</h2>
-              </div>
-              <div class="chart-box">
-                <canvas id="chart-yield-by-plot"></canvas>
-              </div>
+              <div class="section-header"><h2>Sản Lượng Thu Hoạch Thực Tế (Tấn)</h2></div>
+              <div class="chart-box"><canvas id="chart-yield-by-plot"></canvas></div>
             </div>
           </div>
 
           <div class="panel-card">
             <div class="section-header">
-              <h2>Sổ Ghi Nhận Sản Lượng Thu Hoạch (Cà Phê Tươi/Nhân & Tiêu Tươi/Khô)</h2>
-              <button class="btn btn-primary btn-sm" id="btn-tab-add-harvest">+ Ghi nhận thu hoạch</button>
+              <h2>Chi Tiết Sổ Thu Hoạch (Cà Phê • Hồ Tiêu • Sầu Riêng • Trái Cây)</h2>
             </div>
             <div class="data-table-wrap">
               <table class="data-table">
                 <thead>
                   <tr>
                     <th>Ngày thu</th>
-                    <th>Lô đất</th>
-                    <th>Mùa vụ</th>
-                    <th>Quy cách nông sản</th>
-                    <th>Sản lượng Tươi</th>
-                    <th>Sản lượng Nhân/Khô</th>
-                    <th>Đơn giá</th>
-                    <th>Thành tiền</th>
+                    <th>Loại cây</th>
+                    <th>Khu cà</th>
+                    <th>Quy cách</th>
+                    <th>Tấn tươi</th>
+                    <th>Tấn nhân / bán</th>
+                    <th>Đơn giá (₫/kg)</th>
+                    <th>Thành tiền (₫)</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -292,20 +370,20 @@
           <div class="panel-card">
             <div class="section-header">
               <div>
-                <h2>Giám Sát Dịch Hại & Cảnh Báo Sâu Bệnh Cây Công Nghiệp</h2>
-                <p style="font-size:12.5px;color:var(--text-dim);">Khi phát sinh cảnh báo mở, lô đất tương ứng trên mô hình 3D sẽ tự động nhấp nháy đỏ để khoanh vùng xử lý.</p>
+                <h2>Giám Sát Dịch Hại &amp; Cảnh Báo Sâu Bệnh</h2>
+                <p style="font-size:12.5px;color:var(--text-dim);">Khi phát sinh cảnh báo mở, khu đất trên mô hình 3D tự động chuyển sang đỏ nhấp nháy.</p>
               </div>
-              <button class="btn btn-danger btn-sm" id="btn-tab-add-pest">+ Báo cáo ổ sâu bệnh mới</button>
+              <button class="btn btn-danger btn-sm" id="btn-tab-add-pest">+ Báo cáo sâu bệnh mới</button>
             </div>
             <div class="data-table-wrap">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>Ngày phát hiện</th>
-                    <th>Lô đất</th>
-                    <th>Loại sâu bệnh / Triệu chứng</th>
+                    <th>Ngày</th>
+                    <th>Khu cà</th>
+                    <th>Triệu chứng / Sâu bệnh</th>
                     <th>Mức độ</th>
-                    <th>Số cây bị hại</th>
+                    <th>Số cây</th>
                     <th>Phác đồ xử lý</th>
                     <th>Trạng thái</th>
                     <th>Thao tác</th>
@@ -322,20 +400,20 @@
           <div class="panel-card">
             <div class="section-header">
               <div>
-                <h2>Quản Lý Phiên Bản & Sao Lưu Dữ Liệu Trang Trại (Snapshots)</h2>
-                <p style="font-size:12.5px;color:var(--text-dim);">Lưu trữ bản sao lưu định dạng <code>vX.X_YYYY-MM-DD</code> &amp; mã kỳ <code>YYYY_MM</code>; khôi phục toàn bộ trạng thái trang trại chỉ với 1 chạm.</p>
+                <h2>Quản Lý Phiên Bản &amp; Sao Lưu Dữ Liệu (Snapshots)</h2>
+                <p style="font-size:12.5px;color:var(--text-dim);">Lưu giữ bản sao lưu toàn bộ số hàng cây, chi phí, thu hoạch &amp; bảng lãi/lỗ.</p>
               </div>
-              <button class="btn btn-amber btn-sm" id="btn-tab-create-snapshot">💾 Tạo Bản Sao Lưu Mới Ngay</button>
+              <button class="btn btn-amber btn-sm" id="btn-tab-create-snapshot">💾 Tạo Bản Sao Lưu Mới</button>
             </div>
             <div class="data-table-wrap">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>Phiên bản (Version Tag)</th>
+                    <th>Phiên bản</th>
                     <th>Mã kỳ</th>
-                    <th>Thời gian tạo</th>
-                    <th>Ghi chú phiên bản</th>
-                    <th>Tóm tắt dữ liệu</th>
+                    <th>Thời gian</th>
+                    <th>Ghi chú</th>
+                    <th>Tóm tắt</th>
                     <th>Thao tác</th>
                   </tr>
                 </thead>
@@ -343,37 +421,39 @@
               </table>
             </div>
           </div>
-
           <div class="grid-2">
             <div class="panel-card">
-              <div class="section-header"><h2>📜 CHANGELOG.md (Lịch sử phiên bản)</h2></div>
+              <div class="section-header"><h2>📜 CHANGELOG.md</h2></div>
               <pre class="md-viewer" id="changelog-viewer"></pre>
             </div>
             <div class="panel-card">
-              <div class="section-header"><h2>🛡️ AGENTS.md (Nhật ký kiểm soát lỗi MCP)</h2></div>
+              <div class="section-header"><h2>🛡️ AGENTS.md</h2></div>
               <pre class="md-viewer" id="agents-viewer"></pre>
             </div>
           </div>
         </section>
       </main>
 
-      <!-- ==================== FLOATING QUICK ACTION BAR (1-CLICK SHORTCUTS) ==================== -->
+      <!-- ==================== DOCKED QUICK ACTION BAR ==================== -->
       <div class="floating-quick-bar" id="floating-quick-bar">
         <span class="quick-bar-tag">⚡ CHỌN NHANH:</span>
-        <button class="quick-action-btn primary" id="qa-btn-care">
-          <span>➕</span><span>Ghi nhật ký chăm sóc</span>
+        <button class="quick-action-btn primary" id="qa-btn-expense">
+          <span>💸</span><span>+ Nhập chi phí</span>
         </button>
         <button class="quick-action-btn harvest" id="qa-btn-harvest">
-          <span>⚖️</span><span>+ Ghi nhận thu hoạch</span>
+          <span>⚖️</span><span>+ Thu hoạch (Tấn/Giá)</span>
+        </button>
+        <button class="quick-action-btn" id="qa-btn-care">
+          <span>📋</span><span>+ Nhật ký</span>
         </button>
         <button class="quick-action-btn pest" id="qa-btn-pest">
-          <span>🚨</span><span>+ Báo cáo sâu bệnh</span>
+          <span>🚨</span><span>+ Báo sâu bệnh</span>
         </button>
         <button class="quick-action-btn backup" id="qa-btn-backup">
-          <span>💾</span><span>Lưu phiên bản mới nhất (Backup)</span>
+          <span>💾</span><span>Lưu Backup</span>
         </button>
         <button class="quick-action-btn" id="qa-btn-reset3d">
-          <span>🧭</span><span>Về góc nhìn 3D mặc định</span>
+          <span>🧭</span><span>Góc 3D mặc định</span>
         </button>
       </div>
     </div>
@@ -381,28 +461,224 @@
 
   <!-- ==================== MODALS ==================== -->
 
-  <!-- 1. Modal Ghi Nhật Ký Chăm Sóc -->
+  <!-- 1. Modal Nhập Chi Phí Mua Vào (Theo từng loại cây hoặc Toàn trang trại) -->
+  <div class="modal-backdrop" id="modal-expense">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>💸 Nhập Chi Phí Mua Vào / Đầu Tư Trang Trại</h3>
+        <button class="drawer-close" data-close-modal="modal-expense">✕</button>
+      </div>
+      <form id="form-expense">
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Chi cho loại cây / Phạm vi *</label>
+              <select name="target_scope" class="form-control" required>
+                <option value="COFFEE">☕ Riêng cho Cà phê</option>
+                <option value="PEPPER">🌶️ Riêng cho Hồ tiêu</option>
+                <option value="DURIAN">🌳 Riêng cho Sầu riêng</option>
+                <option value="FRUIT_OTHER">🍊 Cây ăn trái khác (Cam/Ổi/Cau)</option>
+                <option value="WHOLE_FARM">🌐 Dùng chung cả trang trại (Ống nước, điện bơm...)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Loại chi phí *</label>
+              <select name="category" class="form-control" required>
+                <option value="FERTILIZER">🌱 Phân bón</option>
+                <option value="PESTICIDE">🛡️ Thuốc BVTV / Sinh học</option>
+                <option value="LABOR">👷 Thuê nhân công</option>
+                <option value="EQUIPMENT">🚰 Ống nước / Vật tư đầu tư</option>
+                <option value="IRRIGATION">⚡ Điện / Nhiên liệu bơm</option>
+                <option value="OTHER">🧾 Chi phí khác</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Ngày chi *</label>
+              <input type="date" name="expense_date" id="expense-date-input" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label>Mùa vụ *</label>
+              <select name="season" class="form-control">
+                <option value="2027" selected>Vụ 2027</option>
+                <option value="2028">Vụ 2028</option>
+                <option value="2029">Vụ 2029</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Tên khoản mua / Chi phí *</label>
+            <input type="text" name="item_name" class="form-control" placeholder="VD: Mua phân NPK cho cà phê / Mua ống tưới đầu tư cả vườn..." required />
+          </div>
+          <div class="form-row" style="grid-template-columns: 1fr 1fr 1.2fr;">
+            <div class="form-group">
+              <label>Số lượng</label>
+              <input type="number" step="0.1" min="0" name="quantity" id="exp-qty" value="1" class="form-control" />
+            </div>
+            <div class="form-group">
+              <label>Đơn vị</label>
+              <input type="text" name="unit" value="kg" placeholder="kg / lít / công / mét" class="form-control" />
+            </div>
+            <div class="form-group">
+              <label>Đơn giá (VNĐ)</label>
+              <input type="number" step="1000" min="0" name="unit_price_vnd" id="exp-unit-price" value="0" class="form-control" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Tổng thành tiền (VNĐ — tự tính hoặc nhập trực tiếp) *</label>
+              <input type="number" step="1000" min="0" name="total_amount_vnd" id="exp-total" value="0" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label>Áp dụng cho khu (tùy chọn)</label>
+              <select name="plot_id" id="expense-plot-select" class="form-control">
+                <option value="">-- Không chỉ định khu cụ thể --</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Ghi chú</label>
+            <input type="text" name="note" class="form-control" placeholder="Ghi chú nhà cung cấp, hóa đơn..." />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-expense">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu Chi Phí</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Modal Quản Lý Thêm / Bớt Cây Trên Từng Hàng (plot_rows) -->
+  <div class="modal-backdrop" id="modal-rows">
+    <div class="modal-card wide" style="max-width:1120px;width:96vw;">
+      <div class="modal-header">
+        <div>
+          <h3 id="rows-modal-title">🌿 Quản Lý Số Lượng Cây Trên Từng Hàng</h3>
+          <div id="rows-modal-subtitle" style="font-size:12px;color:var(--text-dim);">Thêm hoặc bớt số lượng cây cà phê, tiêu, sầu riêng, cau, cam/ổi cho từng hàng.</div>
+        </div>
+        <button class="drawer-close" data-close-modal="modal-rows">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:rgba(16,185,129,0.08);padding:10px 14px;border-radius:10px;border:1px solid var(--border-subtle);">
+          <div id="rows-modal-totals" style="font-size:13px;font-weight:700;color:var(--text-secondary);"></div>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-add-new-row">➕ Thêm hàng mới</button>
+        </div>
+        <div class="data-table-wrap" style="max-height:460px;overflow-y:auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Hàng</th>
+                <th>☕ Cà phê</th>
+                <th>🌶️ Tiêu</th>
+                <th>🌳 Sầu riêng</th>
+                <th>🌴 Cau</th>
+                <th>🍊 Khác (Cam/Ổi)</th>
+                <th>Ghi chú</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="rows-editor-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Modal Ghi Nhận Thu Hoạch (Hỗ trợ nhập trực tiếp TẤN & ĐƠN GIÁ) -->
+  <div class="modal-backdrop" id="modal-harvest">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>⚖️ Ghi Nhận Thu Hoạch (Tấn • Đơn Giá Bán Từng Loại)</h3>
+        <button class="drawer-close" data-close-modal="modal-harvest">✕</button>
+      </div>
+      <form id="form-harvest">
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Loại cây thu hoạch *</label>
+              <select name="crop_category" id="harv-crop-category" class="form-control" required>
+                <option value="COFFEE">☕ Cà phê (Tươi / Nhân)</option>
+                <option value="PEPPER">🌶️ Hồ tiêu (Tươi / Khô)</option>
+                <option value="DURIAN">🌳 Sầu riêng (Trái tươi)</option>
+                <option value="FRUIT_OTHER">🍊 Cam / Ổi / Khác</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Khu đất *</label>
+              <select name="plot_id" id="harvest-plot-select" class="form-control" required></select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Ngày thu hoạch *</label>
+              <input type="date" name="harvest_date" id="harvest-date-input" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label>Mùa vụ *</label>
+              <select name="season" class="form-control">
+                <option value="2027" selected>Vụ 2027</option>
+                <option value="2028">Vụ 2028</option>
+                <option value="2029">Vụ 2029</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Sản lượng TƯƠI (TẤN) *</label>
+              <input type="number" step="0.01" min="0" id="harv-fresh-tons" value="4.0" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label>Sản lượng NHÂN / KHÔ / BÁN (TẤN) *</label>
+              <input type="number" step="0.01" min="0" id="harv-dry-tons" value="0.92" class="form-control" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Đơn giá bán (VNĐ / kg bán) *</label>
+              <input type="number" step="1000" min="0" name="unit_price_vnd" id="harv-unit-price" value="120000" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label>Thành tiền dự kiến (tự động tính)</label>
+              <div id="harv-preview-revenue" class="form-control" style="color:var(--emerald-400);font-weight:800;">110.400.000 ₫</div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Quy cách &amp; Ghi chú chất lượng</label>
+            <input type="text" name="product_form" value="Nông sản thương phẩm loại 1" class="form-control" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-harvest">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu Sản Lượng &amp; Doanh Thu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Modal Ghi Nhật Ký Chăm Sóc -->
   <div class="modal-backdrop" id="modal-care">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>➕ Ghi Nhật Ký Chăm Sóc & Xuất Vật Tư</h3>
+        <h3>📋 Ghi Nhật Ký Chăm Sóc &amp; Xuất Vật Tư</h3>
         <button class="drawer-close" data-close-modal="modal-care">✕</button>
       </div>
       <form id="form-care">
         <div class="modal-body">
           <div class="form-row">
             <div class="form-group">
-              <label>Chọn Lô Đất *</label>
+              <label>Chọn Khu Cà *</label>
               <select name="plot_id" id="care-plot-select" class="form-control" required></select>
             </div>
             <div class="form-group">
-              <label>Hạng Mục Công Việc *</label>
+              <label>Hạng Mục *</label>
               <select name="activity_type" class="form-control" required>
                 <option value="IRRIGATION">💧 Tưới nước giữ ẩm</option>
                 <option value="FERTILIZING">🌱 Bón phân dinh dưỡng</option>
-                <option value="PEST_CONTROL">🛡️ Phun thuốc / Chế phẩm BVTV</option>
-                <option value="PRUNING">✂️ Cắt tỉa cành / Tạo tán</option>
-                <option value="WEEDING">🌿 Làm cỏ / Vệ sinh vườn</option>
+                <option value="PEST_CONTROL">🛡️ Phun thuốc / Sinh học</option>
+                <option value="PRUNING">✂️ Cắt tỉa cành</option>
+                <option value="WEEDING">🌿 Làm cỏ / Vệ sinh</option>
               </select>
             </div>
           </div>
@@ -414,402 +690,207 @@
             <div class="form-group">
               <label>Mùa Vụ *</label>
               <select name="season" class="form-control">
-                <option value="2026-2027">2026-2027</option>
-                <option value="2025-2026">2025-2026</option>
-                <option value="2024-2025">2024-2025</option>
+                <option value="2027" selected>Vụ 2027</option>
+                <option value="2028">Vụ 2028</option>
+                <option value="2029">Vụ 2029</option>
               </select>
             </div>
           </div>
           <div class="form-group">
-            <label>Tiêu Đề / Nội Dung Công Việc *</label>
-            <input type="text" name="title" class="form-control" placeholder="VD: Tưới nhỏ giọt đợt 2 & bón thúc NPK..." required />
+            <label>Nội dung công việc *</label>
+            <input type="text" name="title" class="form-control" placeholder="VD: Tưới nhỏ giọt đợt 2..." required />
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label>Vật Tư Xuất Kho (Tự động trừ tồn & tính tiền)</label>
+              <label>Vật tư xuất kho</label>
               <select name="supply_id" id="care-supply-select" class="form-control">
-                <option value="">-- Không sử dụng vật tư kho --</option>
+                <option value="">-- Không dùng vật tư kho --</option>
               </select>
             </div>
             <div class="form-group">
-              <label>Số Lượng Vật Tư</label>
+              <label>Số lượng</label>
               <input type="number" step="0.1" min="0" name="supply_qty" value="0" class="form-control" />
             </div>
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label>Chi Phí Nhân Công (VNĐ)</label>
-              <input type="number" step="10000" min="0" name="labor_cost_vnd" value="800000" class="form-control" />
+              <label>Chi phí nhân công (VNĐ)</label>
+              <input type="number" step="10000" min="0" name="labor_cost_vnd" value="600000" class="form-control" />
             </div>
             <div class="form-group">
-              <label>Cập Nhật Trạng Thái Lô (Tùy chọn)</label>
+              <label>Cập nhật trạng thái khu</label>
               <select name="update_plot_status" class="form-control">
-                <option value="">-- Tự động theo nghiệp vụ --</option>
-                <option value="HEALTHY">Đang phát triển tốt (Xanh lá)</option>
-                <option value="NEEDS_CARE">Cần tưới / Bón phân (Vàng)</option>
-                <option value="HARVESTING">Đang thu hoạch (Xanh dương)</option>
+                <option value="">-- Tự động --</option>
+                <option value="HEALTHY">Phát triển tốt</option>
+                <option value="NEEDS_CARE">Cần tưới / Bón phân</option>
+                <option value="HARVESTING">Đang thu hoạch</option>
               </select>
             </div>
-          </div>
-          <div class="form-group">
-            <label>Người Thực Hiện / Ghi Chú</label>
-            <input type="text" name="performer" value="Đội kỹ thuật trang trại" class="form-control" />
           </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-close-modal="modal-care">Hủy</button>
-          <button type="submit" class="btn btn-primary">Lưu Nhật Ký & Kết Chuyển Chi Phí</button>
+          <button type="submit" class="btn btn-primary">Lưu Nhật Ký</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 2. Modal Ghi Nhận Thu Hoạch -->
-  <div class="modal-backdrop" id="modal-harvest">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3>⚖️ Ghi Nhận Sản Lượng Thu Hoạch Nông Sản</h3>
-        <button class="drawer-close" data-close-modal="modal-harvest">✕</button>
-      </div>
-      <form id="form-harvest">
-        <div class="modal-body">
-          <div class="form-row">
-            <div class="form-group">
-              <label>Chọn Lô Đất *</label>
-              <select name="plot_id" id="harvest-plot-select" class="form-control" required></select>
-            </div>
-            <div class="form-group">
-              <label>Nhóm Nông Sản *</label>
-              <select name="crop_category" class="form-control" required>
-                <option value="COFFEE">☕ Cà phê (Tươi / Nhân)</option>
-                <option value="PEPPER">🌶️ Hồ tiêu (Tươi / Khô)</option>
-                <option value="INTERCROP">🥑 Nông sản Xen canh</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Ngày Thu Hoạch *</label>
-              <input type="date" name="harvest_date" id="harvest-date-input" class="form-control" required />
-            </div>
-            <div class="form-group">
-              <label>Mùa Vụ *</label>
-              <select name="season" class="form-control">
-                <option value="2026-2027">2026-2027</option>
-                <option value="2025-2026">2025-2026</option>
-                <option value="2024-2025">2024-2025</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Sản Lượng Tươi (kg) *</label>
-              <input type="number" step="1" min="0" name="fresh_weight_kg" value="4500" class="form-control" required />
-            </div>
-            <div class="form-group">
-              <label>Quy Đổi Nhân / Khô Thương Phẩm (kg) *</label>
-              <input type="number" step="1" min="0" name="dry_weight_kg" value="1020" class="form-control" required />
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Đơn Giá Bán (VNĐ / kg Nhân hoặc Khô) *</label>
-              <input type="number" step="500" min="0" name="unit_price_vnd" value="120000" class="form-control" required />
-            </div>
-            <div class="form-group">
-              <label>Quy Cách Thành Phẩm</label>
-              <input type="text" name="product_form" value="Cà phê tươi -> Cà phê nhân xô" class="form-control" />
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Đánh Giá Chất Lượng (Độ ẩm, Tỷ lệ chín, Dung trọng)</label>
-            <input type="text" name="quality_note" placeholder="VD: Quả chín 95%, ẩm độ 12.5%" class="form-control" />
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-close-modal="modal-harvest">Hủy</button>
-          <button type="submit" class="btn btn-primary">Lưu Sản Lượng & Tính Doanh Thu</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- 3. Modal Báo Cáo Sâu Bệnh -->
+  <!-- 5. Modal Báo Cáo Sâu Bệnh -->
   <div class="modal-backdrop" id="modal-pest">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>🚨 Báo Cáo Sâu Bệnh & Kích Hoạt Cảnh Báo 3D</h3>
+        <h3>🚨 Báo Cáo Sâu Bệnh</h3>
         <button class="drawer-close" data-close-modal="modal-pest">✕</button>
       </div>
       <form id="form-pest">
         <div class="modal-body">
           <div class="form-row">
             <div class="form-group">
-              <label>Lô Đất Phát Hiện *</label>
+              <label>Khu phát hiện *</label>
               <select name="plot_id" id="pest-plot-select" class="form-control" required></select>
             </div>
             <div class="form-group">
-              <label>Mức Độ Nguy Hại *</label>
+              <label>Mức độ *</label>
               <select name="severity" class="form-control">
-                <option value="HIGH">🔴 Cao (Cần khoanh vùng ngay)</option>
+                <option value="HIGH">🔴 Cao</option>
                 <option value="MEDIUM" selected>🟠 Trung bình</option>
-                <option value="LOW">🟡 Nhẹ (Theo dõi cục bộ)</option>
+                <option value="LOW">🟡 Nhẹ</option>
               </select>
             </div>
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label>Ngày Phát Hiện *</label>
+              <label>Ngày phát hiện *</label>
               <input type="date" name="report_date" id="pest-date-input" class="form-control" required />
             </div>
             <div class="form-group">
-              <label>Số Cây / Trụ Bị Ảnh Hưởng *</label>
-              <input type="number" min="1" name="affected_trees" value="10" class="form-control" required />
+              <label>Số cây bị ảnh hưởng *</label>
+              <input type="number" min="1" name="affected_trees" value="5" class="form-control" required />
             </div>
           </div>
           <div class="form-group">
-            <label>Tên Sâu Bệnh / Triệu Chứng *</label>
-            <input type="text" name="pest_name" placeholder="VD: Rệp sáp gốc, tuyến trùng rễ, nấm hồng..." class="form-control" required />
+            <label>Tên sâu bệnh / Triệu chứng *</label>
+            <input type="text" name="pest_name" class="form-control" required />
           </div>
           <div class="form-group">
-            <label>Phác Đồ Khoanh Vùng & Xử Lý Đề Xuất</label>
-            <textarea name="treatment_plan" rows="3" class="form-control" placeholder="VD: Tưới chế phẩm Trichoderma + Tinh dầu Neem sinh học quanh vùng rễ..."></textarea>
+            <label>Phác đồ xử lý</label>
+            <textarea name="treatment_plan" rows="2" class="form-control"></textarea>
           </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-close-modal="modal-pest">Hủy</button>
-          <button type="submit" class="btn btn-danger">Phát Cảnh Báo Lên Mô Hình 3D</button>
+          <button type="submit" class="btn btn-danger">Phát Cảnh Báo 3D</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 4. Modal Cập Nhật Lô Đất & Cải Tạo Đất -->
+  <!-- 6. Modal Chỉnh Sửa Khu Đất -->
   <div class="modal-backdrop" id="modal-edit-plot">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>✏️ Cập Nhật Thông Tin Lô Đất & Cải Tạo Đất</h3>
+        <h3>✏️ Chỉnh Sửa Thông Tin Khu Cà</h3>
         <button class="drawer-close" data-close-modal="modal-edit-plot">✕</button>
       </div>
       <form id="form-edit-plot">
         <input type="hidden" name="plot_id" id="edit-plot-id" />
         <div class="modal-body">
           <div class="form-row">
+            <div class="form-group"><label>Tên khu *</label><input type="text" name="name" id="edit-plot-name" class="form-control" required /></div>
             <div class="form-group">
-              <label>Tên Phân Khu / Lô Đất *</label>
-              <input type="text" name="name" id="edit-plot-name" class="form-control" required />
-            </div>
-            <div class="form-group">
-              <label>Trạng Thái Hiển Thị 3D *</label>
+              <label>Trạng thái 3D *</label>
               <select name="status" id="edit-plot-status" class="form-control">
-                <option value="HEALTHY">Đang phát triển tốt (Xanh lá)</option>
-                <option value="NEEDS_CARE">Cần tưới / Bón phân (Vàng)</option>
-                <option value="HARVESTING">Đang thu hoạch (Xanh dương)</option>
-                <option value="PEST_ALERT">Cảnh báo sâu bệnh (Đỏ)</option>
+                <option value="HEALTHY">Phát triển tốt</option>
+                <option value="NEEDS_CARE">Cần tưới / Bón phân</option>
+                <option value="HARVESTING">Đang thu hoạch</option>
+                <option value="PEST_ALERT">Cảnh báo sâu bệnh</option>
               </select>
             </div>
           </div>
           <div class="form-row">
-            <div class="form-group">
-              <label>Giống Cây Trồng Chính *</label>
-              <input type="text" name="variety" id="edit-plot-variety" class="form-control" required />
-            </div>
-            <div class="form-group">
-              <label>Cây Xen Canh (Nếu có)</label>
-              <input type="text" name="intercrop_variety" id="edit-plot-intercrop" class="form-control" />
-            </div>
+            <div class="form-group"><label>Giống chính *</label><input type="text" name="variety" id="edit-plot-variety" class="form-control" required /></div>
+            <div class="form-group"><label>Cây xen canh</label><input type="text" name="intercrop_variety" id="edit-plot-intercrop" class="form-control" /></div>
           </div>
           <div class="form-row">
-            <div class="form-group">
-              <label>Diện Tích (m²) *</label>
-              <input type="number" name="area_m2" id="edit-plot-area" class="form-control" required />
-            </div>
-            <div class="form-group">
-              <label>Năm Trồng *</label>
-              <input type="number" name="planted_year" id="edit-plot-year" class="form-control" required />
-            </div>
+            <div class="form-group"><label>Diện tích (m²) *</label><input type="number" name="area_m2" id="edit-plot-area" class="form-control" required /></div>
+            <div class="form-group"><label>Năm trồng *</label><input type="number" name="planted_year" id="edit-plot-year" class="form-control" required /></div>
           </div>
           <div class="form-row">
-            <div class="form-group">
-              <label>Số Lượng Cây Chính *</label>
-              <input type="number" name="tree_count" id="edit-plot-trees" class="form-control" required />
-            </div>
-            <div class="form-group">
-              <label>Số Lượng Cây Xen Canh</label>
-              <input type="number" name="intercrop_count" id="edit-plot-intercrop-count" class="form-control" />
-            </div>
+            <div class="form-group"><label>Tổng cây cà phê *</label><input type="number" name="tree_count" id="edit-plot-trees" class="form-control" required /></div>
+            <div class="form-group"><label>Cây xen canh</label><input type="number" name="intercrop_count" id="edit-plot-intercrop-count" class="form-control" /></div>
           </div>
           <div class="form-row">
-            <div class="form-group">
-              <label>Độ Ẩm Đất (%)</label>
-              <input type="number" step="0.5" name="moisture_percent" id="edit-plot-moisture" class="form-control" required />
-            </div>
-            <div class="form-group">
-              <label>Độ pH Đất</label>
-              <input type="number" step="0.1" name="soil_ph" id="edit-plot-ph" class="form-control" required />
-            </div>
+            <div class="form-group"><label>Độ ẩm (%)</label><input type="number" step="0.5" name="moisture_percent" id="edit-plot-moisture" class="form-control" required /></div>
+            <div class="form-group"><label>pH đất</label><input type="number" step="0.1" name="soil_ph" id="edit-plot-ph" class="form-control" required /></div>
           </div>
-          <div class="form-group">
-            <label>Phương Thức Tưới</label>
-            <input type="text" name="irrigation_mode" id="edit-plot-irrigation" class="form-control" />
-          </div>
-          <div class="form-group">
-            <label>Ghi Chú Sinh Trưởng</label>
-            <textarea name="notes" id="edit-plot-notes" rows="2" class="form-control"></textarea>
-          </div>
+          <div class="form-group"><label>Ghi chú</label><textarea name="notes" id="edit-plot-notes" rows="2" class="form-control"></textarea></div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-close-modal="modal-edit-plot">Đóng</button>
-          <button type="submit" class="btn btn-primary">Lưu Cập Nhật Lô Đất</button>
+          <button type="submit" class="btn btn-primary">Lưu Cập Nhật</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 5. Modal Thêm Lịch Sử Cải Tạo Đất -->
-  <div class="modal-backdrop" id="modal-soil">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3>🌱 Ghi Nhận Đợt Cải Tạo Đất</h3>
-        <button class="drawer-close" data-close-modal="modal-soil">✕</button>
-      </div>
-      <form id="form-soil">
-        <input type="hidden" name="plot_id" id="soil-plot-id" />
-        <div class="modal-body">
-          <div class="form-row">
-            <div class="form-group">
-              <label>Ngày Cải Tạo *</label>
-              <input type="date" name="action_date" id="soil-date-input" class="form-control" required />
-            </div>
-            <div class="form-group">
-              <label>Độ pH Đất Sau Cải Tạo *</label>
-              <input type="number" step="0.1" min="3.5" max="8.5" name="soil_ph_after" value="5.9" class="form-control" required />
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Biện Pháp Cải Tạo Đất *</label>
-            <input type="text" name="action" placeholder="VD: Bón vôi Dolomite + 4 tấn phân hữu cơ vi sinh ủ hoai..." class="form-control" required />
-          </div>
-          <div class="form-group">
-            <label>Chi Phí Cải Tạo (VNĐ)</label>
-            <input type="number" step="50000" min="0" name="cost_vnd" value="4500000" class="form-control" />
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-close-modal="modal-soil">Hủy</button>
-          <button type="submit" class="btn btn-primary">Lưu Lịch Sử Cải Tạo</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- 6. Modal Thêm Vật Tư Mới -->
+  <!-- 7. Modal Thêm Vật Tư -->
   <div class="modal-backdrop" id="modal-supply">
     <div class="modal-card">
-      <div class="modal-header">
-        <h3>📦 Thêm Danh Mục Vật Tư Nông Nghiệp</h3>
-        <button class="drawer-close" data-close-modal="modal-supply">✕</button>
-      </div>
+      <div class="modal-header"><h3>📦 Thêm Vật Tư Kho</h3><button class="drawer-close" data-close-modal="modal-supply">✕</button></div>
       <form id="form-supply">
         <div class="modal-body">
-          <div class="form-group">
-            <label>Tên Vật Tư / Phân Bón / Chế Phẩm *</label>
-            <input type="text" name="name" placeholder="VD: Phân Lân Nung Chảy Văn Điển" class="form-control" required />
+          <div class="form-group"><label>Tên vật tư *</label><input type="text" name="name" class="form-control" required /></div>
+          <div class="form-row">
+            <div class="form-group"><label>Nhóm</label><select name="category" class="form-control"><option value="FERTILIZER">Phân bón</option><option value="ORGANIC">Hữu cơ</option><option value="PESTICIDE_BIO">BVTV</option><option value="IRRIGATION">Tưới</option></select></div>
+            <div class="form-group"><label>Đơn vị *</label><input type="text" name="unit" value="kg" class="form-control" required /></div>
           </div>
           <div class="form-row">
-            <div class="form-group">
-              <label>Nhóm Vật Tư *</label>
-              <select name="category" class="form-control">
-                <option value="FERTILIZER">Phân bón vô cơ / NPK</option>
-                <option value="ORGANIC">Phân hữu cơ / Vi sinh</option>
-                <option value="PESTICIDE_BIO">Thuốc BVTV / Sinh học</option>
-                <option value="IRRIGATION">Nhiên liệu / Vật tư tưới</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>Đơn Vị Tính *</label>
-              <input type="text" name="unit" value="kg" class="form-control" required />
-            </div>
+            <div class="form-group"><label>Tồn đầu</label><input type="number" name="stock_quantity" value="500" class="form-control" required /></div>
+            <div class="form-group"><label>Ngưỡng báo</label><input type="number" name="min_threshold" value="100" class="form-control" required /></div>
           </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Số Lượng Tồn Đầu Kỳ *</label>
-              <input type="number" step="1" min="0" name="stock_quantity" value="500" class="form-control" required />
-            </div>
-            <div class="form-group">
-              <label>Ngưỡng Cảnh Báo Sắp Hết *</label>
-              <input type="number" step="1" min="0" name="min_threshold" value="100" class="form-control" required />
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Đơn Giá Nhập (VNĐ / Đơn vị) *</label>
-            <input type="number" step="500" min="0" name="unit_price_vnd" value="14000" class="form-control" required />
-          </div>
+          <div class="form-group"><label>Đơn giá (VNĐ)</label><input type="number" name="unit_price_vnd" value="15000" class="form-control" required /></div>
         </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-close-modal="modal-supply">Hủy</button>
-          <button type="submit" class="btn btn-primary">Lưu Vào Kho</button>
-        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-close-modal="modal-supply">Hủy</button><button type="submit" class="btn btn-primary">Lưu Vào Kho</button></div>
       </form>
     </div>
   </div>
 
-  <!-- 7. Modal Lưu Bản Sao Lưu Phiên Bản (Backup Snapshot) -->
+  <!-- 8. Modal Backup -->
   <div class="modal-backdrop" id="modal-backup">
     <div class="modal-card">
-      <div class="modal-header">
-        <h3>💾 Lưu Phiên Bản Mới Nhất (Farm Data Snapshot)</h3>
-        <button class="drawer-close" data-close-modal="modal-backup">✕</button>
-      </div>
+      <div class="modal-header"><h3>💾 Lưu Phiên Bản Mới Nhất (Backup)</h3><button class="drawer-close" data-close-modal="modal-backup">✕</button></div>
       <form id="form-backup">
         <div class="modal-body">
-          <div class="form-group">
-            <label>Mã Kỳ Lưu Trữ (Định dạng YYYY_MM)</label>
-            <input type="text" name="custom_period" id="backup-period-input" value="2026_12" class="form-control" required />
-          </div>
-          <div class="form-group">
-            <label>Ghi Chú Phiên Bản (Tự động ghi vào CHANGELOG.md) *</label>
-            <input type="text" name="note" value="Sao lưu trạng thái canh tác, kho vật tư & sản lượng mới nhất" class="form-control" required />
-          </div>
+          <div class="form-group"><label>Mã kỳ (YYYY_MM)</label><input type="text" name="custom_period" id="backup-period-input" value="2027_01" class="form-control" required /></div>
+          <div class="form-group"><label>Ghi chú phiên bản *</label><input type="text" name="note" value="Sao lưu mùa vụ 2027 (số hàng cây, chi phí, thu hoạch, lãi/lỗ)" class="form-control" required /></div>
         </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-close-modal="modal-backup">Hủy</button>
-          <button type="submit" class="btn btn-primary">Xuất Snapshot JSON & Cập Nhật CHANGELOG</button>
-        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-close-modal="modal-backup">Hủy</button><button type="submit" class="btn btn-primary">Xuất Snapshot JSON</button></div>
       </form>
     </div>
   </div>
 
-  <!-- 8. Modal Đối Chiếu Bản Đồ Vệ Tinh Đo Đạc GPS 27 Mốc Gốc -->
+  <!-- 9. Modal Đối Chiếu Phác Thảo Giấy + Ảnh Vệ Tinh + 27 Mốc GPS -->
   <div class="modal-backdrop" id="modal-gps-photo">
-    <div class="modal-card wide">
+    <div class="modal-card wide" style="max-width:1040px;">
       <div class="modal-header">
-        <h3>🛰️ Đối Chiếu Bản Đồ Vẽ Tay Thực Địa &amp; Đo Đạc GPS 27 Mốc</h3>
+        <h3>🛰️ Đối Chiếu Bản Phác Thảo Giấy (v3.0) • Bản Vẽ Vệ Tinh • 27 Mốc GPS</h3>
         <button class="drawer-close" data-close-modal="modal-gps-photo">✕</button>
       </div>
       <div class="modal-body">
-        <div class="grid-2" style="align-items:start;">
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start;">
           <div>
-            <div style="font-size:12px;font-weight:700;color:var(--emerald-400);margin-bottom:6px;">Bản đồ phân khu vẽ tay (v2.0 — đã đồng bộ 3D đồi dốc)</div>
-            <img src="/static/assets/farm_annotated_map.jpg" alt="Bản đồ vẽ tay thực địa" style="width:100%;border-radius:10px;border:1px solid var(--border-strong);" />
+            <div style="font-size:12px;font-weight:700;color:var(--emerald-400);margin-bottom:5px;">1. Bản phác thảo giấy (31 hàng, 19 hàng, cau, *sầu riêng, *cam, *ổi)</div>
+            <img src="/static/assets/farm_sketch_v3.jpg" alt="Phác thảo giấy" style="width:100%;border-radius:10px;border:1px solid var(--border-strong);" />
           </div>
           <div>
-            <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">Bản đồ đo đạc 27 mốc GPS gốc (Đỉnh Bắc 711m → Cổng Nam 684m)</div>
-            <img src="/static/assets/farm_aerial_map.jpg" alt="Bản đồ đo đạc GPS gốc" style="width:100%;border-radius:10px;border:1px solid var(--border-subtle);" />
-            <p style="font-size:12px;color:#d1fae5;margin-top:8px;">
-              • <strong>3 khu đang canh tác:</strong> Khu cà già (lâu năm), Khu cà trung (&lt;10 năm), Khu cà nhỏ (&lt;6 năm).<br/>
-              • <strong>Đã loại trừ:</strong> Đất trống đã múc bỏ, đã bán (góc Tây Nam viền đỏ ~0,25 ha).<br/>
-              • <strong>Hạ tầng đồi dốc:</strong> Ao 1 nằm ngang, Ao 2 nằm dọc (cao hơn, tự chảy), Hàng cau bên trái lối đi chính, Nhà kho &amp; Cổng chính.
-            </p>
+            <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:5px;">2. Bản đồ phân khu vẽ tay (v2.0)</div>
+            <img src="/static/assets/farm_annotated_map.jpg" alt="Bản đồ vẽ tay" style="width:100%;border-radius:10px;border:1px solid var(--border-subtle);" />
           </div>
-        </div>
-        <div class="data-table-wrap" style="max-height:220px;overflow-y:auto;margin-top:10px;">
-          <table class="data-table">
-            <thead>
-              <tr><th>Mốc</th><th>Tọa độ (X, Z)</th><th>Cạnh kế</th><th>Ghi chú thực địa</th></tr>
-            </thead>
-            <tbody id="gps-vertices-tbody"></tbody>
-          </table>
+          <div>
+            <div style="font-size:12px;font-weight:700;color:var(--text-dim);margin-bottom:5px;">3. Bản đồ đo đạc 27 mốc GPS gốc</div>
+            <img src="/static/assets/farm_aerial_map.jpg" alt="GPS 27 mốc" style="width:100%;border-radius:10px;border:1px solid var(--border-subtle);" />
+          </div>
         </div>
       </div>
     </div>
@@ -818,7 +899,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <!-- Main Application Controller -->
-  <script type="module" src="/static/js/app.js?v=2.1"></script>
+  <script type="module" src="/static/js/app.js?v=3.1"></script>
 </body>
 </html>
