@@ -33,6 +33,7 @@ from seed_data import (
     FARM_META,
     INFRASTRUCTURE_3D,
     INITIAL_CARE_LOGS,
+    INITIAL_CATEGORIES,
     INITIAL_EXPENSES,
     INITIAL_HARVESTS,
     INITIAL_PEST_REPORTS,
@@ -132,6 +133,14 @@ def init_database() -> None:
                 value TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS categories (
+                code TEXT PRIMARY KEY,
+                type TEXT NOT NULL,
+                name TEXT NOT NULL,
+                icon TEXT DEFAULT '📌',
+                sort_order INTEGER DEFAULT 99
+            );
+
             CREATE TABLE IF NOT EXISTS plots (
                 id TEXT PRIMARY KEY,
                 code TEXT NOT NULL,
@@ -227,7 +236,11 @@ def init_database() -> None:
                 season TEXT NOT NULL,
                 harvest_date TEXT NOT NULL,
                 crop_category TEXT NOT NULL,
+                product_state TEXT DEFAULT 'Nhân',
                 product_form TEXT DEFAULT '',
+                quantity REAL DEFAULT 0,
+                unit TEXT DEFAULT 'kg',
+                price_unit TEXT DEFAULT 'kg',
                 fresh_weight_kg REAL NOT NULL DEFAULT 0,
                 dry_weight_kg REAL NOT NULL DEFAULT 0,
                 unit_price_vnd REAL NOT NULL DEFAULT 0,
@@ -272,31 +285,34 @@ def init_database() -> None:
             if col not in plot_cols:
                 conn.execute(ddl)
 
+        harv_cols = {r["name"] for r in conn.execute("PRAGMA table_info(harvests)").fetchall()}
+        for col, ddl in [
+            ("product_state", "ALTER TABLE harvests ADD COLUMN product_state TEXT DEFAULT 'Nhân';"),
+            ("quantity", "ALTER TABLE harvests ADD COLUMN quantity REAL DEFAULT 0;"),
+            ("unit", "ALTER TABLE harvests ADD COLUMN unit TEXT DEFAULT 'kg';"),
+            ("price_unit", "ALTER TABLE harvests ADD COLUMN price_unit TEXT DEFAULT 'kg';"),
+        ]:
+            if col not in harv_cols:
+                conn.execute(ddl)
+
         ver_row = conn.execute("SELECT value FROM meta WHERE key = 'map_version'").fetchone()
         current_ver = ver_row["value"] if ver_row else ""
         if current_ver != MAP_VERSION:
-            # Sao lưu bản cũ trước khi nâng cấp lên v3.0_season_2027 (nếu có dữ liệu)
             old_cnt = conn.execute("SELECT COUNT(*) AS c FROM plots").fetchone()["c"]
             if old_cnt > 0:
                 export_snapshot_internal(
                     conn,
-                    version_tag="v2.1_backup_before_v3",
-                    period_code="2026_12",
-                    note="Tự động sao lưu dữ liệu cũ trước khi nâng cấp lên v3.0 (Mùa vụ 2027 & bản phác thảo giấy)",
+                    version_tag="v3.1_backup_before_v4_clean",
+                    period_code="2027_01",
+                    note="Tự động sao lưu trước khi chuyển sang Trang trại T&P (xóa dữ liệu mẫu để nhập mới từ đầu)",
                     update_changelog=False,
                 )
-            conn.execute("DELETE FROM plot_rows")
-            conn.execute("DELETE FROM soil_history")
-            conn.execute("DELETE FROM care_logs")
-            conn.execute("DELETE FROM expenses")
-            conn.execute("DELETE FROM harvests")
-            conn.execute("DELETE FROM pest_reports")
-            conn.execute("DELETE FROM supplies")
-            conn.execute("DELETE FROM plots")
+            for tbl in ["plot_rows", "soil_history", "care_logs", "expenses", "harvests", "pest_reports", "supplies", "plots", "categories"]:
+                conn.execute(f"DELETE FROM {tbl}")
             seed_initial_data(
                 conn,
-                snapshot_tag="v3.0_2027_init",
-                snapshot_note="Nâng cấp v3.0: bản phác thảo giấy (31 hàng, 19 hàng, cau, sầu riêng, cam, ổi), mùa vụ 2027, Chi phí & Lãi/Lỗ",
+                snapshot_tag="v4.0_tp_clean_start",
+                snapshot_note="Khởi tạo Trang trại T&P (bản sạch 0₫ doanh thu/chi phí, thêm Danh mục động, đơn vị kg/yến/tạ/tấn, tách Tươi/Nhân)",
                 update_changelog=True,
             )
             conn.execute(
@@ -307,10 +323,15 @@ def init_database() -> None:
 
 def seed_initial_data(
     conn: sqlite3.Connection,
-    snapshot_tag: str = "v3.0_2027_init",
-    snapshot_note: str = "Khởi tạo dữ liệu nền trang trại mùa vụ 2027 (v3.0)",
+    snapshot_tag: str = "v4.0_tp_clean_start",
+    snapshot_note: str = "Khởi tạo Trang trại T&P (bản sạch)",
     update_changelog: bool = False,
 ) -> None:
+    for cat in INITIAL_CATEGORIES:
+        conn.execute(
+            "INSERT OR IGNORE INTO categories (code, type, name, icon, sort_order) VALUES (?, ?, ?, ?, ?)",
+            (cat["code"], cat["type"], cat["name"], cat["icon"], cat["sort_order"]),
+        )
     for p in INITIAL_PLOTS:
         conn.execute(
             """
@@ -641,12 +662,24 @@ class SupplyRestock(BaseModel):
     new_unit_price_vnd: Optional[float] = None
 
 
+class CategoryCreateOrUpdate(BaseModel):
+    code: Optional[str] = None
+    type: str = "EXPENSE"   # EXPENSE | REVENUE
+    name: str
+    icon: Optional[str] = "📌"
+    sort_order: Optional[int] = 99
+
+
 class HarvestCreate(BaseModel):
     plot_id: str
     season: str = "2027"
     harvest_date: str
-    crop_category: str          # COFFEE | PEPPER | DURIAN | FRUIT_OTHER
+    crop_category: str
+    product_state: str = "Nhân"
     product_form: Optional[str] = ""
+    quantity: Optional[float] = 0
+    unit: Optional[str] = "kg"
+    price_unit: Optional[str] = "kg"
     fresh_weight_kg: float = Field(default=0, ge=0)
     dry_weight_kg: float = Field(default=0, ge=0)
     unit_price_vnd: float = Field(default=0, ge=0)
@@ -767,6 +800,7 @@ def api_bootstrap(
         pest_reports = [row_to_dict(r) for r in conn.execute(pest_query, pest_params).fetchall()]
 
         snapshots_raw = [row_to_dict(r) for r in conn.execute("SELECT * FROM snapshots ORDER BY created_at DESC, id DESC").fetchall()]
+        categories = [row_to_dict(r) for r in conn.execute("SELECT * FROM categories ORDER BY type, sort_order, name").fetchall()]
 
     for s in supplies:
         s["is_low_stock"] = float(s["stock_quantity"]) <= float(s["min_threshold"])
@@ -816,15 +850,14 @@ def api_bootstrap(
         p["season_dry_kg"] = sum(float(hv["dry_weight_kg"] or 0) for hv in p_harvs)
         plots_enriched.append(p)
 
-    # Tổng hợp Chi phí mua vào + Chi phí nhật ký theo từng loại cây & dùng chung toàn trang trại
-    scopes = ["COFFEE", "PEPPER", "DURIAN", "FRUIT_OTHER", "WHOLE_FARM"]
-    scope_labels = {
-        "COFFEE": "Cà phê",
-        "PEPPER": "Hồ tiêu",
-        "DURIAN": "Sầu riêng",
-        "FRUIT_OTHER": "Cam / Ổi / Khác",
-        "WHOLE_FARM": "Dùng chung toàn trang trại",
-    }
+    # Tổng hợp Chi phí & Thu hoạch ĐỘNG theo bảng Danh mục (categories)
+    rev_cats = [c for c in categories if c["type"] == "REVENUE"]
+    exp_cats = [c for c in categories if c["type"] == "EXPENSE"]
+    crop_keys = [c["code"] for c in rev_cats] or ["COFFEE", "PEPPER", "DURIAN", "FRUIT_OTHER"]
+    scope_labels = {c["code"]: c["name"] for c in rev_cats}
+    scope_labels["WHOLE_FARM"] = "Dùng chung toàn trang trại"
+
+    scopes = crop_keys + ["WHOLE_FARM"]
     expense_summary = {sc: 0.0 for sc in scopes}
     for ex in expenses:
         sc = ex["target_scope"] if ex["target_scope"] in expense_summary else "WHOLE_FARM"
@@ -834,8 +867,6 @@ def api_bootstrap(
     total_care_logs_cost_vnd = sum(float(cl["total_cost_vnd"] or 0) for cl in care_logs)
     total_all_cost_vnd = total_expenses_vnd + total_care_logs_cost_vnd
 
-    # Tổng hợp Thu hoạch & Đơn giá bình quân theo từng loại cây (TẤN & ₫/kg)
-    crop_keys = ["COFFEE", "PEPPER", "DURIAN", "FRUIT_OTHER"]
     harvest_by_crop: Dict[str, Dict[str, Any]] = {}
     for ck in crop_keys:
         items = [h for h in harvests if h["crop_category"] == ck]
@@ -844,9 +875,11 @@ def api_bootstrap(
         billable_kg = sum(float(h["dry_weight_kg"] or h["fresh_weight_kg"] or 0) for h in items)
         rev = sum(float(h["revenue_vnd"] or 0) for h in items)
         avg_price = round(rev / billable_kg, 0) if billable_kg > 0 else 0
+        cat_obj = next((c for c in rev_cats if c["code"] == ck), {})
         harvest_by_crop[ck] = {
             "crop_category": ck,
-            "label": scope_labels[ck],
+            "label": scope_labels.get(ck, ck),
+            "icon": cat_obj.get("icon", "🌱"),
             "fresh_kg": fresh_kg,
             "dry_kg": dry_kg,
             "fresh_tons": round(fresh_kg / 1000.0, 3),
@@ -860,12 +893,13 @@ def api_bootstrap(
     pnl_rows = []
     for ck in crop_keys:
         rev = harvest_by_crop[ck]["revenue_vnd"]
-        direct_cost = expense_summary[ck]
+        direct_cost = expense_summary.get(ck, 0.0)
         if ck == "COFFEE":
-            direct_cost += total_care_logs_cost_vnd  # nhật ký chăm sóc mặc định ghi vào lô cà phê
+            direct_cost += total_care_logs_cost_vnd
         pnl_rows.append({
             "key": ck,
-            "label": scope_labels[ck],
+            "label": scope_labels.get(ck, ck),
+            "icon": harvest_by_crop[ck]["icon"],
             "revenue_vnd": rev,
             "cost_vnd": direct_cost,
             "profit_vnd": rev - direct_cost,
@@ -921,9 +955,9 @@ def api_bootstrap(
         "season_revenue_vnd": total_revenue_vnd,
         "season_cost_vnd": total_all_cost_vnd,
         "season_profit_vnd": net_profit_vnd,
-        "coffee_dry_tons": harvest_by_crop["COFFEE"]["dry_tons"],
-        "pepper_dry_tons": harvest_by_crop["PEPPER"]["dry_tons"],
-        "durian_tons": harvest_by_crop["DURIAN"]["fresh_tons"],
+        "coffee_dry_tons": harvest_by_crop.get("COFFEE", {}).get("dry_tons", 0),
+        "pepper_dry_tons": harvest_by_crop.get("PEPPER", {}).get("dry_tons", 0),
+        "durian_tons": harvest_by_crop.get("DURIAN", {}).get("fresh_tons", 0),
         "open_pest_alerts": sum(1 for pr in pest_reports if pr["status"] == "OPEN"),
         "low_stock_supplies": sum(1 for s in supplies if s["is_low_stock"]),
     }
@@ -943,6 +977,9 @@ def api_bootstrap(
         "landmarks": LANDMARKS,
         "filters": {"season": season, "month": month},
         "kpis": kpis,
+        "categories": categories,
+        "expense_categories": exp_cats,
+        "revenue_categories": rev_cats,
         "plots": plots_enriched,
         "supplies": supplies,
         "expenses": expenses,
@@ -1025,13 +1062,40 @@ def api_delete_plot_row(row_id: int):
     return {"status": "ok", "message": f"Đã xóa {existing['row_label']} và cập nhật lại tổng số cây."}
 
 
-# ---------- QUẢN LÝ CHI PHÍ MUA VÀO (RIÊNG TỪNG LOẠI CÂY / TOÀN TRANG TRẠI) ----------
+# ---------- QUẢN LÝ DANH MỤC ĐỘNG (CHI PHÍ & DOANH THU) ----------
+
+@app.post("/api/categories")
+def api_create_category(payload: CategoryCreateOrUpdate):
+    cat_type = payload.type.upper().strip()
+    if cat_type not in {"EXPENSE", "REVENUE"}:
+        raise HTTPException(status_code=400, detail="Loại danh mục phải là EXPENSE hoặc REVENUE.")
+    name_clean = payload.name.strip()
+    if not name_clean:
+        raise HTTPException(status_code=400, detail="Tên danh mục không được để trống.")
+    slug = re.sub(r"[^A-Z0-9]+", "_", name_clean.upper().encode("ascii", "ignore").decode("ascii")).strip("_")
+    code = payload.code.strip().upper() if payload.code else f"{cat_type[:3]}_{slug or 'ITEM'}_{datetime.now().strftime('%H%M%S')}"
+    with get_db() as conn:
+        exists = conn.execute("SELECT code FROM categories WHERE code = ?", (code,)).fetchone()
+        if exists:
+            code = f"{code}_{datetime.now().strftime('%S')}"
+        conn.execute(
+            "INSERT INTO categories (code, type, name, icon, sort_order) VALUES (?, ?, ?, ?, ?)",
+            (code, cat_type, name_clean, (payload.icon or "📌").strip(), payload.sort_order or 99),
+        )
+    return {"status": "ok", "code": code, "message": f"Đã thêm danh mục '{name_clean}'."}
+
+
+@app.delete("/api/categories/{code}")
+def api_delete_category(code: str):
+    with get_db() as conn:
+        conn.execute("DELETE FROM categories WHERE code = ?", (code,))
+    return {"status": "ok", "message": "Đã xóa danh mục."}
+
+
+# ---------- QUẢN LÝ CHI PHÍ MUA VÀO (THEO LOẠI CÂY / TOÀN TRANG TRẠI) ----------
 
 @app.post("/api/expenses")
 def api_create_expense(payload: ExpenseCreate):
-    valid_scopes = {"COFFEE", "PEPPER", "DURIAN", "FRUIT_OTHER", "WHOLE_FARM"}
-    if payload.target_scope not in valid_scopes:
-        raise HTTPException(status_code=400, detail="Phạm vi chi phí không hợp lệ.")
     total = (
         float(payload.total_amount_vnd)
         if payload.total_amount_vnd is not None and payload.total_amount_vnd > 0
@@ -1200,24 +1264,47 @@ def api_restock_supply(supply_id: str, payload: SupplyRestock):
 
 @app.post("/api/harvests")
 def api_create_harvest(payload: HarvestCreate):
+    unit_to_kg = {"kg": 1.0, "yến": 10.0, "tạ": 100.0, "tấn": 1000.0}
     with get_db() as conn:
         plot = conn.execute("SELECT * FROM plots WHERE id = ?", (payload.plot_id,)).fetchone()
         if not plot:
             raise HTTPException(status_code=404, detail="Không tìm thấy lô đất.")
-        billable_kg = payload.dry_weight_kg if payload.dry_weight_kg > 0 else payload.fresh_weight_kg
-        revenue_vnd = round(billable_kg * payload.unit_price_vnd, 0)
+
+        qty = float(payload.quantity or 0)
+        u_key = (payload.unit or "kg").lower().strip()
+        p_key = (payload.price_unit or "kg").lower().strip()
+
+        if qty > 0:
+            total_kg = qty * unit_to_kg.get(u_key, 1.0)
+            price_per_kg = float(payload.unit_price_vnd) / unit_to_kg.get(p_key, 1.0)
+            if (payload.product_state or "").lower() in ("tươi", "trái tươi", "quả tươi"):
+                fresh_kg = total_kg
+                dry_kg = 0.0
+            else:
+                fresh_kg = float(payload.fresh_weight_kg or 0)
+                dry_kg = total_kg
+            revenue_vnd = round(total_kg * price_per_kg, 0)
+        else:
+            fresh_kg = float(payload.fresh_weight_kg or 0)
+            dry_kg = float(payload.dry_weight_kg or 0)
+            billable_kg = dry_kg if dry_kg > 0 else fresh_kg
+            price_per_kg = float(payload.unit_price_vnd)
+            revenue_vnd = round(billable_kg * price_per_kg, 0)
+
         harv_id = f"HARV-{datetime.now().strftime('%Y%m%d%H%M%S')}"
         conn.execute(
             """
             INSERT INTO harvests (
-                id, plot_id, season, harvest_date, crop_category, product_form,
+                id, plot_id, season, harvest_date, crop_category, product_state, product_form,
+                quantity, unit, price_unit,
                 fresh_weight_kg, dry_weight_kg, unit_price_vnd, revenue_vnd, quality_note
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 harv_id, payload.plot_id, payload.season, payload.harvest_date, payload.crop_category,
-                payload.product_form or "Nông sản tiêu chuẩn", payload.fresh_weight_kg,
-                payload.dry_weight_kg, payload.unit_price_vnd, revenue_vnd, payload.quality_note or "",
+                payload.product_state or "Nhân", payload.product_form or payload.product_state or "Nông sản",
+                qty, payload.unit or "kg", payload.price_unit or "kg",
+                fresh_kg, dry_kg, round(price_per_kg, 0), revenue_vnd, payload.quality_note or "",
             ),
         )
     return {"status": "ok", "id": harv_id, "revenue_vnd": revenue_vnd, "message": "Đã ghi nhận sản lượng và doanh thu thu hoạch."}

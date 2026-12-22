@@ -11,11 +11,11 @@ Dữ liệu khởi tạo v3.0 (Bắt đầu theo dõi từ Mùa vụ 2027).
   Thu hoạch theo TẤN & đơn giá bán từng loại, và Bảng Lãi / Lỗ (Doanh thu - Chi phí).
 """
 
-MAP_VERSION = "v3.0_season_2027"
+MAP_VERSION = "v4.0_tp_clean"
 
 FARM_META = {
-    "name": "Trang Trại Cà Phê Đồi Dốc Đắk Nông",
-    "owner": "Ban Quản Lý Trang Trại",
+    "name": "Trang trại T&P",
+    "owner": "Trang trại T&P",
     "location": "Gần Cổng Trời View, Đắk Nông (Tây Nguyên)",
     "lat": 12.439884329148,
     "lng": 107.830174863338,
@@ -218,9 +218,7 @@ INITIAL_PLOTS = [
             [-92.0, -16.0], [-86.5, -42.5], [-79.5, -72.0], [-33.5, -24.5],
             [-27.5, -13.5], [-14.5, 23.0], [-16.0, 44.5],
         ],
-        "soil_history": [
-            {"date": "2027-01-12", "action": "Dự kiến bón vôi Dolomite & phân chuồng ủ Trichoderma đầu vụ 2027", "soil_ph_after": 5.8, "cost_vnd": 8200000},
-        ],
+        "soil_history": [],
     },
     {
         "id": "LOT-CF-TRUNG",
@@ -248,9 +246,7 @@ INITIAL_PLOTS = [
             [17.0, -67.0], [29.5, -42.5], [39.0, -30.5], [11.0, -25.0],
             [-3.5, -44.5], [-28.5, -29.5],
         ],
-        "soil_history": [
-            {"date": "2027-01-18", "action": "Bổ sung hữu cơ vi sinh giữ ẩm sườn đỉnh đồi đầu vụ 2027", "soil_ph_after": 5.9, "cost_vnd": 7000000},
-        ],
+        "soil_history": [],
     },
     {
         "id": "LOT-CF-NHO",
@@ -277,9 +273,7 @@ INITIAL_PLOTS = [
             [89.5, 74.0], [92.5, 82.8], [61.5, 87.8], [18.5, 94.0],
             [3.5, 62.0], [11.0, 31.0], [-6.5, 19.0],
         ],
-        "soil_history": [
-            {"date": "2027-01-22", "action": "Vét bồn giữ nước quanh gốc cà non trên sườn dốc Đông Nam", "soil_ph_after": 5.8, "cost_vnd": 5200000},
-        ],
+        "soil_history": [],
     },
 ]
 
@@ -350,221 +344,24 @@ INITIAL_SUPPLIES = [
     {"id": "SUP-FUEL-06", "name": "Điện/Nhiên liệu vận hành bơm Ao 1 & Ao 2", "category": "IRRIGATION", "stock_quantity": 650.0, "min_threshold": 150.0, "unit": "giờ bơm", "unit_price_vnd": 42000},
 ]
 
-# Chi phí mua vào tách bạch rõ theo từng loại cây (Cà phê / Tiêu / Sầu riêng / Dùng chung toàn trang trại) - Mùa vụ 2027
-INITIAL_EXPENSES = [
-    {
-        "id": "EXP-20270108-01",
-        "season": "2027",
-        "expense_date": "2027-01-08",
-        "target_scope": "COFFEE",
-        "plot_id": "LOT-CF-GIA",
-        "category": "FERTILIZER",
-        "item_name": "Mua phân NPK 16-16-8+TE bón riêng cho cà phê",
-        "quantity": 1200.0,
-        "unit": "kg",
-        "unit_price_vnd": 16500,
-        "total_amount_vnd": 19800000,
-        "note": "Đợt bón phục hồi sau thu hoạch đầu năm 2027",
-    },
-    {
-        "id": "EXP-20270114-02",
-        "season": "2027",
-        "expense_date": "2027-01-14",
-        "target_scope": "PEPPER",
-        "plot_id": "LOT-CF-GIA",
-        "category": "FERTILIZER",
-        "item_name": "Phân hữu cơ vi sinh & Trichoderma riêng cho tiêu",
-        "quantity": 150.0,
-        "unit": "kg",
-        "unit_price_vnd": 12000,
-        "total_amount_vnd": 1800000,
-        "note": "Bổ sung dinh dưỡng và phòng tuyến trùng gốc tiêu",
-    },
-    {
-        "id": "EXP-20270120-03",
-        "season": "2027",
-        "expense_date": "2027-01-20",
-        "target_scope": "DURIAN",
-        "plot_id": "LOT-CF-GIA",
-        "category": "PESTICIDE",
-        "item_name": "Phân bón lá & thuốc sinh học dưỡng bông sầu riêng",
-        "quantity": 6.0,
-        "unit": "bộ",
-        "unit_price_vnd": 450000,
-        "total_amount_vnd": 2700000,
-        "note": "Dùng cho các cây sầu riêng xen trong khu 31 hàng",
-    },
-    {
-        "id": "EXP-20270125-04",
-        "season": "2027",
-        "expense_date": "2027-01-25",
-        "target_scope": "WHOLE_FARM",
-        "plot_id": None,
-        "category": "EQUIPMENT",
-        "item_name": "Mua ống tưới HDPE & van khóa đầu tư chung cả vườn",
-        "quantity": 350.0,
-        "unit": "mét",
-        "unit_price_vnd": 28000,
-        "total_amount_vnd": 9800000,
-        "note": "Đầu tư đường ống cấp nước từ Ao 1 & Ao 2 đi toàn trang trại",
-    },
-    {
-        "id": "EXP-20270202-05",
-        "season": "2027",
-        "expense_date": "2027-02-02",
-        "target_scope": "COFFEE",
-        "plot_id": None,
-        "category": "LABOR",
-        "item_name": "Thuê nhân công tỉa cành, tạo tán cà phê toàn vườn",
-        "quantity": 18.0,
-        "unit": "công",
-        "unit_price_vnd": 320000,
-        "total_amount_vnd": 5760000,
-        "note": "Ưu tiên khu 31 hàng cà già & 19 hàng cà nhỏ",
-    },
-    {
-        "id": "EXP-20270210-06",
-        "season": "2027",
-        "expense_date": "2027-02-10",
-        "target_scope": "WHOLE_FARM",
-        "plot_id": None,
-        "category": "IRRIGATION",
-        "item_name": "Tiền điện bơm tưới nước đợt 1 cả trang trại",
-        "quantity": 1.0,
-        "unit": "đợt",
-        "unit_price_vnd": 3400000,
-        "total_amount_vnd": 3400000,
-        "note": "Bơm từ Ao 1 & Ao 2 lên các sườn đồi",
-    },
+# Danh mục Chi phí & Doanh thu mặc định (người dùng có thể tự thêm/sửa/xóa trong tab Danh mục)
+INITIAL_CATEGORIES = [
+    # Danh mục Chi phí (EXPENSE)
+    {"code": "FERTILIZER", "type": "EXPENSE", "name": "Phân bón", "icon": "🌱", "sort_order": 1},
+    {"code": "PESTICIDE", "type": "EXPENSE", "name": "Thuốc BVTV / Sinh học", "icon": "🛡️", "sort_order": 2},
+    {"code": "LABOR", "type": "EXPENSE", "name": "Thuê nhân công", "icon": "👷", "sort_order": 3},
+    {"code": "EQUIPMENT", "type": "EXPENSE", "name": "Ống nước / Vật tư đầu tư", "icon": "🚰", "sort_order": 4},
+    {"code": "IRRIGATION", "type": "EXPENSE", "name": "Điện / Nhiên liệu bơm", "icon": "⚡", "sort_order": 5},
+    {"code": "OTHER", "type": "EXPENSE", "name": "Chi phí khác", "icon": "🧾", "sort_order": 6},
+    # Danh mục Doanh thu / Loại cây (REVENUE)
+    {"code": "COFFEE", "type": "REVENUE", "name": "Cà phê", "icon": "☕", "sort_order": 1},
+    {"code": "PEPPER", "type": "REVENUE", "name": "Hồ tiêu", "icon": "🌶️", "sort_order": 2},
+    {"code": "DURIAN", "type": "REVENUE", "name": "Sầu riêng", "icon": "🌳", "sort_order": 3},
+    {"code": "FRUIT_OTHER", "type": "REVENUE", "name": "Cam / Ổi / Khác", "icon": "🍊", "sort_order": 4},
 ]
 
-INITIAL_CARE_LOGS = [
-    {
-        "id": "LOG-20270115-01",
-        "plot_id": "LOT-CF-GIA",
-        "season": "2027",
-        "log_date": "2027-01-15",
-        "activity_type": "PRUNING",
-        "title": "Tỉa cành khô & vệ sinh 31 hàng cà phê sau thu hoạch",
-        "supply_id": None,
-        "supply_qty": 0,
-        "supply_cost_vnd": 0,
-        "labor_cost_vnd": 2600000,
-        "total_cost_vnd": 2600000,
-        "performer": "Tổ canh tác 1",
-        "notes": "Mở rộng thông thoáng lối đi dọc hàng cau.",
-    },
-    {
-        "id": "LOG-20270128-02",
-        "plot_id": "LOT-CF-TRUNG",
-        "season": "2027",
-        "log_date": "2027-01-28",
-        "activity_type": "IRRIGATION",
-        "title": "Tưới giữ ẩm mùa khô đợt 1 từ Ao 2 nằm dọc",
-        "supply_id": "SUP-FUEL-06",
-        "supply_qty": 22.0,
-        "supply_cost_vnd": 924000,
-        "labor_cost_vnd": 600000,
-        "total_cost_vnd": 1524000,
-        "performer": "Kỹ thuật viên Minh",
-        "notes": "Tưới đều hai bên đường đi dọc Khu cà trung.",
-    },
-    {
-        "id": "LOG-20270205-03",
-        "plot_id": "LOT-CF-NHO",
-        "season": "2027",
-        "log_date": "2027-02-05",
-        "activity_type": "FERTILIZING",
-        "title": "Bón thúc đầu vụ cho 19 hàng cà nhỏ",
-        "supply_id": "SUP-NPK-01",
-        "supply_qty": 180.0,
-        "supply_cost_vnd": 2970000,
-        "labor_cost_vnd": 950000,
-        "total_cost_vnd": 3920000,
-        "performer": "Tổ canh tác 2",
-        "notes": "Bón theo rãnh chống rửa trôi trên sườn dốc.",
-    },
-]
-
-# Dự kiến / Ghi nhận thu hoạch mùa vụ 2027 (hiển thị rõ theo TẤN và ĐƠN GIÁ BÁN từng loại)
-INITIAL_HARVESTS = [
-    {
-        "id": "HARV-20271120-01",
-        "plot_id": "LOT-CF-GIA",
-        "season": "2027",
-        "harvest_date": "2027-11-20",
-        "crop_category": "COFFEE",
-        "product_form": "Cà phê nhân xô (từ 31 hàng cà già)",
-        "fresh_weight_kg": 18500.0,
-        "dry_weight_kg": 4200.0,     # 4.2 tấn nhân
-        "unit_price_vnd": 120000,    # 120.000 ₫/kg
-        "revenue_vnd": 504000000,
-        "quality_note": "4,20 tấn nhân • Cà già hạt nặng, quả chín 95%",
-    },
-    {
-        "id": "HARV-20271128-02",
-        "plot_id": "LOT-CF-TRUNG",
-        "season": "2027",
-        "harvest_date": "2027-11-28",
-        "crop_category": "COFFEE",
-        "product_form": "Cà phê nhân xô (Khu cà trung)",
-        "fresh_weight_kg": 14000.0,
-        "dry_weight_kg": 3200.0,     # 3.2 tấn nhân
-        "unit_price_vnd": 119000,
-        "revenue_vnd": 380800000,
-        "quality_note": "3,20 tấn nhân • Sàng 18 đều đẹp",
-    },
-    {
-        "id": "HARV-20271205-03",
-        "plot_id": "LOT-CF-NHO",
-        "season": "2027",
-        "harvest_date": "2027-12-05",
-        "crop_category": "COFFEE",
-        "product_form": "Cà phê nhân xô (19 hàng cà nhỏ)",
-        "fresh_weight_kg": 7900.0,
-        "dry_weight_kg": 1800.0,     # 1.8 tấn nhân
-        "unit_price_vnd": 118000,
-        "revenue_vnd": 212400000,
-        "quality_note": "1,80 tấn nhân • Thu hoạch năm thứ 5",
-    },
-    {
-        "id": "HARV-20270315-04",
-        "plot_id": "LOT-CF-GIA",
-        "season": "2027",
-        "harvest_date": "2027-03-15",
-        "crop_category": "PEPPER",
-        "product_form": "Hồ tiêu đen khô",
-        "fresh_weight_kg": 480.0,
-        "dry_weight_kg": 160.0,      # 0.16 tấn tiêu khô
-        "unit_price_vnd": 148000,
-        "revenue_vnd": 23680000,
-        "quality_note": "0,16 tấn tiêu khô • Hạt chắc cay thơm",
-    },
-    {
-        "id": "HARV-20270710-05",
-        "plot_id": "LOT-CF-GIA",
-        "season": "2027",
-        "harvest_date": "2027-07-10",
-        "crop_category": "DURIAN",
-        "product_form": "Sầu riêng tươi loại 1",
-        "fresh_weight_kg": 450.0,
-        "dry_weight_kg": 450.0,      # 0.45 tấn sầu riêng tươi
-        "unit_price_vnd": 75000,
-        "revenue_vnd": 33750000,
-        "quality_note": "0,45 tấn sầu riêng • Trái đẹp đều cơm",
-    },
-]
-
-INITIAL_PEST_REPORTS = [
-    {
-        "id": "PEST-20270212-01",
-        "plot_id": "LOT-CF-GIA",
-        "season": "2027",
-        "report_date": "2027-02-12",
-        "pest_name": "Rệp sáp chùm quả nhẹ gần hàng cau",
-        "severity": "LOW",
-        "affected_trees": 8,
-        "status": "RESOLVED",
-        "treatment_plan": "Phun tinh dầu Neem sinh học & cắt tỉa cành khuất tán.",
-    },
-]
+# Xóa toàn bộ dữ liệu mẫu doanh thu, chi phí, nhật ký để người dùng nhập mới sạch từ đầu (Vụ 2027)
+INITIAL_EXPENSES = []
+INITIAL_CARE_LOGS = []
+INITIAL_HARVESTS = []
+INITIAL_PEST_REPORTS = []

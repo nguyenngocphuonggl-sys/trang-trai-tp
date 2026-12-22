@@ -4,6 +4,18 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v4.0.0] - 2026-12-22 (`2027_01`)
+### Trang trại T&P — Bản Sạch Tự Nhập Liệu, Danh Mục Động, Lịch Chọn Ngày & Đơn Vị Linh Hoạt
+- **Đổi tên thương hiệu:** Cập nhật toàn bộ giao diện & dữ liệu thành **`Trang trại T&P`**.
+- **Bỏ dòng chú thích trạng thái** (`Phát triển tốt • Cần tưới...`) trên khung mô hình 3D để màn hình thoáng hơn.
+- **Khởi đầu sạch `0 ₫`:** Xóa toàn bộ dữ liệu mẫu doanh thu, chi phí, nhật ký & cảnh báo sâu bệnh để người dùng tự nhập mới từ đầu *(đã tự động sao lưu dữ liệu cũ vào `snapshots/v3.1_backup_before_v4_clean.json`)*.
+- **Thêm tab `🗂️ Danh mục` (bảng SQLite `categories`):** Người dùng tự thêm/xóa **Danh mục Chi phí** và **Danh mục Doanh thu (Loại cây / Nguồn thu)** — tự động đồng bộ vào form Chi phí, Thu hoạch & Bảng Lãi/Lỗ.
+- **Bỏ chữ `"Riêng cho"`** trong ô chọn phạm vi Chi phí (chỉ hiển thị gọn: `Cà phê`, `Hồ tiêu`, `Sầu riêng`, `Cam / Ổi / Khác`, `Dùng chung toàn trang trại`).
+- **Sửa toàn bộ lịch chọn Ngày/Tháng/Năm & chống tràn modal:** Bật `color-scheme: dark`, làm sáng biểu tượng lịch, gắn nút **`📅`** mở popup lịch ngay cạnh mọi ô ngày (`Ngày chi`, `Ngày thu hoạch`, `Nhật ký`, `Sâu bệnh`), và mở rộng modal `680px` để ô `Đơn giá (VNĐ)` hiển thị đầy đủ 100%.
+- **Đơn vị tính đa dạng & tách riêng `Tươi / Nhân / Khô`:** Bổ sung dropdown đơn vị tính (`kg`, `yến`, `tạ`, `tấn`, `bao`, `lít`, `chai`, `gói`, `công`, `giờ`, `mét`, `cây`, `bộ`, `đợt`, `chuyến`, `lần`) ở form Chi phí; tách riêng ô **`Tươi / Nhân / Khô`** và chọn linh hoạt đơn vị sản lượng / đơn giá (`kg` / `yến` / `tạ` / `tấn`) ở form Thu hoạch có quy đổi tự động.
+
+---
+
 ## [v3.0.0] - 2026-12-22 (`2027_01`)
 ### Nâng cấp Theo Bản Phác Thảo Giấy, Mùa Vụ 2027, Quản Lý Hàng Cây, Chi Phí & Báo Cáo Lãi / Lỗ
 - **Bản đồ 3D theo phác thảo giấy (`farm_sketch_v3.jpg`):**
@@ -59,6 +71,7 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ## Lịch Sử Bản Sao Lưu Dữ Liệu (Farm Data Snapshots)
 <!-- SNAPSHOT_HISTORY_START -->
+- `v4.0_tp_clean_start` (`Kỳ 2027_01` | `2026-12-22 14:56:10`) — Khởi tạo Trang trại T&P (bản sạch 0₫ doanh thu/chi phí, thêm Danh mục động, đơn vị kg/yến/tạ/tấn, tách Tươi/Nhân)
 - `v3.0_2027_init` (`Kỳ 2027_01` | `2026-12-22 14:29:28`) — Nâng cấp v3.0: bản phác thảo giấy (31 hàng, 19 hàng, cau, sầu riêng, cam, ổi), mùa vụ 2027, Chi phí & Lãi/Lỗ
 - `v2.0_2026-12-22_hillside` (`Kỳ 2026_12` | `2026-12-22 14:04:11`) — Cập nhật bản đồ vẽ tay thực địa v2.0 (đồi dốc, 3 khu cà, Ao 1 ngang, Ao 2 dọc, hàng cau, cổng chính & đất đã bán)
 - `v1.1_2026-12-22_114210` (`Kỳ 2026_12` | `2026-12-22 11:42:10`) — Sao lưu trạng thái canh tác, kho vật tư & sản lượng mới nhất

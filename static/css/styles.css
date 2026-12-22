@@ -48,6 +48,7 @@ html, body {
   font-family: 'Segoe UI', Inter, system-ui, -apple-system, sans-serif;
   background: var(--bg-root);
   color: var(--text-primary);
+  color-scheme: dark;
   overflow: hidden;
   font-size: 14px;
   line-height: 1.45;
@@ -935,8 +936,8 @@ html, body {
 
 .modal-card {
   width: 100%;
-  max-width: 580px;
-  max-height: 90vh;
+  max-width: 680px;
+  max-height: 92vh;
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
@@ -982,7 +983,7 @@ html, body {
 /* Forms */
 .form-row {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -990,6 +991,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
 }
 
 .form-group label {
@@ -999,17 +1001,49 @@ html, body {
 }
 
 .form-control {
+  width: 100%;
+  min-width: 0;
   background: var(--bg-input);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   padding: 8px 11px;
   color: var(--text-primary);
+  color-scheme: dark;
   font-size: 13.5px;
   outline: none;
 }
 
 .form-control:focus {
   border-color: var(--emerald-400);
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.85) sepia(0.4) saturate(3) hue-rotate(110deg);
+  cursor: pointer;
+  padding: 2px;
+  transform: scale(1.15);
+}
+
+.date-picker-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.date-picker-btn {
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.date-picker-btn:hover {
+  background: var(--emerald-600);
 }
 
 /* Progress bar for supplies */

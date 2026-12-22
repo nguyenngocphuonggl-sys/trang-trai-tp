@@ -1,35 +1,21 @@
 // ============================================================================
-// MAIN FRONTEND CONTROLLER v3.0 (Mùa vụ 2027)
-// - Bản đồ 3D đồi dốc + Bản phác thảo giấy (31 hàng, 19 hàng, cau, *sầu riêng, *cam, *ổi)
-// - Thêm / bớt số lượng cây cà phê, tiêu, sầu riêng, cau... trên từng hàng
-// - Tab "Chi phí": mua vào riêng từng loại cây hoặc dùng chung toàn trang trại
-// - Tab "Thu hoạch & Lãi/Lỗ": sản lượng theo TẤN, đơn giá bán từng loại, Bảng Lãi/Lỗ rõ ràng
+// MAIN FRONTEND CONTROLLER v4.0 — TRANG TRẠI T&P (Mùa vụ 2027)
+// - Khởi đầu sạch (0₫ Doanh thu & 0₫ Chi phí) để người dùng tự nhập từ đầu
+// - Quản lý Danh mục động (Chi phí & Doanh thu) đồng bộ toàn hệ thống
+// - Bỏ chữ "Riêng cho", chỉ để gọn tên cây (Cà phê, Hồ tiêu, Sầu riêng...)
+// - Hỗ trợ chọn lịch Ngày/Tháng/Năm trực quan (color-scheme: dark + showPicker)
+// - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
 import { Farm3DEngine } from '/static/js/farm3d.js?v=3.1';
 
+const UNIT_TO_KG = { kg: 1, 'yến': 10, 'tạ': 100, 'tấn': 1000 };
+
 const STATUS_LABELS = {
   HEALTHY: 'Đang phát triển tốt',
-  NEEDS_CARE: 'Cần tưới nước / Bón phân',
+  NEEDS_CARE: 'Cần tưới / Bón phân',
   HARVESTING: 'Đang thu hoạch',
   PEST_ALERT: 'Cảnh báo sâu bệnh',
-};
-
-const SCOPE_LABELS = {
-  COFFEE: '☕ Cà phê',
-  PEPPER: '🌶️ Hồ tiêu',
-  DURIAN: '🌳 Sầu riêng',
-  FRUIT_OTHER: '🍊 Cam / Ổi / Khác',
-  WHOLE_FARM: '🌐 Dùng chung toàn vườn',
-};
-
-const EXPENSE_CAT_LABELS = {
-  FERTILIZER: '🌱 Phân bón',
-  PESTICIDE: '🛡️ Thuốc BVTV',
-  LABOR: '👷 Nhân công',
-  EQUIPMENT: '🚰 Ống nước / Thiết bị',
-  IRRIGATION: '⚡ Điện / Bơm tưới',
-  OTHER: '🧾 Chi phí khác',
 };
 
 const ACTIVITY_LABELS = {
@@ -47,12 +33,13 @@ const CROP_TYPE_LABELS = {
 };
 
 const TAB_TITLES = {
-  'tab-overview': 'Bản Sao Số 3D Trang Trại & Điều Hành Trực Quan (Vụ 2027)',
-  'tab-plots': 'Khu Cà Phê & Quản Lý Thêm/Bớt Cây Trên Từng Hàng',
-  'tab-care': 'Chi Phí Mua Vào Theo Loại Cây, Nhật Ký & Kho Vật Tư',
-  'tab-harvest': 'Thu Hoạch Theo Tấn • Đơn Giá Bán & Bảng Lãi / Lỗ',
-  'tab-pests': 'Giám Sát Dịch Hại & Cảnh Báo Sâu Bệnh',
-  'tab-snapshots': 'Sao Lưu Phiên Bản (Snapshots) & CHANGELOG',
+  'tab-overview': 'Trang trại T&P — Bản Sao Số 3D & Điều Hành (Vụ 2027)',
+  'tab-plots': 'Trang trại T&P — Khu Cà Phê & Hàng Cây',
+  'tab-care': 'Trang trại T&P — Chi Phí Mua Vào, Nhật Ký & Kho',
+  'tab-harvest': 'Trang trại T&P — Thu Hoạch & Bảng Lãi / Lỗ',
+  'tab-pests': 'Trang trại T&P — Cảnh Báo Sâu Bệnh',
+  'tab-categories': 'Trang trại T&P — Danh Mục Chi Phí & Doanh Thu',
+  'tab-snapshots': 'Trang trại T&P — Sao Lưu & CHANGELOG',
 };
 
 const state = {
@@ -82,8 +69,15 @@ function fmtTons(tons) {
   return Number(tons || 0).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' tấn';
 }
 
-function defaultDate2027() {
-  return '2027-02-15';
+function getCatLabel(code, type = null) {
+  if (code === 'WHOLE_FARM') return '🌐 Dùng chung toàn trang trại';
+  const list = type === 'EXPENSE'
+    ? (state.data?.expense_categories || [])
+    : type === 'REVENUE'
+      ? (state.data?.revenue_categories || [])
+      : (state.data?.categories || []);
+  const found = list.find(c => c.code === code);
+  return found ? `${found.icon || '📌'} ${found.name}` : code;
 }
 
 function showToast(msg, isError = false) {
@@ -107,6 +101,15 @@ async function apiCall(path, method = 'GET', body = null) {
 
 function openModal(id) { document.getElementById(id)?.classList.add('open'); }
 function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
+
+function openDatePicker(inputId) {
+  const el = document.getElementById(inputId);
+  if (!el) return;
+  el.focus();
+  if (typeof el.showPicker === 'function') {
+    try { el.showPicker(); } catch (_) {}
+  }
+}
 
 function switchTab(tabId) {
   state.activeTab = tabId;
@@ -142,6 +145,7 @@ async function loadBootstrapData(preserveSelection = true) {
     renderCostTab();
     renderHarvestAndPnlTab();
     renderPestsTab();
+    renderCategoriesTab();
     renderSnapshotsTab();
 
     if (state.farm3d) {
@@ -152,10 +156,7 @@ async function loadBootstrapData(preserveSelection = true) {
       }
     }
 
-    if (state.activeRowsPlotId) {
-      renderRowsEditorModalContent(state.activeRowsPlotId);
-    }
-
+    if (state.activeRowsPlotId) renderRowsEditorModalContent(state.activeRowsPlotId);
     if (state.activeTab === 'tab-harvest') renderCharts();
     window.__APP_READY__ = true;
   } catch (err) {
@@ -165,10 +166,12 @@ async function loadBootstrapData(preserveSelection = true) {
 }
 
 function renderKpisAndBadges() {
-  const { kpis, pnl_summary, snapshots } = state.data;
+  const { kpis, pnl_summary, snapshots, categories } = state.data;
   document.getElementById('sidebar-total-area').textContent = `${kpis.farm_total_area_ha} ha`;
   document.getElementById('badge-plots-count').textContent = `${kpis.total_rows} hàng`;
   document.getElementById('badge-snapshots-count').textContent = String(snapshots.length);
+  const catBadge = document.getElementById('badge-categories-count');
+  if (catBadge) catBadge.textContent = String((categories || []).length);
 
   const pestBadge = document.getElementById('badge-pests-count');
   pestBadge.textContent = String(kpis.open_pest_alerts);
@@ -197,7 +200,7 @@ function renderKpisAndBadges() {
 
   const profitEl = document.getElementById('kpi-profit');
   const isProfit = pnl_summary.is_profit;
-  profitEl.textContent = (isProfit ? '+' : '') + fmtVnd(pnl_summary.net_profit_vnd);
+  profitEl.textContent = (pnl_summary.net_profit_vnd > 0 ? '+' : '') + fmtVnd(pnl_summary.net_profit_vnd);
   profitEl.className = `kpi-value ${isProfit ? 'emerald' : 'danger'}`;
   document.getElementById('kpi-margin-sub').textContent =
     `${isProfit ? 'LÃI RÒNG' : 'LỖ RÒNG'} ${pnl_summary.margin_percent}% (Vụ ${state.season === 'ALL' ? 'từ 2027' : state.season})`;
@@ -216,8 +219,10 @@ function renderKpisAndBadges() {
 function populateFormSelects() {
   const plots = state.data.plots || [];
   const supplies = state.data.supplies || [];
-  const plotOpts = plots.map(p => `<option value="${p.id}">${p.code} — ${p.name}</option>`).join('');
+  const revCats = state.data.revenue_categories || [];
+  const expCats = state.data.expense_categories || [];
 
+  const plotOpts = plots.map(p => `<option value="${p.id}">${p.code} — ${p.name}</option>`).join('');
   ['care-plot-select', 'harvest-plot-select', 'pest-plot-select'].forEach(id => {
     const el = document.getElementById(id);
     if (el) { el.innerHTML = plotOpts; if (state.selectedPlotId) el.value = state.selectedPlotId; }
@@ -230,6 +235,31 @@ function populateFormSelects() {
   if (filterPlotEl) {
     filterPlotEl.innerHTML = `<option value="ALL">Tất cả khu cà</option>` + plotOpts;
     filterPlotEl.value = state.carePlotFilter;
+  }
+
+  // Phạm vi chi phí: BỎ chữ "Riêng cho", chỉ để gọn tên loại cây + Dùng chung toàn trang trại!
+  const scopeOptsHtml = revCats.map(c => `<option value="${c.code}">${c.icon || '🌱'} ${c.name}</option>`).join('') +
+    `<option value="WHOLE_FARM">🌐 Dùng chung toàn trang trại</option>`;
+  const expScopeSel = document.getElementById('expense-scope-select');
+  if (expScopeSel) expScopeSel.innerHTML = scopeOptsHtml;
+
+  const expFilterSel = document.getElementById('expense-filter-scope');
+  if (expFilterSel) {
+    const prev = state.expenseScopeFilter;
+    expFilterSel.innerHTML = `<option value="ALL">Tất cả đối tượng chi</option>` + scopeOptsHtml;
+    expFilterSel.value = prev;
+  }
+
+  // Loại chi phí động từ Danh mục Chi phí
+  const expCatSel = document.getElementById('expense-category-select');
+  if (expCatSel) {
+    expCatSel.innerHTML = expCats.map(c => `<option value="${c.code}">${c.icon || '🧾'} ${c.name}</option>`).join('');
+  }
+
+  // Loại cây thu hoạch động từ Danh mục Doanh thu (không kèm chữ Tươi/Nhân!)
+  const harvCatSel = document.getElementById('harv-crop-category');
+  if (harvCatSel) {
+    harvCatSel.innerHTML = revCats.map(c => `<option value="${c.code}">${c.icon || '🌱'} ${c.name}</option>`).join('');
   }
 
   const supEl = document.getElementById('care-supply-select');
@@ -302,14 +332,12 @@ function renderPlotsTab() {
           </div>
           <span class="badge ${p.status}">${STATUS_LABELS[p.status] || p.status}</span>
         </div>
-
         <div class="drawer-metrics-grid" style="grid-template-columns: repeat(4, 1fr);">
           <div class="metric-mini"><span>Tổng số hàng</span><strong>${rt.rows || p.row_count} hàng</strong></div>
           <div class="metric-mini"><span>☕ Cà phê</span><strong>${fmtNum(rt.coffee ?? p.tree_count)} cây</strong></div>
           <div class="metric-mini"><span>🌶️ Tiêu / 🌳 SR</span><strong>${rt.pepper || 0} / ${rt.durian || 0}</strong></div>
           <div class="metric-mini"><span>🌴 Cau / 🍊 Khác</span><strong>${rt.areca || 0} / ${rt.other_fruit || 0}</strong></div>
         </div>
-
         <div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid rgba(16,185,129,0.12);flex-wrap:wrap;gap:6px;">
           <span style="font-size:12px;color:var(--text-dim);">Diện tích ${p.area_ha} ha • Cao độ ${Math.round(p.elevation_m || 695)}m (dốc ${p.slope_percent || 11}%)</span>
           <div style="display:flex;gap:6px;">
@@ -321,22 +349,15 @@ function renderPlotsTab() {
       </div>
     `;
   }).join('');
-
-  box.querySelectorAll('[data-open-rows]').forEach(btn => {
-    btn.addEventListener('click', () => openRowsEditorModal(btn.dataset.openRows));
-  });
-  box.querySelectorAll('[data-focus-3d]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      switchTab('tab-overview');
-      setTimeout(() => state.farm3d?.selectPlot(btn.dataset.focus3d, true), 80);
-    });
-  });
-  box.querySelectorAll('[data-edit-plot]').forEach(btn => {
-    btn.addEventListener('click', () => openEditPlotModal(btn.dataset.editPlot));
-  });
+  box.querySelectorAll('[data-open-rows]').forEach(btn => btn.addEventListener('click', () => openRowsEditorModal(btn.dataset.openRows)));
+  box.querySelectorAll('[data-focus-3d]').forEach(btn => btn.addEventListener('click', () => {
+    switchTab('tab-overview');
+    setTimeout(() => state.farm3d?.selectPlot(btn.dataset.focus3d, true), 80);
+  }));
+  box.querySelectorAll('[data-edit-plot]').forEach(btn => btn.addEventListener('click', () => openEditPlotModal(btn.dataset.editPlot)));
 }
 
-// ==================== ROW EDITOR MODAL (THÊM / BỚT CÂY TRÊN TỪNG HÀNG) ====================
+// ==================== ROW EDITOR ====================
 
 function openRowsEditorModal(plotId) {
   state.activeRowsPlotId = plotId;
@@ -361,10 +382,10 @@ function renderRowsEditorModalContent(plotId) {
       <td>${makeQtyControl('durian_count', rw.durian_count, rw.id)}</td>
       <td>${makeQtyControl('areca_count', rw.areca_count, rw.id)}</td>
       <td>${makeQtyControl('other_fruit_count', rw.other_fruit_count, rw.id)}</td>
-      <td><input type="text" class="form-control" data-row-note="${rw.id}" value="${(rw.note || '').replace(/"/g, '&quot;')}" style="padding:4px 7px;font-size:12px;min-width:130px;" /></td>
+      <td><input type="text" class="form-control" data-row-note="${rw.id}" value="${(rw.note || '').replace(/"/g, '&quot;')}" style="padding:3px 6px;font-size:12px;min-width:120px;" /></td>
       <td style="white-space:nowrap;">
-        <button class="btn btn-primary btn-sm" data-save-row="${rw.id}" title="Lưu hàng">💾</button>
-        <button class="btn btn-danger btn-sm" data-del-row="${rw.id}" title="Xóa hàng">✕</button>
+        <button class="btn btn-primary btn-sm" data-save-row="${rw.id}">💾</button>
+        <button class="btn btn-danger btn-sm" data-del-row="${rw.id}">✕</button>
       </td>
     </tr>
   `).join('');
@@ -372,252 +393,197 @@ function renderRowsEditorModalContent(plotId) {
   tbody.querySelectorAll('[data-step-btn]').forEach(btn => {
     btn.addEventListener('click', async () => {
       const rowId = Number(btn.dataset.rowId);
-      const field = btn.dataset.field;
-      const delta = Number(btn.dataset.delta);
-      const input = tbody.querySelector(`input[data-row-id="${rowId}"][data-field="${field}"]`);
+      const input = tbody.querySelector(`input[data-row-id="${rowId}"][data-field="${btn.dataset.field}"]`);
       if (input) {
-        input.value = String(Math.max(0, Number(input.value || 0) + delta));
+        input.value = String(Math.max(0, Number(input.value || 0) + Number(btn.dataset.delta)));
         await saveRowChanges(rowId, tbody);
       }
     });
   });
-
-  tbody.querySelectorAll('[data-save-row]').forEach(btn => {
-    btn.addEventListener('click', () => saveRowChanges(Number(btn.dataset.saveRow), tbody));
-  });
-
-  tbody.querySelectorAll('[data-del-row]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      try {
-        const res = await apiCall(`/api/rows/${btn.dataset.delRow}`, 'DELETE');
-        showToast(res.message);
-        await loadBootstrapData();
-      } catch (err) {
-        showToast(err.message, true);
-      }
-    });
-  });
+  tbody.querySelectorAll('[data-save-row]').forEach(btn => btn.addEventListener('click', () => saveRowChanges(Number(btn.dataset.saveRow), tbody)));
+  tbody.querySelectorAll('[data-del-row]').forEach(btn => btn.addEventListener('click', async () => {
+    const res = await apiCall(`/api/rows/${btn.dataset.delRow}`, 'DELETE');
+    showToast(res.message);
+    await loadBootstrapData();
+  }));
 }
 
 function makeQtyControl(field, val, rowId) {
-  return `
-    <div class="row-qty-box">
-      <button type="button" class="row-qty-btn" data-step-btn="1" data-row-id="${rowId}" data-field="${field}" data-delta="-1">−</button>
-      <input type="number" min="0" class="row-qty-input" data-row-id="${rowId}" data-field="${field}" value="${val || 0}" />
-      <button type="button" class="row-qty-btn" data-step-btn="1" data-row-id="${rowId}" data-field="${field}" data-delta="1">+</button>
-    </div>
-  `;
+  return `<div class="row-qty-box">
+    <button type="button" class="row-qty-btn" data-step-btn="1" data-row-id="${rowId}" data-field="${field}" data-delta="-1">−</button>
+    <input type="number" min="0" class="row-qty-input" data-row-id="${rowId}" data-field="${field}" value="${val || 0}" />
+    <button type="button" class="row-qty-btn" data-step-btn="1" data-row-id="${rowId}" data-field="${field}" data-delta="1">+</button>
+  </div>`;
 }
 
 async function saveRowChanges(rowId, tbody) {
-  const getVal = (field) => Number(tbody.querySelector(`input[data-row-id="${rowId}"][data-field="${field}"]`)?.value || 0);
-  const note = tbody.querySelector(`input[data-row-note="${rowId}"]`)?.value || '';
-  try {
-    await apiCall(`/api/rows/${rowId}`, 'PUT', {
-      coffee_count: getVal('coffee_count'),
-      pepper_count: getVal('pepper_count'),
-      durian_count: getVal('durian_count'),
-      areca_count: getVal('areca_count'),
-      other_fruit_count: getVal('other_fruit_count'),
-      note,
-    });
-    showToast('Đã cập nhật số lượng cây & đồng bộ tổng lô!');
-    await loadBootstrapData();
-  } catch (err) {
-    showToast(err.message, true);
-  }
+  const g = (f) => Number(tbody.querySelector(`input[data-row-id="${rowId}"][data-field="${f}"]`)?.value || 0);
+  await apiCall(`/api/rows/${rowId}`, 'PUT', {
+    coffee_count: g('coffee_count'), pepper_count: g('pepper_count'), durian_count: g('durian_count'),
+    areca_count: g('areca_count'), other_fruit_count: g('other_fruit_count'),
+    note: tbody.querySelector(`input[data-row-note="${rowId}"]`)?.value || '',
+  });
+  showToast('Đã cập nhật số lượng cây trên hàng!');
+  await loadBootstrapData();
 }
 
-// ==================== TAB CHI PHÍ (MUA VÀO + NHẬT KÝ + KHO VẬT TƯ) ====================
+// ==================== TAB CHI PHÍ ====================
 
 function renderCostTab() {
   const es = state.data.expense_summary || {};
   const pnl = state.data.pnl_summary || {};
+  const revCats = state.data.revenue_categories || [];
   const cardsBox = document.getElementById('expense-summary-cards');
   if (cardsBox) {
-    cardsBox.innerHTML = `
-      <div class="kpi-card"><div class="kpi-header"><span>Riêng Cà Phê</span><span>☕</span></div><div class="kpi-value emerald" style="font-size:17px;">${fmtVnd((es.COFFEE || 0) + (pnl.total_care_logs_cost_vnd || 0))}</div><div class="kpi-sub">Mua vào + Nhật ký chăm sóc</div></div>
-      <div class="kpi-card"><div class="kpi-header"><span>Riêng Hồ Tiêu</span><span>🌶️</span></div><div class="kpi-value" style="font-size:17px;">${fmtVnd(es.PEPPER || 0)}</div><div class="kpi-sub">Phân bón / thuốc riêng cho tiêu</div></div>
-      <div class="kpi-card"><div class="kpi-header"><span>Riêng Sầu Riêng</span><span>🌳</span></div><div class="kpi-value" style="font-size:17px;">${fmtVnd(es.DURIAN || 0)}</div><div class="kpi-sub">Phân thuốc dưỡng sầu riêng</div></div>
-      <div class="kpi-card"><div class="kpi-header"><span>Dùng Chung Toàn Vườn</span><span>🌐</span></div><div class="kpi-value amber" style="font-size:17px;">${fmtVnd(es.WHOLE_FARM || 0)}</div><div class="kpi-sub">Ống nước, điện bơm, đầu tư chung</div></div>
-      <div class="kpi-card" style="border-color:var(--amber-500);"><div class="kpi-header"><span>TỔNG CHI PHÍ</span><span>💸</span></div><div class="kpi-value amber" style="font-size:17px;">${fmtVnd(pnl.total_all_cost_vnd || 0)}</div><div class="kpi-sub">Cộng tất cả các khoản chi</div></div>
+    const cropCards = revCats.slice(0, 3).map(c => {
+      const extra = c.code === 'COFFEE' ? (pnl.total_care_logs_cost_vnd || 0) : 0;
+      return `<div class="kpi-card"><div class="kpi-header"><span>${c.name}</span><span>${c.icon || '🌱'}</span></div><div class="kpi-value" style="font-size:16.5px;">${fmtVnd((es[c.code] || 0) + extra)}</div><div class="kpi-sub">Chi phí cho ${c.name}</div></div>`;
+    }).join('');
+    cardsBox.innerHTML = cropCards + `
+      <div class="kpi-card"><div class="kpi-header"><span>Dùng chung toàn vườn</span><span>🌐</span></div><div class="kpi-value amber" style="font-size:16.5px;">${fmtVnd(es.WHOLE_FARM || 0)}</div><div class="kpi-sub">Ống nước, điện bơm, đầu tư chung</div></div>
+      <div class="kpi-card" style="border-color:var(--amber-500);"><div class="kpi-header"><span>TỔNG CHI PHÍ</span><span>💸</span></div><div class="kpi-value amber" style="font-size:16.5px;">${fmtVnd(pnl.total_all_cost_vnd || 0)}</div><div class="kpi-sub">Cộng tất cả khoản chi</div></div>
     `;
   }
 
-  // Expenses table
   const expTbody = document.getElementById('expenses-tbody');
-  const expList = (state.data.expenses || []).filter(
-    e => state.expenseScopeFilter === 'ALL' || e.target_scope === state.expenseScopeFilter
-  );
+  const expList = (state.data.expenses || []).filter(e => state.expenseScopeFilter === 'ALL' || e.target_scope === state.expenseScopeFilter);
   if (expTbody) {
     expTbody.innerHTML = expList.map(e => `
       <tr>
-        <td style="white-space:nowrap;">${e.expense_date}<div style="font-size:11px;color:var(--text-dim);">Vụ ${e.season}</div></td>
-        <td><span class="badge ${e.target_scope === 'WHOLE_FARM' ? 'NEEDS_CARE' : 'HEALTHY'}">${SCOPE_LABELS[e.target_scope] || e.target_scope}</span></td>
-        <td style="white-space:nowrap;">${EXPENSE_CAT_LABELS[e.category] || e.category}</td>
-        <td><strong>${e.item_name}</strong><div style="font-size:11.5px;color:var(--text-dim);">${e.note || ''}${e.plot_name ? ` • ${e.plot_code}` : ''}</div></td>
+        <td style="white-space:nowrap;">${e.expense_date}</td>
+        <td><span class="badge ${e.target_scope === 'WHOLE_FARM' ? 'NEEDS_CARE' : 'HEALTHY'}">${getCatLabel(e.target_scope, 'REVENUE')}</span></td>
+        <td style="white-space:nowrap;">${getCatLabel(e.category, 'EXPENSE')}</td>
+        <td><strong>${e.item_name}</strong><div style="font-size:11.5px;color:var(--text-dim);">${e.note || ''}</div></td>
         <td style="white-space:nowrap;">${fmtNum(e.quantity)} ${e.unit} × ${fmtVnd(e.unit_price_vnd)}</td>
         <td><strong style="color:#fbbf24;">${fmtVnd(e.total_amount_vnd)}</strong></td>
         <td><button class="btn btn-danger btn-sm" data-del-exp="${e.id}">✕</button></td>
       </tr>
-    `).join('') || `<tr><td colspan="7" style="text-align:center;color:var(--text-dim);padding:20px;">Chưa có khoản chi phí nào trong bộ lọc.</td></tr>`;
+    `).join('') || `<tr><td colspan="7" style="text-align:center;color:var(--text-dim);padding:24px;">Chưa có chi phí nào. Bấm <strong>"➕ Nhập chi phí mua vào"</strong> để bắt đầu ghi chép!</td></tr>`;
 
-    expTbody.querySelectorAll('[data-del-exp]').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        try {
-          const res = await apiCall(`/api/expenses/${btn.dataset.delExp}`, 'DELETE');
-          showToast(res.message);
-          await loadBootstrapData();
-        } catch (err) {
-          showToast(err.message, true);
-        }
-      });
-    });
+    expTbody.querySelectorAll('[data-del-exp]').forEach(btn => btn.addEventListener('click', async () => {
+      const res = await apiCall(`/api/expenses/${btn.dataset.delExp}`, 'DELETE');
+      showToast(res.message);
+      await loadBootstrapData();
+    }));
   }
 
-  // Care logs table
   const logsTbody = document.getElementById('care-logs-tbody');
-  const logs = (state.data.care_logs || []).filter(
-    l => state.carePlotFilter === 'ALL' || l.plot_id === state.carePlotFilter
-  );
+  const logs = (state.data.care_logs || []).filter(l => state.carePlotFilter === 'ALL' || l.plot_id === state.carePlotFilter);
   if (logsTbody) {
     logsTbody.innerHTML = logs.map(l => `
       <tr>
-        <td>${l.log_date}</td>
-        <td><strong>${l.plot_code}</strong></td>
-        <td><strong>${ACTIVITY_LABELS[l.activity_type] || l.activity_type}</strong><div style="font-size:12px;">${l.title}</div></td>
+        <td>${l.log_date}</td><td><strong>${l.plot_code}</strong></td>
+        <td><strong>${ACTIVITY_LABELS[l.activity_type] || l.activity_type}</strong> — ${l.title}</td>
         <td>${l.supply_name ? `${l.supply_name} (${l.supply_qty} ${l.supply_unit})` : 'Nhân công'}</td>
         <td><strong style="color:#fbbf24;">${fmtVnd(l.total_cost_vnd)}</strong></td>
         <td><button class="btn btn-danger btn-sm" data-del-care="${l.id}">✕</button></td>
       </tr>
-    `).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--text-dim);padding:20px;">Chưa có nhật ký.</td></tr>`;
-
-    logsTbody.querySelectorAll('[data-del-care]').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const res = await apiCall(`/api/care-logs/${btn.dataset.delCare}`, 'DELETE');
-        showToast(res.message);
-        await loadBootstrapData();
-      });
-    });
+    `).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--text-dim);padding:22px;">Chưa có nhật ký canh tác nào.</td></tr>`;
+    logsTbody.querySelectorAll('[data-del-care]').forEach(btn => btn.addEventListener('click', async () => {
+      const res = await apiCall(`/api/care-logs/${btn.dataset.delCare}`, 'DELETE');
+      showToast(res.message);
+      await loadBootstrapData();
+    }));
   }
 
-  // Supplies
   const supBox = document.getElementById('supplies-list-container');
   if (supBox) {
     supBox.innerHTML = (state.data.supplies || []).map(s => {
       const ratio = Math.min(100, Math.round((s.stock_quantity / Math.max(s.min_threshold * 3, 1)) * 100));
-      return `
-        <div style="background:var(--bg-card);border:1px solid ${s.is_low_stock ? 'rgba(239,68,68,0.5)' : 'var(--border-subtle)'};padding:11px 13px;border-radius:10px;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-            <div>
-              <strong>${s.name}</strong>
-              <div style="font-size:11.5px;color:var(--text-dim);">${fmtVnd(s.unit_price_vnd)}/${s.unit}</div>
-            </div>
-            <button class="btn btn-secondary btn-sm" data-restock-id="${s.id}" data-restock-step="${s.unit === 'kg' ? 200 : 20}">+ Nhập</button>
-          </div>
-          <div style="font-size:12px;margin-top:5px;">Tồn: <strong style="color:${s.is_low_stock ? '#f87171' : 'var(--emerald-400)'};">${fmtNum(s.stock_quantity)} ${s.unit}</strong></div>
-          <div class="stock-bar-bg"><div class="stock-bar-fill ${s.is_low_stock ? 'low' : ''}" style="width:${Math.max(6, ratio)}%;"></div></div>
+      return `<div style="background:var(--bg-card);border:1px solid ${s.is_low_stock ? 'rgba(239,68,68,0.5)' : 'var(--border-subtle)'};padding:11px 13px;border-radius:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+          <div><strong>${s.name}</strong><div style="font-size:11.5px;color:var(--text-dim);">${fmtVnd(s.unit_price_vnd)}/${s.unit}</div></div>
+          <button class="btn btn-secondary btn-sm" data-restock-id="${s.id}" data-restock-step="${s.unit === 'kg' ? 200 : 20}">+ Nhập</button>
         </div>
-      `;
+        <div style="font-size:12px;margin-top:5px;">Tồn: <strong style="color:${s.is_low_stock ? '#f87171' : 'var(--emerald-400)'};">${fmtNum(s.stock_quantity)} ${s.unit}</strong></div>
+        <div class="stock-bar-bg"><div class="stock-bar-fill ${s.is_low_stock ? 'low' : ''}" style="width:${Math.max(6, ratio)}%;"></div></div>
+      </div>`;
     }).join('');
-    supBox.querySelectorAll('[data-restock-id]').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const res = await apiCall(`/api/supplies/${btn.dataset.restockId}/restock`, 'POST', { added_quantity: Number(btn.dataset.restockStep || 100) });
-        showToast(res.message);
-        await loadBootstrapData();
-      });
-    });
+    supBox.querySelectorAll('[data-restock-id]').forEach(btn => btn.addEventListener('click', async () => {
+      const res = await apiCall(`/api/supplies/${btn.dataset.restockId}/restock`, 'POST', { added_quantity: Number(btn.dataset.restockStep || 100) });
+      showToast(res.message);
+      await loadBootstrapData();
+    }));
   }
 }
 
-// ==================== TAB THU HOẠCH & BẢNG LÃI / LỖ ====================
+// ==================== TAB THU HOẠCH & LÃI / LỖ ====================
 
 function renderHarvestAndPnlTab() {
   const hbc = state.data.harvest_by_crop || {};
+  const revCats = state.data.revenue_categories || [];
   const pnl = state.data.pnl_summary || { rows: [] };
 
-  // 4 Thẻ thu hoạch từng loại cây (Cà phê, Tiêu, Sầu riêng, Cam/Ổi)
   const cardsBox = document.getElementById('harvest-crop-cards');
   if (cardsBox) {
-    cardsBox.innerHTML = ['COFFEE', 'PEPPER', 'DURIAN', 'FRUIT_OTHER'].map(key => {
-      const c = hbc[key] || { label: SCOPE_LABELS[key], fresh_tons: 0, dry_tons: 0, avg_price_per_kg: 0, revenue_vnd: 0 };
+    cardsBox.innerHTML = revCats.map(cat => {
+      const c = hbc[cat.code] || { fresh_tons: 0, dry_tons: 0, avg_price_per_kg: 0, revenue_vnd: 0 };
       const saleTons = c.dry_tons > 0 ? c.dry_tons : c.fresh_tons;
-      return `
-        <div class="kpi-card">
-          <div class="kpi-header"><span>${SCOPE_LABELS[key]}</span><span>⚖️</span></div>
-          <div class="kpi-value emerald" style="font-size:19px;">${fmtTons(saleTons)}</div>
-          <div class="kpi-sub">Tươi: ${fmtTons(c.fresh_tons)} • Giá TB: <strong>${fmtVnd(c.avg_price_per_kg)}/kg</strong></div>
-          <div style="font-size:12.5px;font-weight:700;color:#a7f3d0;margin-top:2px;">DT: ${fmtVnd(c.revenue_vnd)}</div>
-        </div>
-      `;
+      return `<div class="kpi-card">
+        <div class="kpi-header"><span>${cat.icon || '🌱'} ${cat.name}</span><span>⚖️</span></div>
+        <div class="kpi-value emerald" style="font-size:18px;">${fmtTons(saleTons)}</div>
+        <div class="kpi-sub">Tươi: ${fmtTons(c.fresh_tons)} • TB: <strong>${fmtVnd(c.avg_price_per_kg)}/kg</strong></div>
+        <div style="font-size:12.5px;font-weight:700;color:#a7f3d0;margin-top:2px;">DT: ${fmtVnd(c.revenue_vnd)}</div>
+      </div>`;
     }).join('');
   }
 
-  // Bảng Lãi / Lỗ (P&L)
   const pnlPill = document.getElementById('pnl-status-pill');
   if (pnlPill) {
     pnlPill.className = `badge ${pnl.is_profit ? 'HEALTHY' : 'PEST_ALERT'}`;
-    pnlPill.textContent = `${pnl.is_profit ? '📈 ĐANG LÃI' : '📉 ĐANG LỖ'}: ${pnl.is_profit ? '+' : ''}${fmtVnd(pnl.net_profit_vnd)} (${pnl.margin_percent}%)`;
+    pnlPill.textContent = `${pnl.is_profit ? '📈 ĐANG LÃI' : '📉 ĐANG LỖ'}: ${pnl.net_profit_vnd > 0 ? '+' : ''}${fmtVnd(pnl.net_profit_vnd)} (${pnl.margin_percent}%)`;
   }
 
   const pnlTbody = document.getElementById('pnl-tbody');
   if (pnlTbody) {
-    const rowsHtml = (pnl.rows || []).map(r => {
-      const profitColor = r.profit_vnd >= 0 ? 'var(--emerald-400)' : '#f87171';
-      return `
-        <tr>
-          <td><strong>${SCOPE_LABELS[r.key] || r.label}</strong></td>
-          <td>${r.tons_saleable > 0 ? fmtTons(r.tons_saleable) : '—'}</td>
-          <td>${r.avg_price_per_kg > 0 ? `${fmtVnd(r.avg_price_per_kg)}/kg` : '—'}</td>
-          <td style="color:var(--emerald-400);font-weight:600;">${fmtVnd(r.revenue_vnd)}</td>
-          <td style="color:#fbbf24;font-weight:600;">${fmtVnd(r.cost_vnd)}</td>
-          <td style="color:${profitColor};font-weight:700;">${r.profit_vnd >= 0 ? '+' : ''}${fmtVnd(r.profit_vnd)}</td>
-        </tr>
-      `;
-    }).join('');
-
-    const totalRow = `
+    const rowsHtml = (pnl.rows || []).map(r => `
+      <tr>
+        <td><strong>${r.key === 'WHOLE_FARM' ? '🌐 Chi phí dùng chung toàn trang trại' : `${r.icon || '🌱'} ${r.label}`}</strong></td>
+        <td>${r.tons_saleable > 0 ? fmtTons(r.tons_saleable) : '—'}</td>
+        <td>${r.avg_price_per_kg > 0 ? `${fmtVnd(r.avg_price_per_kg)}/kg` : '—'}</td>
+        <td style="color:var(--emerald-400);font-weight:600;">${fmtVnd(r.revenue_vnd)}</td>
+        <td style="color:#fbbf24;font-weight:600;">${fmtVnd(r.cost_vnd)}</td>
+        <td style="color:${r.profit_vnd >= 0 ? 'var(--emerald-400)' : '#f87171'};font-weight:700;">${r.profit_vnd > 0 ? '+' : ''}${fmtVnd(r.profit_vnd)}</td>
+      </tr>
+    `).join('');
+    pnlTbody.innerHTML = rowsHtml + `
       <tr class="pnl-total-row ${pnl.is_profit ? '' : 'loss'}">
-        <td colspan="3">${pnl.is_profit ? '🎉 TỔNG KẾT TOÀN TRANG TRẠI (LÃI RÒNG)' : '⚠️ TỔNG KẾT TOÀN TRANG TRẠI (LỖ RÒNG)'}</td>
+        <td colspan="3">${pnl.is_profit ? '🎉 TỔNG KẾT TRANG TRẠI T&P (LÃI RÒNG)' : '⚠️ TỔNG KẾT TRANG TRẠI T&P (LỖ RÒNG)'}</td>
         <td style="color:var(--emerald-400);">${fmtVnd(pnl.total_revenue_vnd)}</td>
         <td style="color:#fbbf24;">${fmtVnd(pnl.total_all_cost_vnd)}</td>
-        <td style="color:${pnl.is_profit ? '#34d399' : '#f87171'};">${pnl.is_profit ? '+' : ''}${fmtVnd(pnl.net_profit_vnd)}</td>
+        <td style="color:${pnl.is_profit ? '#34d399' : '#f87171'};">${pnl.net_profit_vnd > 0 ? '+' : ''}${fmtVnd(pnl.net_profit_vnd)}</td>
       </tr>
     `;
-    pnlTbody.innerHTML = rowsHtml + totalRow;
   }
 
-  // Sổ thu hoạch chi tiết
   const tbody = document.getElementById('harvest-tbody');
   if (tbody) {
     tbody.innerHTML = (state.data.harvests || []).map(h => `
       <tr>
         <td>${h.harvest_date}</td>
-        <td><span class="badge HEALTHY">${SCOPE_LABELS[h.crop_category] || h.crop_category}</span></td>
+        <td><span class="badge HEALTHY">${getCatLabel(h.crop_category, 'REVENUE')}</span></td>
         <td><strong>${h.plot_code}</strong></td>
-        <td>${h.product_form}<div style="font-size:11px;color:var(--text-dim);">${h.quality_note || ''}</div></td>
-        <td>${fmtTons(h.fresh_weight_kg / 1000)}</td>
-        <td><strong>${fmtTons(h.dry_weight_kg / 1000)}</strong></td>
-        <td>${fmtVnd(h.unit_price_vnd)}</td>
+        <td><span class="badge HARVESTING">${h.product_state || 'Nhân'}</span> ${h.product_form || ''}</td>
+        <td>${fmtTons((h.fresh_weight_kg || 0) / 1000)}</td>
+        <td><strong>${h.quantity > 0 ? `${fmtNum(h.quantity)} ${h.unit}` : fmtTons((h.dry_weight_kg || 0) / 1000)}</strong></td>
+        <td>${fmtVnd(h.unit_price_vnd)}/kg</td>
         <td><strong style="color:var(--emerald-400);">${fmtVnd(h.revenue_vnd)}</strong></td>
         <td><button class="btn btn-danger btn-sm" data-del-harv="${h.id}">✕</button></td>
       </tr>
-    `).join('') || `<tr><td colspan="9" style="text-align:center;color:var(--text-dim);padding:20px;">Chưa có bản ghi thu hoạch.</td></tr>`;
+    `).join('') || `<tr><td colspan="9" style="text-align:center;color:var(--text-dim);padding:24px;">Chưa có dữ liệu thu hoạch nào. Bấm <strong>"+ Ghi nhận thu hoạch"</strong> để nhập!</td></tr>`;
 
-    tbody.querySelectorAll('[data-del-harv]').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const res = await apiCall(`/api/harvests/${btn.dataset.delHarv}`, 'DELETE');
-        showToast(res.message);
-        await loadBootstrapData();
-      });
-    });
+    tbody.querySelectorAll('[data-del-harv]').forEach(btn => btn.addEventListener('click', async () => {
+      const res = await apiCall(`/api/harvests/${btn.dataset.delHarv}`, 'DELETE');
+      showToast(res.message);
+      await loadBootstrapData();
+    }));
   }
 }
 
 function renderCharts() {
   if (!window.Chart || !state.data) return;
   const pnlRows = state.data.pnl_summary?.rows || [];
-  const labels = pnlRows.map(r => r.key === 'WHOLE_FARM' ? 'Dùng chung' : (SCOPE_LABELS[r.key] || r.label).replace(/[^\p{L}\p{N}\s/]/gu, '').trim());
+  const labels = pnlRows.map(r => r.key === 'WHOLE_FARM' ? 'Dùng chung' : r.label);
 
   const ctxProfit = document.getElementById('chart-profit-by-plot');
   if (ctxProfit) {
@@ -632,42 +598,62 @@ function renderCharts() {
           { label: 'Lãi / Lỗ (Triệu ₫)', data: pnlRows.map(r => +(r.profit_vnd / 1e6).toFixed(2)), backgroundColor: 'rgba(59,130,246,0.82)', borderRadius: 6 },
         ],
       },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: '#d1fae5' } } },
-        scales: {
-          x: { ticks: { color: '#a7f3d0' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-          y: { ticks: { color: '#a7f3d0' }, grid: { color: 'rgba(255,255,255,0.06)' } },
-        },
-      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#d1fae5' } } }, scales: { x: { ticks: { color: '#a7f3d0' }, grid: { color: 'rgba(255,255,255,0.05)' } }, y: { ticks: { color: '#a7f3d0' }, grid: { color: 'rgba(255,255,255,0.06)' } } } },
     });
   }
 
+  const revCats = state.data.revenue_categories || [];
   const hbc = state.data.harvest_by_crop || {};
-  const cropKeys = ['COFFEE', 'PEPPER', 'DURIAN', 'FRUIT_OTHER'];
   const ctxYield = document.getElementById('chart-yield-by-plot');
   if (ctxYield) {
     if (state.yieldChart) state.yieldChart.destroy();
     state.yieldChart = new window.Chart(ctxYield, {
       type: 'bar',
       data: {
-        labels: ['Cà phê', 'Hồ tiêu', 'Sầu riêng', 'Cam/Ổi/Khác'],
+        labels: revCats.map(c => c.name),
         datasets: [
-          { label: 'Tấn tươi', data: cropKeys.map(k => hbc[k]?.fresh_tons || 0), backgroundColor: 'rgba(52,211,153,0.45)', borderColor: '#34d399', borderWidth: 1, borderRadius: 6 },
-          { label: 'Tấn nhân / bán', data: cropKeys.map(k => hbc[k]?.dry_tons || 0), backgroundColor: 'rgba(139,92,246,0.85)', borderRadius: 6 },
+          { label: 'Tấn tươi', data: revCats.map(c => hbc[c.code]?.fresh_tons || 0), backgroundColor: 'rgba(52,211,153,0.45)', borderColor: '#34d399', borderWidth: 1, borderRadius: 6 },
+          { label: 'Tấn nhân / khô / bán', data: revCats.map(c => hbc[c.code]?.dry_tons || 0), backgroundColor: 'rgba(139,92,246,0.85)', borderRadius: 6 },
         ],
       },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: '#d1fae5' } } },
-        scales: {
-          x: { ticks: { color: '#a7f3d0' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-          y: { ticks: { color: '#a7f3d0' }, grid: { color: 'rgba(255,255,255,0.06)' } },
-        },
-      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#d1fae5' } } }, scales: { x: { ticks: { color: '#a7f3d0' }, grid: { color: 'rgba(255,255,255,0.05)' } }, y: { ticks: { color: '#a7f3d0' }, grid: { color: 'rgba(255,255,255,0.06)' } } } },
     });
+  }
+}
+
+// ==================== TAB DANH MỤC (CHI PHÍ & DOANH THU) ====================
+
+function renderCategoriesTab() {
+  const expBody = document.getElementById('cat-expense-tbody');
+  if (expBody) {
+    expBody.innerHTML = (state.data.expense_categories || []).map(c => `
+      <tr>
+        <td style="font-size:18px;text-align:center;width:70px;">${c.icon || '🧾'}</td>
+        <td><strong>${c.name}</strong></td>
+        <td style="width:100px;white-space:nowrap;"><button class="btn btn-danger btn-sm" style="white-space:nowrap;" data-del-cat="${c.code}">✕ Xóa</button></td>
+      </tr>
+    `).join('');
+    expBody.querySelectorAll('[data-del-cat]').forEach(btn => btn.addEventListener('click', async () => {
+      const res = await apiCall(`/api/categories/${encodeURIComponent(btn.dataset.delCat)}`, 'DELETE');
+      showToast(res.message);
+      await loadBootstrapData();
+    }));
+  }
+
+  const revBody = document.getElementById('cat-revenue-tbody');
+  if (revBody) {
+    revBody.innerHTML = (state.data.revenue_categories || []).map(c => `
+      <tr>
+        <td style="font-size:18px;text-align:center;width:70px;">${c.icon || '🌿'}</td>
+        <td><strong>${c.name}</strong></td>
+        <td style="width:100px;white-space:nowrap;"><button class="btn btn-danger btn-sm" style="white-space:nowrap;" data-del-cat="${c.code}">✕ Xóa</button></td>
+      </tr>
+    `).join('');
+    revBody.querySelectorAll('[data-del-cat]').forEach(btn => btn.addEventListener('click', async () => {
+      const res = await apiCall(`/api/categories/${encodeURIComponent(btn.dataset.delCat)}`, 'DELETE');
+      showToast(res.message);
+      await loadBootstrapData();
+    }));
   }
 }
 
@@ -676,24 +662,18 @@ function renderPestsTab() {
   if (!tbody) return;
   tbody.innerHTML = (state.data.pest_reports || []).map(pr => `
     <tr>
-      <td>${pr.report_date}</td>
-      <td><strong>${pr.plot_code}</strong></td>
-      <td><strong>${pr.pest_name}</strong></td>
+      <td>${pr.report_date}</td><td><strong>${pr.plot_code}</strong></td><td><strong>${pr.pest_name}</strong></td>
       <td><span class="badge ${pr.severity === 'HIGH' ? 'PEST_ALERT' : 'NEEDS_CARE'}">${pr.severity}</span></td>
-      <td>${pr.affected_trees} cây</td>
-      <td>${pr.treatment_plan}</td>
+      <td>${pr.affected_trees} cây</td><td>${pr.treatment_plan}</td>
       <td>${pr.status === 'OPEN' ? '<span class="badge PEST_ALERT">Đang mở</span>' : '<span class="badge HEALTHY">Đã xử lý</span>'}</td>
-      <td>${pr.status === 'OPEN' ? `<button class="btn btn-primary btn-sm" data-resolve-pest="${pr.id}">✔ Xử lý xong</button>` : '—'}</td>
+      <td>${pr.status === 'OPEN' ? `<button class="btn btn-primary btn-sm" data-resolve-pest="${pr.id}">✔ Xử lý</button>` : '—'}</td>
     </tr>
-  `).join('') || `<tr><td colspan="8" style="text-align:center;color:var(--text-dim);padding:20px;">Không có cảnh báo sâu bệnh.</td></tr>`;
-
-  tbody.querySelectorAll('[data-resolve-pest]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const res = await apiCall(`/api/pest-reports/${btn.dataset.resolvePest}/resolve`, 'PUT');
-      showToast(res.message);
-      await loadBootstrapData();
-    });
-  });
+  `).join('') || `<tr><td colspan="8" style="text-align:center;color:var(--text-dim);padding:22px;">Không có cảnh báo sâu bệnh nào.</td></tr>`;
+  tbody.querySelectorAll('[data-resolve-pest]').forEach(btn => btn.addEventListener('click', async () => {
+    const res = await apiCall(`/api/pest-reports/${btn.dataset.resolvePest}/resolve`, 'PUT');
+    showToast(res.message);
+    await loadBootstrapData();
+  }));
 }
 
 function renderSnapshotsTab() {
@@ -701,27 +681,21 @@ function renderSnapshotsTab() {
   if (tbody) {
     tbody.innerHTML = (state.data.snapshots || []).map(sn => {
       const s = sn.summary || {};
-      return `
-        <tr>
-          <td><strong style="color:var(--emerald-400);">${sn.version_tag}</strong></td>
-          <td><code>${sn.period_code}</code></td>
-          <td>${sn.created_at}</td>
-          <td>${sn.note}</td>
-          <td style="font-size:12px;color:var(--text-dim);">${s.plots_count || 3} khu • ${s.rows_count || 0} hàng • DT ${fmtVnd(s.total_revenue_vnd)}</td>
-          <td style="white-space:nowrap;">
-            <button class="btn btn-amber btn-sm" data-restore-snap="${sn.id}">↺ Khôi phục</button>
-            <a class="btn btn-secondary btn-sm" href="/api/snapshots/${sn.id}/download" style="text-decoration:none;">⬇ JSON</a>
-          </td>
-        </tr>
-      `;
+      return `<tr>
+        <td><strong style="color:var(--emerald-400);">${sn.version_tag}</strong></td>
+        <td><code>${sn.period_code}</code></td><td>${sn.created_at}</td><td>${sn.note}</td>
+        <td style="font-size:12px;color:var(--text-dim);">${s.plots_count || 3} khu • ${s.rows_count || 0} hàng • DT ${fmtVnd(s.total_revenue_vnd)}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-amber btn-sm" data-restore-snap="${sn.id}">↺ Khôi phục</button>
+          <a class="btn btn-secondary btn-sm" href="/api/snapshots/${sn.id}/download" style="text-decoration:none;">⬇ JSON</a>
+        </td>
+      </tr>`;
     }).join('');
-    tbody.querySelectorAll('[data-restore-snap]').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const res = await apiCall(`/api/snapshots/${btn.dataset.restoreSnap}/restore`, 'POST');
-        showToast(res.message);
-        await loadBootstrapData();
-      });
-    });
+    tbody.querySelectorAll('[data-restore-snap]').forEach(btn => btn.addEventListener('click', async () => {
+      const res = await apiCall(`/api/snapshots/${btn.dataset.restoreSnap}/restore`, 'POST');
+      showToast(res.message);
+      await loadBootstrapData();
+    }));
   }
   const cl = document.getElementById('changelog-viewer');
   if (cl) cl.textContent = state.data.changelog_md || '';
@@ -747,26 +721,25 @@ function openEditPlotModal(plotId) {
   openModal('modal-edit-plot');
 }
 
+function todayIn2027() {
+  const now = new Date();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  return `2027-${mm}-${dd}`;
+}
+
 function openExpenseModal() {
   populateFormSelects();
-  document.getElementById('expense-date-input').value = defaultDate2027();
+  document.getElementById('expense-date-input').value = todayIn2027();
+  updateExpenseTotalPreview();
   openModal('modal-expense');
 }
 
 function openHarvestModal() {
   populateFormSelects();
-  document.getElementById('harvest-date-input').value = '2027-11-25';
+  document.getElementById('harvest-date-input').value = todayIn2027();
   updateHarvestRevenuePreview();
   openModal('modal-harvest');
-}
-
-function updateHarvestRevenuePreview() {
-  const dryTons = Number(document.getElementById('harv-dry-tons')?.value || 0);
-  const freshTons = Number(document.getElementById('harv-fresh-tons')?.value || 0);
-  const price = Number(document.getElementById('harv-unit-price')?.value || 0);
-  const billableTons = dryTons > 0 ? dryTons : freshTons;
-  const el = document.getElementById('harv-preview-revenue');
-  if (el) el.textContent = fmtVnd(billableTons * 1000 * price);
 }
 
 function updateExpenseTotalPreview() {
@@ -776,32 +749,44 @@ function updateExpenseTotalPreview() {
   if (t && q > 0 && p > 0) t.value = String(Math.round(q * p));
 }
 
+function updateHarvestRevenuePreview() {
+  const qty = Number(document.getElementById('harv-qty')?.value || 0);
+  const unit = document.getElementById('harv-unit')?.value || 'kg';
+  const price = Number(document.getElementById('harv-unit-price')?.value || 0);
+  const priceUnit = document.getElementById('harv-price-unit')?.value || 'kg';
+  const totalKg = qty * (UNIT_TO_KG[unit] || 1);
+  const pricePerKg = price / (UNIT_TO_KG[priceUnit] || 1);
+  const rev = Math.round(totalKg * pricePerKg);
+  const el = document.getElementById('harv-preview-revenue');
+  if (el) el.textContent = `${fmtNum(totalKg)} kg (${(totalKg / 1000).toFixed(3)} tấn) → ${fmtVnd(rev)}`;
+}
+
 function bindUiEvents() {
   document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
   document.querySelectorAll('[data-cost-subtab]').forEach(b => b.addEventListener('click', () => switchCostSubTab(b.dataset.costSubtab)));
+  document.querySelectorAll('[data-open-picker]').forEach(btn => btn.addEventListener('click', () => openDatePicker(btn.dataset.openPicker)));
+
+  document.getElementById('link-quick-add-exp-cat')?.addEventListener('click', (e) => { e.preventDefault(); closeModal('modal-expense'); switchTab('tab-categories'); });
+  document.getElementById('link-quick-add-rev-cat')?.addEventListener('click', (e) => { e.preventDefault(); closeModal('modal-harvest'); switchTab('tab-categories'); });
 
   document.getElementById('filter-season').addEventListener('change', (e) => { state.season = e.target.value; loadBootstrapData(); });
   document.getElementById('filter-month').addEventListener('change', (e) => { state.month = e.target.value; loadBootstrapData(); });
   document.getElementById('expense-filter-scope').addEventListener('change', (e) => { state.expenseScopeFilter = e.target.value; renderCostTab(); });
   document.getElementById('care-filter-plot').addEventListener('change', (e) => { state.carePlotFilter = e.target.value; renderCostTab(); });
 
-  // 3D HUD Toolbar
+  // 3D Toolbar
   const btnIso = document.getElementById('btn-view-iso');
   const btnSlope = document.getElementById('btn-view-slope');
   const btnTop = document.getElementById('btn-view-top');
-  const setActiveViewBtn = (el) => [btnIso, btnSlope, btnTop].forEach(b => b?.classList.toggle('active', b === el));
-  btnIso.addEventListener('click', () => { setActiveViewBtn(btnIso); state.farm3d?.setViewMode('DEFAULT'); });
-  btnSlope?.addEventListener('click', () => { setActiveViewBtn(btnSlope); state.farm3d?.setViewMode('SLOPE'); });
-  btnTop.addEventListener('click', () => { setActiveViewBtn(btnTop); state.farm3d?.setViewMode('TOP'); });
+  const setV = (el) => [btnIso, btnSlope, btnTop].forEach(b => b?.classList.toggle('active', b === el));
+  btnIso.addEventListener('click', () => { setV(btnIso); state.farm3d?.setViewMode('DEFAULT'); });
+  btnSlope?.addEventListener('click', () => { setV(btnSlope); state.farm3d?.setViewMode('SLOPE'); });
+  btnTop.addEventListener('click', () => { setV(btnTop); state.farm3d?.setViewMode('TOP'); });
+  document.getElementById('btn-toggle-contours')?.addEventListener('click', (e) => { const n = !state.farm3d.showContours; state.farm3d.setContoursVisible(n); e.currentTarget.classList.toggle('active', n); });
+  document.getElementById('btn-toggle-gps')?.addEventListener('click', (e) => { const n = !state.farm3d.showGpsMarkers; state.farm3d.setGpsMarkersVisible(n); e.currentTarget.classList.toggle('active', n); });
+  document.getElementById('btn-toggle-labels')?.addEventListener('click', (e) => { const n = !state.farm3d.showPlotLabels; state.farm3d.setPlotLabelsVisible(n); e.currentTarget.classList.toggle('active', n); });
 
-  const btnContours = document.getElementById('btn-toggle-contours');
-  btnContours?.addEventListener('click', () => { const n = !state.farm3d.showContours; state.farm3d.setContoursVisible(n); btnContours.classList.toggle('active', n); });
-  const btnGps = document.getElementById('btn-toggle-gps');
-  btnGps.addEventListener('click', () => { const n = !state.farm3d.showGpsMarkers; state.farm3d.setGpsMarkersVisible(n); btnGps.classList.toggle('active', n); });
-  const btnLabels = document.getElementById('btn-toggle-labels');
-  btnLabels.addEventListener('click', () => { const n = !state.farm3d.showPlotLabels; state.farm3d.setPlotLabelsVisible(n); btnLabels.classList.toggle('active', n); });
-
-  // Drawer buttons
+  // Drawer
   document.getElementById('btn-close-drawer').addEventListener('click', () => state.farm3d?.selectPlot(null));
   document.getElementById('btn-drawer-rows').addEventListener('click', () => { if (state.selectedPlotId) openRowsEditorModal(state.selectedPlotId); });
   document.getElementById('btn-drawer-expense').addEventListener('click', openExpenseModal);
@@ -811,44 +796,36 @@ function bindUiEvents() {
   // Quick bar
   document.getElementById('qa-btn-expense').addEventListener('click', openExpenseModal);
   document.getElementById('qa-btn-harvest').addEventListener('click', openHarvestModal);
-  document.getElementById('qa-btn-care').addEventListener('click', () => { document.getElementById('care-date-input').value = defaultDate2027(); openModal('modal-care'); });
-  document.getElementById('qa-btn-pest').addEventListener('click', () => { document.getElementById('pest-date-input').value = defaultDate2027(); openModal('modal-pest'); });
+  document.getElementById('qa-btn-care').addEventListener('click', () => { document.getElementById('care-date-input').value = todayIn2027(); openModal('modal-care'); });
+  document.getElementById('qa-btn-pest').addEventListener('click', () => { document.getElementById('pest-date-input').value = todayIn2027(); openModal('modal-pest'); });
   document.getElementById('qa-btn-backup').addEventListener('click', () => openModal('modal-backup'));
   document.getElementById('qa-btn-reset3d').addEventListener('click', () => {
     if (state.activeTab !== 'tab-overview') switchTab('tab-overview');
-    setActiveViewBtn(btnIso);
-    state.farm3d?.selectPlot(null);
-    state.farm3d?.resetDefaultView();
+    setV(btnIso); state.farm3d?.selectPlot(null); state.farm3d?.resetDefaultView();
   });
 
   // Tab buttons
   document.getElementById('btn-open-expense-modal').addEventListener('click', openExpenseModal);
-  document.getElementById('btn-tab-add-care').addEventListener('click', () => { document.getElementById('care-date-input').value = defaultDate2027(); openModal('modal-care'); });
+  document.getElementById('btn-tab-add-care').addEventListener('click', () => { document.getElementById('care-date-input').value = todayIn2027(); openModal('modal-care'); });
   document.getElementById('btn-add-supply').addEventListener('click', () => openModal('modal-supply'));
   document.getElementById('btn-tab-add-harvest').addEventListener('click', openHarvestModal);
-  document.getElementById('btn-tab-add-pest').addEventListener('click', () => { document.getElementById('pest-date-input').value = defaultDate2027(); openModal('modal-pest'); });
+  document.getElementById('btn-tab-add-pest').addEventListener('click', () => { document.getElementById('pest-date-input').value = todayIn2027(); openModal('modal-pest'); });
   document.getElementById('btn-tab-create-snapshot').addEventListener('click', () => openModal('modal-backup'));
   document.getElementById('btn-open-gps-photo').addEventListener('click', () => openModal('modal-gps-photo'));
 
-  // Add new row button inside modal-rows
   document.getElementById('btn-add-new-row').addEventListener('click', async () => {
     if (!state.activeRowsPlotId) return;
-    try {
-      const res = await apiCall(`/api/plots/${state.activeRowsPlotId}/rows`, 'POST', {
-        coffee_count: 35, pepper_count: 0, durian_count: 0, areca_count: 0, other_fruit_count: 0, note: 'Hàng mới bổ sung',
-      });
-      showToast(res.message);
-      await loadBootstrapData();
-    } catch (err) {
-      showToast(err.message, true);
-    }
+    const res = await apiCall(`/api/plots/${state.activeRowsPlotId}/rows`, 'POST', { coffee_count: 35, note: 'Hàng mới' });
+    showToast(res.message);
+    await loadBootstrapData();
   });
 
-  // Auto-calculate previews
   ['exp-qty', 'exp-unit-price'].forEach(id => document.getElementById(id)?.addEventListener('input', updateExpenseTotalPreview));
-  ['harv-fresh-tons', 'harv-dry-tons', 'harv-unit-price'].forEach(id => document.getElementById(id)?.addEventListener('input', updateHarvestRevenuePreview));
+  ['harv-qty', 'harv-unit', 'harv-unit-price', 'harv-price-unit'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', updateHarvestRevenuePreview);
+    document.getElementById(id)?.addEventListener('change', updateHarvestRevenuePreview);
+  });
 
-  // Close modals
   document.querySelectorAll('[data-close-modal]').forEach(btn => btn.addEventListener('click', () => {
     if (btn.dataset.closeModal === 'modal-rows') state.activeRowsPlotId = null;
     closeModal(btn.dataset.closeModal);
@@ -861,118 +838,97 @@ function bindUiEvents() {
   }));
 
   // Forms
+  document.getElementById('form-add-exp-cat').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const res = await apiCall('/api/categories', 'POST', { type: 'EXPENSE', icon: fd.get('icon'), name: fd.get('name') });
+    showToast(res.message); e.target.reset(); e.target.querySelector('[name="icon"]').value = '🧾';
+    await loadBootstrapData();
+  });
+  document.getElementById('form-add-rev-cat').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const res = await apiCall('/api/categories', 'POST', { type: 'REVENUE', icon: fd.get('icon'), name: fd.get('name') });
+    showToast(res.message); e.target.reset(); e.target.querySelector('[name="icon"]').value = '🌿';
+    await loadBootstrapData();
+  });
+
   document.getElementById('form-expense').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    try {
-      const res = await apiCall('/api/expenses', 'POST', {
-        season: fd.get('season'),
-        expense_date: fd.get('expense_date'),
-        target_scope: fd.get('target_scope'),
-        plot_id: fd.get('plot_id') || null,
-        category: fd.get('category'),
-        item_name: fd.get('item_name'),
-        quantity: Number(fd.get('quantity') || 1),
-        unit: fd.get('unit') || 'lần',
-        unit_price_vnd: Number(fd.get('unit_price_vnd') || 0),
-        total_amount_vnd: Number(fd.get('total_amount_vnd') || 0),
-        note: fd.get('note') || '',
-      });
-      showToast(res.message);
-      closeModal('modal-expense');
-      e.target.reset();
-      await loadBootstrapData();
-    } catch (err) {
-      showToast(err.message, true);
-    }
+    const res = await apiCall('/api/expenses', 'POST', {
+      season: fd.get('season'), expense_date: fd.get('expense_date'), target_scope: fd.get('target_scope'),
+      plot_id: fd.get('plot_id') || null, category: fd.get('category'), item_name: fd.get('item_name'),
+      quantity: Number(fd.get('quantity') || 1), unit: fd.get('unit') || 'lần',
+      unit_price_vnd: Number(fd.get('unit_price_vnd') || 0), total_amount_vnd: Number(fd.get('total_amount_vnd') || 0), note: fd.get('note') || '',
+    });
+    showToast(res.message); closeModal('modal-expense'); e.target.reset(); await loadBootstrapData();
   });
 
   document.getElementById('form-harvest').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    const freshTons = Number(document.getElementById('harv-fresh-tons').value || 0);
-    const dryTons = Number(document.getElementById('harv-dry-tons').value || 0);
-    try {
-      const res = await apiCall('/api/harvests', 'POST', {
-        plot_id: fd.get('plot_id'),
-        season: fd.get('season'),
-        harvest_date: fd.get('harvest_date'),
-        crop_category: fd.get('crop_category'),
-        product_form: fd.get('product_form'),
-        fresh_weight_kg: Math.round(freshTons * 1000),
-        dry_weight_kg: Math.round(dryTons * 1000),
-        unit_price_vnd: Number(fd.get('unit_price_vnd') || 0),
-        quality_note: `${dryTons} tấn nhân/bán`,
-      });
-      showToast(res.message);
-      closeModal('modal-harvest');
-      await loadBootstrapData();
-    } catch (err) {
-      showToast(err.message, true);
-    }
+    const res = await apiCall('/api/harvests', 'POST', {
+      plot_id: fd.get('plot_id'), season: fd.get('season'), harvest_date: fd.get('harvest_date'),
+      crop_category: fd.get('crop_category'), product_state: fd.get('product_state'),
+      product_form: fd.get('product_form'),
+      quantity: Number(document.getElementById('harv-qty').value || 0),
+      unit: document.getElementById('harv-unit').value || 'kg',
+      price_unit: document.getElementById('harv-price-unit').value || 'kg',
+      unit_price_vnd: Number(fd.get('unit_price_vnd') || 0),
+    });
+    showToast(res.message); closeModal('modal-harvest'); await loadBootstrapData();
   });
 
   document.getElementById('form-care').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    try {
-      const res = await apiCall('/api/care-logs', 'POST', {
-        plot_id: fd.get('plot_id'), season: fd.get('season'), log_date: fd.get('log_date'),
-        activity_type: fd.get('activity_type'), title: fd.get('title'),
-        supply_id: fd.get('supply_id') || null, supply_qty: Number(fd.get('supply_qty') || 0),
-        labor_cost_vnd: Number(fd.get('labor_cost_vnd') || 0), update_plot_status: fd.get('update_plot_status') || null,
-      });
-      showToast(res.message); closeModal('modal-care'); e.target.reset(); await loadBootstrapData();
-    } catch (err) { showToast(err.message, true); }
+    const res = await apiCall('/api/care-logs', 'POST', {
+      plot_id: fd.get('plot_id'), season: fd.get('season'), log_date: fd.get('log_date'),
+      activity_type: fd.get('activity_type'), title: fd.get('title'),
+      supply_id: fd.get('supply_id') || null, supply_qty: Number(fd.get('supply_qty') || 0),
+      labor_cost_vnd: Number(fd.get('labor_cost_vnd') || 0), update_plot_status: fd.get('update_plot_status') || null,
+    });
+    showToast(res.message); closeModal('modal-care'); e.target.reset(); await loadBootstrapData();
   });
 
   document.getElementById('form-pest').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    try {
-      const res = await apiCall('/api/pest-reports', 'POST', {
-        plot_id: fd.get('plot_id'), season: state.season === 'ALL' ? '2027' : state.season,
-        report_date: fd.get('report_date'), pest_name: fd.get('pest_name'),
-        severity: fd.get('severity'), affected_trees: Number(fd.get('affected_trees') || 1), treatment_plan: fd.get('treatment_plan'),
-      });
-      showToast(res.message); closeModal('modal-pest'); e.target.reset(); await loadBootstrapData();
-    } catch (err) { showToast(err.message, true); }
+    const res = await apiCall('/api/pest-reports', 'POST', {
+      plot_id: fd.get('plot_id'), season: state.season === 'ALL' ? '2027' : state.season,
+      report_date: fd.get('report_date'), pest_name: fd.get('pest_name'),
+      severity: fd.get('severity'), affected_trees: Number(fd.get('affected_trees') || 1), treatment_plan: fd.get('treatment_plan'),
+    });
+    showToast(res.message); closeModal('modal-pest'); e.target.reset(); await loadBootstrapData();
   });
 
   document.getElementById('form-edit-plot').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    try {
-      const res = await apiCall(`/api/plots/${fd.get('plot_id')}`, 'PUT', {
-        name: fd.get('name'), status: fd.get('status'), variety: fd.get('variety'),
-        intercrop_variety: fd.get('intercrop_variety'), area_m2: Number(fd.get('area_m2')),
-        planted_year: Number(fd.get('planted_year')), tree_count: Number(fd.get('tree_count')),
-        intercrop_count: Number(fd.get('intercrop_count') || 0), moisture_percent: Number(fd.get('moisture_percent')),
-        soil_ph: Number(fd.get('soil_ph')), notes: fd.get('notes'),
-      });
-      showToast(res.message); closeModal('modal-edit-plot'); await loadBootstrapData();
-    } catch (err) { showToast(err.message, true); }
+    const res = await apiCall(`/api/plots/${fd.get('plot_id')}`, 'PUT', {
+      name: fd.get('name'), status: fd.get('status'), variety: fd.get('variety'), intercrop_variety: fd.get('intercrop_variety'),
+      area_m2: Number(fd.get('area_m2')), planted_year: Number(fd.get('planted_year')), tree_count: Number(fd.get('tree_count')),
+      intercrop_count: Number(fd.get('intercrop_count') || 0), moisture_percent: Number(fd.get('moisture_percent')), soil_ph: Number(fd.get('soil_ph')), notes: fd.get('notes'),
+    });
+    showToast(res.message); closeModal('modal-edit-plot'); await loadBootstrapData();
   });
 
   document.getElementById('form-supply').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    try {
-      const res = await apiCall('/api/supplies', 'POST', {
-        name: fd.get('name'), category: fd.get('category'), unit: fd.get('unit'),
-        stock_quantity: Number(fd.get('stock_quantity')), min_threshold: Number(fd.get('min_threshold')), unit_price_vnd: Number(fd.get('unit_price_vnd')),
-      });
-      showToast(res.message); closeModal('modal-supply'); e.target.reset(); await loadBootstrapData();
-    } catch (err) { showToast(err.message, true); }
+    const res = await apiCall('/api/supplies', 'POST', {
+      name: fd.get('name'), category: fd.get('category'), unit: fd.get('unit'),
+      stock_quantity: Number(fd.get('stock_quantity')), min_threshold: Number(fd.get('min_threshold')), unit_price_vnd: Number(fd.get('unit_price_vnd')),
+    });
+    showToast(res.message); closeModal('modal-supply'); e.target.reset(); await loadBootstrapData();
   });
 
   document.getElementById('form-backup').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    try {
-      const res = await apiCall('/api/snapshots', 'POST', { custom_period: fd.get('custom_period'), note: fd.get('note') });
-      showToast(res.message); closeModal('modal-backup'); await loadBootstrapData();
-    } catch (err) { showToast(err.message, true); }
+    const res = await apiCall('/api/snapshots', 'POST', { custom_period: fd.get('custom_period'), note: fd.get('note') });
+    showToast(res.message); closeModal('modal-backup'); await loadBootstrapData();
   });
 }
 
