@@ -241,12 +241,19 @@ function renderKpisAndBadges() {
   pestBadge.style.display = kpis.open_pest_alerts > 0 ? '' : 'none';
 
   const stockBadge = document.getElementById('badge-low-stock');
+  const subtabStockBadge = document.getElementById('badge-subtab-low-stock');
   if (kpis.low_stock_supplies > 0) {
     stockBadge.style.display = '';
     stockBadge.className = 'nav-badge danger';
     stockBadge.textContent = `${kpis.low_stock_supplies} sắp hết`;
+    stockBadge.title = 'Bấm để mở ngay Kho vật tư sắp hết';
+    if (subtabStockBadge) {
+      subtabStockBadge.style.display = '';
+      subtabStockBadge.textContent = `${kpis.low_stock_supplies} sắp hết`;
+    }
   } else {
     stockBadge.style.display = 'none';
+    if (subtabStockBadge) subtabStockBadge.style.display = 'none';
   }
 
   document.getElementById('kpi-area-trees').textContent = `${kpis.farm_total_area_ha} ha (${fmtNum(kpis.total_trees)} cây)`;
@@ -270,10 +277,16 @@ function renderKpisAndBadges() {
 
   const totalAlerts = kpis.open_pest_alerts + kpis.low_stock_supplies;
   const alertEl = document.getElementById('kpi-alerts');
+  const alertCard = document.getElementById('kpi-card-alerts');
   alertEl.textContent = totalAlerts > 0 ? `${totalAlerts} cần chú ý` : 'An toàn 100%';
   alertEl.className = `kpi-value ${kpis.open_pest_alerts > 0 ? 'danger' : (totalAlerts > 0 ? 'amber' : 'emerald')}`;
+  if (alertCard) {
+    alertCard.classList.toggle('has-danger', kpis.open_pest_alerts > 0);
+    alertCard.classList.toggle('has-warning', kpis.open_pest_alerts === 0 && kpis.low_stock_supplies > 0);
+  }
+  const clickHint = totalAlerts > 0 ? ' • Bấm để xem →' : '';
   document.getElementById('kpi-alerts-sub').textContent =
-    `${kpis.open_pest_alerts} sâu bệnh mở • ${kpis.low_stock_supplies} vật tư sắp hết`;
+    `${kpis.open_pest_alerts} sâu bệnh mở • ${kpis.low_stock_supplies} vật tư sắp hết${clickHint}`;
 
   const sl = document.getElementById('cost-season-label');
   if (sl) sl.textContent = state.season === 'ALL' ? 'Tất cả từ 2027' : state.season;
@@ -558,21 +571,53 @@ function renderCostTab() {
     }));
   }
 
+  const supBanner = document.getElementById('supplies-alert-banner');
   const supBox = document.getElementById('supplies-list-container');
-  if (supBox) {
-    supBox.innerHTML = (state.data.supplies || []).map(s => {
-      const ratio = Math.min(100, Math.round((s.stock_quantity / Math.max(s.min_threshold * 3, 1)) * 100));
-      return `<div style="background:var(--bg-card);border:1px solid ${s.is_low_stock ? 'rgba(239,68,68,0.5)' : 'var(--border-subtle)'};padding:11px 13px;border-radius:10px;">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-          <div><strong>${s.name}</strong><div style="font-size:11.5px;color:var(--text-dim);">${fmtVnd(s.unit_price_vnd)}/${s.unit}</div></div>
-          <button class="btn btn-secondary btn-sm" data-restock-id="${s.id}" data-restock-step="${s.unit === 'kg' ? 200 : 20}">+ Nhập</button>
+  const suppliesList = state.data.supplies || [];
+  const lowSupplies = suppliesList.filter(s => s.is_low_stock);
+  if (supBanner) {
+    if (lowSupplies.length > 0) {
+      supBanner.style.display = '';
+      supBanner.className = 'supply-alert-banner';
+      supBanner.innerHTML = `
+        <div><strong>⚠️ Có ${lowSupplies.length} vật tư sắp hết (dưới ngưỡng cảnh báo):</strong>
+          ${lowSupplies.map(s => `<span style="font-weight:700;">${s.name}</span> (${fmtNum(s.stock_quantity)} / ${fmtNum(s.min_threshold)} ${s.unit})`).join(', ')}
         </div>
-        <div style="font-size:12px;margin-top:5px;">Tồn: <strong style="color:${s.is_low_stock ? '#f87171' : 'var(--emerald-400)'};">${fmtNum(s.stock_quantity)} ${s.unit}</strong></div>
+        <span style="font-size:12px;opacity:0.9;">Bấm <strong>+ Nhập</strong> để bổ sung kho hoặc <strong>Xóa</strong> nếu không dùng.</span>
+      `;
+    } else {
+      supBanner.style.display = 'none';
+      supBanner.innerHTML = '';
+    }
+  }
+  if (supBox) {
+    // Ưu tiên đưa vật tư sắp hết lên đầu danh sách để dễ thấy ngay!
+    const sortedSupplies = [...suppliesList].sort((a, b) => Number(b.is_low_stock) - Number(a.is_low_stock));
+    supBox.innerHTML = sortedSupplies.map(s => {
+      const ratio = Math.min(100, Math.round((s.stock_quantity / Math.max(s.min_threshold * 3, 1)) * 100));
+      return `<div class="supply-card-item ${s.is_low_stock ? 'low-stock' : ''}" data-supply-card="${s.id}">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+          <div style="min-width:0;flex:1 1 auto;">
+            <strong>${s.name}</strong>${s.is_low_stock ? '<span class="supply-low-pill">⚠️ SẮP HẾT</span>' : ''}
+            <div style="font-size:11.5px;color:var(--text-dim);margin-top:2px;">${fmtVnd(s.unit_price_vnd)}/${s.unit} • Ngưỡng cảnh báo: ${fmtNum(s.min_threshold)} ${s.unit}</div>
+          </div>
+          <div style="display:flex;gap:5px;flex-shrink:0;">
+            <button class="btn btn-secondary btn-sm" data-restock-id="${s.id}" data-restock-step="${s.unit === 'kg' ? 200 : 20}">+ Nhập</button>
+            <button class="btn btn-danger btn-sm" data-del-supply="${s.id}" data-del-name="${s.name.replace(/"/g, '&quot;')}" title="Xóa vật tư này khỏi kho">✕</button>
+          </div>
+        </div>
+        <div style="font-size:12.5px;margin-top:6px;">Tồn kho hiện tại: <strong style="color:${s.is_low_stock ? '#ef4444' : 'var(--emerald-400)'};">${fmtNum(s.stock_quantity)} ${s.unit}</strong></div>
         <div class="stock-bar-bg"><div class="stock-bar-fill ${s.is_low_stock ? 'low' : ''}" style="width:${Math.max(6, ratio)}%;"></div></div>
       </div>`;
-    }).join('');
+    }).join('') || `<div style="color:var(--text-dim);font-size:13px;">Chưa có vật tư nào trong kho.</div>`;
     supBox.querySelectorAll('[data-restock-id]').forEach(btn => btn.addEventListener('click', async () => {
       const res = await apiCall(`/api/supplies/${btn.dataset.restockId}/restock`, 'POST', { added_quantity: Number(btn.dataset.restockStep || 100) });
+      showToast(res.message);
+      await loadBootstrapData();
+    }));
+    supBox.querySelectorAll('[data-del-supply]').forEach(btn => btn.addEventListener('click', async () => {
+      if (!confirm(`Xóa vật tư "${btn.dataset.delName}" khỏi kho?`)) return;
+      const res = await apiCall(`/api/supplies/${btn.dataset.delSupply}`, 'DELETE');
       showToast(res.message);
       await loadBootstrapData();
     }));
@@ -846,6 +891,45 @@ function bindUiEvents() {
   document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
   document.querySelectorAll('[data-cost-subtab]').forEach(b => b.addEventListener('click', () => switchCostSubTab(b.dataset.costSubtab)));
   document.querySelectorAll('[data-open-picker]').forEach(btn => btn.addEventListener('click', () => openDatePicker(btn.dataset.openPicker)));
+
+  // Bấm thẻ KPI "Cảnh Báo Vận Hành" hoặc badge "1 sắp hết" -> mở thẳng danh sách vật tư sắp hết / sâu bệnh!
+  const openAlertsTarget = (forceSupplies = false) => {
+    const kpis = state.data?.kpis || {};
+    if (forceSupplies || (kpis.low_stock_supplies > 0 && !(kpis.open_pest_alerts > 0))) {
+      switchTab('tab-care');
+      switchCostSubTab('sub-supplies');
+      setTimeout(() => {
+        const card = document.querySelector('.supply-card-item.low-stock');
+        if (card) {
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          card.classList.remove('highlight-jump');
+          void card.offsetWidth;
+          card.classList.add('highlight-jump');
+        }
+      }, 60);
+    } else if (kpis.open_pest_alerts > 0) {
+      switchTab('tab-pests');
+      if (kpis.low_stock_supplies > 0) {
+        showToast(`Còn ${kpis.low_stock_supplies} vật tư sắp hết ở tab Chi phí → Kho vật tư nông nghiệp.`);
+      }
+    } else {
+      switchTab('tab-care');
+      switchCostSubTab('sub-supplies');
+      showToast('Hiện không có cảnh báo sâu bệnh hay vật tư sắp hết!');
+    }
+  };
+  const kpiAlertsCard = document.getElementById('kpi-card-alerts');
+  kpiAlertsCard?.addEventListener('click', () => openAlertsTarget(false));
+  kpiAlertsCard?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openAlertsTarget(false);
+    }
+  });
+  document.getElementById('badge-low-stock')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openAlertsTarget(true);
+  });
 
   document.getElementById('link-quick-add-exp-cat')?.addEventListener('click', (e) => { e.preventDefault(); closeModal('modal-expense'); switchTab('tab-categories'); });
   document.getElementById('link-quick-add-rev-cat')?.addEventListener('click', (e) => { e.preventDefault(); closeModal('modal-harvest'); switchTab('tab-categories'); });

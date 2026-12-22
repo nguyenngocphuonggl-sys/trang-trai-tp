@@ -1300,6 +1300,17 @@ def api_restock_supply(supply_id: str, payload: SupplyRestock):
     return {"status": "ok", "message": f"Đã cập nhật tồn kho '{sup['name']}' thành {new_qty} {sup['unit']}."}
 
 
+@app.delete("/api/supplies/{supply_id}")
+def api_delete_supply(supply_id: str):
+    with get_db() as conn:
+        sup = conn.execute("SELECT * FROM supplies WHERE id = ?", (supply_id,)).fetchone()
+        if not sup:
+            raise HTTPException(status_code=404, detail="Không tìm thấy vật tư.")
+        conn.execute("UPDATE care_logs SET supply_id = NULL WHERE supply_id = ?", (supply_id,))
+        conn.execute("DELETE FROM supplies WHERE id = ?", (supply_id,))
+    return {"status": "ok", "message": f"Đã xóa vật tư '{sup['name']}' khỏi kho."}
+
+
 @app.post("/api/harvests")
 def api_create_harvest(payload: HarvestCreate):
     unit_to_kg = {"kg": 1.0, "yến": 10.0, "tạ": 100.0, "tấn": 1000.0}

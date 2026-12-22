@@ -4,6 +4,14 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v5.4.0] - 2026-12-22 (`2027_01`)
+### Bấm Xem Ngay Cảnh Báo Vật Tư Sắp Hết & Nâng Cấp Kho Vật Tư
+- **Bấm trực tiếp thẻ KPI `Cảnh Báo Vận Hành` hoặc badge `1 sắp hết`:** Tự động mở thẳng **`Chi phí` → `Kho vật tư nông nghiệp`**, cuộn và làm nổi bật thẻ vật tư dưới ngưỡng cảnh báo *(nếu có sâu bệnh mở thì nhảy thẳng tới `Cảnh Báo Sâu Bệnh`)*.
+- **Hiển thị rõ ràng vật tư sắp hết:** Thêm badge **`1 sắp hết`** trên nút **`📦 Kho vật tư nông nghiệp`**, banner cảnh báo đỏ đầu kho liệt kê tên/tồn kho/ngưỡng tối thiểu, xếp ưu tiên vật tư sắp hết lên đầu kèm nhãn **`⚠️ SẮP HẾT`**.
+- **Thêm nút `✕` xóa vật tư** (`DELETE /api/supplies/{supply_id}`) để người dùng dễ dọn vật tư mẫu không sử dụng.
+
+---
+
 ## [v5.3.0] - 2026-12-22 (`2027_01`)
 ### Căn Thẳng Ao 2 Sát Ao 1, Dải Cà Phê Cạnh Đường & Di Chuyển Cây Cam / Cây Ổi
 - **Ao 2 thẳng vuông góc, sát Ao 1 & tách hẳn khỏi đường đi:** Cân chỉnh **`Ao 1`** `(-23.5, -29.0)` và **`Ao 2`** `(-9.2, -35.2)` cùng góc **`rot_y = 0.23`** (hết xiên vẹo), đặt **`Ao 2`** nằm ngay sát bên phải **`Ao 1`** (khe bờ kè gọn ~1.6m) và kéo xa khỏi đường `PATH-NORTH-RIDGE`.

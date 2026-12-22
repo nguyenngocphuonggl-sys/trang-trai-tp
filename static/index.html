@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=5.1" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=5.4" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -165,7 +165,7 @@
             <div class="kpi-value emerald" id="kpi-profit">0 ₫</div>
             <div class="kpi-sub" id="kpi-margin-sub">Doanh thu − Chi phí</div>
           </div>
-          <div class="kpi-card">
+          <div class="kpi-card kpi-clickable" id="kpi-card-alerts" role="button" tabindex="0" title="Bấm để mở ngay danh sách cảnh báo sâu bệnh hoặc vật tư sắp hết">
             <div class="kpi-header"><span>Cảnh Báo Vận Hành</span><span>🚨</span></div>
             <div class="kpi-value" id="kpi-alerts">0 cảnh báo</div>
             <div class="kpi-sub" id="kpi-alerts-sub">Sâu bệnh &amp; Tồn kho vật tư</div>
@@ -243,7 +243,7 @@
           <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
             <button class="hud-btn active" data-cost-subtab="sub-expenses" id="subtab-btn-expenses">💰 Danh sách Chi phí mua vào</button>
             <button class="hud-btn" data-cost-subtab="sub-carelogs" id="subtab-btn-carelogs">📋 Nhật ký canh tác</button>
-            <button class="hud-btn" data-cost-subtab="sub-supplies" id="subtab-btn-supplies">📦 Kho vật tư nông nghiệp</button>
+            <button class="hud-btn" data-cost-subtab="sub-supplies" id="subtab-btn-supplies">📦 Kho vật tư nông nghiệp <span class="nav-badge danger" id="badge-subtab-low-stock" style="display:none;margin-left:5px;"></span></button>
           </div>
 
           <!-- Sub-tab 1: Chi phí mua vào -->
@@ -302,6 +302,7 @@
             <div class="section-header">
               <h2>Tồn Kho Vật Tư Nông Nghiệp</h2>
             </div>
+            <div id="supplies-alert-banner" style="display:none;"></div>
             <div class="grid-2" id="supplies-list-container" style="gap:10px;"></div>
           </div>
         </section>
@@ -1063,6 +1064,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=5.3"></script>
+  <script type="module" src="/static/js/app.js?v=5.5"></script>
 </body>
 </html>
