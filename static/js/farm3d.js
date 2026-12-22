@@ -409,11 +409,22 @@ export class Farm3DEngine {
     const isOld = plot.crop_type === 'COFFEE_OLD';
     const isYoung = plot.crop_type === 'COFFEE_YOUNG';
     const isMid = plot.crop_type === 'COFFEE_MID';
-    // Tái hiện rõ hướng hàng theo bản phác thảo: 31 hàng ngang (CF-GIA), 19 hàng dọc (CF-NHO)
     const stepX = isOld ? 5.0 : (isYoung ? 5.4 : 4.8);
     const stepZ = isOld ? 4.1 : (isYoung ? 6.8 : 4.8);
     const paths = this.rawFarmData?.internal_paths || [];
+    const infra = this.rawFarmData?.infrastructure_3d || {};
     const positions = [];
+
+    const isInsideBox = (px, pz, boxCfg, pad = 3.2) => {
+      if (!boxCfg?.center || !boxCfg?.size) return false;
+      const dx = px - boxCfg.center.x;
+      const dz = pz - boxCfg.center.z;
+      const rot = boxCfg.rot_y || 0;
+      const lx = dx * Math.cos(-rot) - dz * Math.sin(-rot);
+      const lz = dx * Math.sin(-rot) + dz * Math.cos(-rot);
+      return Math.abs(lx) <= (boxCfg.size.width * 0.5 + pad) &&
+             Math.abs(lz) <= (boxCfg.size.depth * 0.5 + pad);
+    };
 
     for (let x = minX + 2.5; x <= maxX - 2.5; x += stepX) {
       for (let z = minZ + 2.5; z <= maxZ - 2.5; z += stepZ) {
@@ -421,15 +432,19 @@ export class Farm3DEngine {
         const jz = z + (isMid ? Math.cos(x * 43.12 + z * 19.8) * 0.3 : 0);
         if (!pointInPolygon(jx, jz, poly) || distanceToPolygonEdges(jx, jz, poly) < 2.2) continue;
 
-        // Tránh đặt cây cà phê đè lên các lối đi nội bộ (nhất là lối đi dọc giữa Khu cà trung)
-        let onPath = false;
+        // Tránh tuyệt đối đặt cây đè lên lối đi nội bộ, Ao 1, Ao 2, Kho và Cổng chính
+        let blocked = false;
         for (const path of paths) {
-          if (distanceToPolyline(jx, jz, path.points_xz || []) < (path.width * 0.85 + 1.2)) {
-            onPath = true;
+          if (distanceToPolyline(jx, jz, path.points_xz || []) < (path.width * 0.8 + 2.8)) {
+            blocked = true;
             break;
           }
         }
-        if (onPath) continue;
+        if (blocked) continue;
+        if (isInsideBox(jx, jz, infra.pond_1, 3.6)) continue;
+        if (isInsideBox(jx, jz, infra.pond_2, 3.6)) continue;
+        if (isInsideBox(jx, jz, infra.warehouse, 4.2)) continue;
+        if (infra.main_gate && Math.hypot(jx - infra.main_gate.center.x, jz - infra.main_gate.center.z) < 7.5) continue;
 
         positions.push([jx, jz]);
       }

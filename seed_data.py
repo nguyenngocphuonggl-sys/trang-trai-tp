@@ -95,30 +95,30 @@ INFRASTRUCTURE_3D = {
     "pond_1": {
         "id": "INFRA-POND-1",
         "name": "Ao 1 (Ao nằm ngang)",
-        "center": {"x": -16.0, "z": -23.0},
-        "size": {"width": 22.0, "depth": 11.5},
-        "rot_y": 0.24,
+        "center": {"x": -18.5, "z": -28.0},
+        "size": {"width": 16.5, "depth": 9.0},
+        "rot_y": 0.23,
         "capacity_m3": 1150,
         "water_level_percent": 84,
-        "description": "Ao chứa nước tưới chính nằm ngang ngay sát phía Bắc lối đi ngang.",
+        "description": "Ao chứa nước tưới chính nằm ngang phía Bắc lối đi ngang (tách hoàn toàn khỏi mặt đường).",
     },
     "pond_2": {
         "id": "INFRA-POND-2",
         "name": "Ao 2 (Ao nằm dọc)",
-        "center": {"x": 2.5, "z": -36.5},
-        "size": {"width": 11.5, "depth": 18.5},
-        "rot_y": 0.44,
+        "center": {"x": -3.5, "z": -38.5},
+        "size": {"width": 8.5, "depth": 14.5},
+        "rot_y": 0.42,
         "capacity_m3": 1020,
         "water_level_percent": 78,
-        "description": "Ao chứa nước bậc trên nằm dọc theo trục lối đi lên Khu cà trung, cấp nước tự chảy.",
+        "description": "Ao chứa nước bậc trên nằm dọc bên trái đường đi lên Khu cà trung (0% chắn lối đi).",
     },
     "warehouse": {
         "id": "INFRA-WAREHOUSE",
         "name": "Kho",
-        "center": {"x": 0.5, "z": 28.0},
-        "size": {"width": 15.0, "depth": 14.0},
+        "center": {"x": 2.5, "z": 28.5},
+        "size": {"width": 12.0, "depth": 11.5},
         "area_m2": 220,
-        "description": "Nhà kho vật tư, máy bơm & sân phơi nằm phía Bắc Cổng chính.",
+        "description": "Nhà kho vật tư, máy bơm & sân phơi nằm bên phải trục đường cổng chính.",
     },
     "main_gate": {
         "id": "INFRA-GATE",
@@ -143,48 +143,45 @@ INTERNAL_PATHS = [
         "color": "#3b82f6",
         "border_color": "#ef4444",
         "width": 4.0,
-        "points_xz": [[-9.5, 25.0], [-14.5, 11.0], [-19.5, -2.5], [-24.5, -14.5]],
+        "points_xz": [[-8.5, 31.0], [-9.5, 25.0], [-14.5, 11.0], [-19.5, -2.5], [-24.5, -14.5]],
     },
     {
         "id": "PATH-POND-HORIZONTAL",
         "name": "Lối đi ngang qua Ao 1",
         "color": "#3b82f6",
         "width": 3.8,
-        "points_xz": [[-26.0, -13.0], [-7.0, -17.5], [15.0, -23.0], [42.5, -29.0]],
+        "points_xz": [[-24.5, -14.5], [-7.0, -18.5], [13.5, -23.5], [42.5, -29.0]],
     },
     {
         "id": "PATH-NORTH-RIDGE",
         "name": "Đường đi dọc Khu cà trung",
         "color": "#3b82f6",
         "width": 3.8,
-        "points_xz": [[10.0, -31.5], [-3.5, -49.5], [-21.0, -72.0], [-39.0, -94.0], [-55.0, -113.5]],
+        "points_xz": [[13.5, -23.5], [4.0, -43.0], [-14.5, -68.5], [-34.0, -93.5], [-52.0, -114.5]],
     },
 ]
 
-# Hai dải cau theo bản phác thảo giấy:
-# - Bên trái lối đi chính: "trồng cau"
-# - Bên phải phía trên Kho: "trồng cau cà phê"
+# Hai dải cau tách hẳn khỏi lòng đường chính (không chắn lối đi):
 ARECA_ROW = {
     "id": "ARECA-ROW-01",
     "name": "Trồng cau (bên trái lối đi chính)",
-    "count": 14,
-    "start_xz": [-14.0, 23.0],
-    "end_xz": [-28.5, -12.5],
+    "count": 12,
+    "start_xz": [-16.2, 22.0],
+    "end_xz": [-30.0, -12.0],
 }
 
 ARECA_EAST_STRIP = {
     "id": "ARECA-ROW-02",
     "name": "Trồng cau cà phê (bên phải trên Kho)",
     "count": 7,
-    "start_xz": [-4.5, 19.5],
-    "end_xz": [-14.5, -8.5],
+    "start_xz": [-3.0, 17.5],
+    "end_xz": [-12.0, -9.5],
 }
 
-# Các cây đặc biệt đánh dấu dấu * trên bản phác thảo giấy
 SPECIAL_TREES = [
     {"id": "SP-DURIAN", "type": "DURIAN", "name": "Cây sầu riêng", "x": -56.0, "z": 12.0, "note": "Cây sầu riêng đánh dấu (*) trong khu 31 hàng cà phê"},
-    {"id": "SP-ORANGE", "type": "ORANGE", "name": "Cây cam", "x": 11.5, "z": -28.0, "note": "Cây cam đánh dấu (*) ngay góc Ao 2 & đường đi lên"},
-    {"id": "SP-GUAVA", "type": "GUAVA", "name": "Cây ổi", "x": 14.5, "z": -48.0, "note": "Cây ổi đánh dấu (*) bên phải đường đi lên Khu cà trung"},
+    {"id": "SP-ORANGE", "type": "ORANGE", "name": "Cây cam", "x": 15.5, "z": -31.0, "note": "Cây cam đánh dấu (*) góc phải Ao 2 & đường đi lên"},
+    {"id": "SP-GUAVA", "type": "GUAVA", "name": "Cây ổi", "x": 17.5, "z": -50.0, "note": "Cây ổi đánh dấu (*) bên phải đường đi lên Khu cà trung"},
 ]
 
 LANDMARKS = [
@@ -215,8 +212,8 @@ INITIAL_PLOTS = [
         "notes": "Bên trái lối đi chính theo bản phác thảo gồm đúng 31 hàng cà phê chạy ngang, có hàng cau bên trái đường và cây sầu riêng (*).",
         "polygon_xz": [
             [-75.5, 65.5], [-87.5, 49.0], [-98.5, 28.0], [-97.0, 10.0],
-            [-92.0, -16.0], [-86.5, -42.5], [-79.5, -72.0], [-33.5, -24.5],
-            [-27.5, -13.5], [-14.5, 23.0], [-16.0, 44.5],
+            [-92.0, -16.0], [-86.5, -42.5], [-79.5, -72.0], [-36.5, -26.5],
+            [-30.5, -14.0], [-16.8, 22.0], [-17.8, 45.0],
         ],
         "soil_history": [],
     },
@@ -243,8 +240,8 @@ INITIAL_PLOTS = [
         "polygon_xz": [
             [-79.5, -75.0], [-73.0, -95.0], [-65.0, -110.0], [-59.5, -113.5],
             [-53.0, -114.5], [-36.5, -103.5], [-20.5, -93.0], [-2.5, -80.5],
-            [17.0, -67.0], [29.5, -42.5], [39.0, -30.5], [11.0, -25.0],
-            [-3.5, -44.5], [-28.5, -29.5],
+            [17.0, -67.0], [29.5, -42.5], [39.0, -30.5], [16.5, -26.5],
+            [1.5, -51.5], [-14.5, -49.5], [-32.0, -32.5],
         ],
         "soil_history": [],
     },
@@ -269,9 +266,9 @@ INITIAL_PLOTS = [
         "irrigation_mode": "Tưới phun mưa tầm thấp tự chảy từ Ao 1 & Ao 2",
         "notes": "Bên phải Kho và đường đi ngang gồm đúng 19 hàng cà chạy dọc từ trên xuống đường phía Nam.",
         "polygon_xz": [
-            [-14.5, -11.0], [40.0, -23.0], [41.5, -13.5], [73.5, 45.5],
+            [-11.5, -11.5], [40.0, -24.0], [41.5, -13.5], [73.5, 45.5],
             [89.5, 74.0], [92.5, 82.8], [61.5, 87.8], [18.5, 94.0],
-            [3.5, 62.0], [11.0, 31.0], [-6.5, 19.0],
+            [5.0, 62.0], [13.5, 31.0], [-3.0, 18.0],
         ],
         "soil_history": [],
     },

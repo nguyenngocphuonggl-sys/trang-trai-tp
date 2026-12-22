@@ -403,8 +403,8 @@ html, body {
 .stage-3d-wrapper {
   position: relative;
   width: 100%;
-  height: calc(100vh - 282px);
-  min-height: 430px;
+  height: calc(100vh - 252px);
+  min-height: 450px;
   background: radial-gradient(circle at 50% 35%, #112a20 0%, #06100c 100%);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);

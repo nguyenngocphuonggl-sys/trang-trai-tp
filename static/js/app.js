@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=3.1';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=4.2';
 
 const UNIT_TO_KG = { kg: 1, 'yến': 10, 'tạ': 100, 'tấn': 1000 };
 
@@ -33,7 +33,7 @@ const CROP_TYPE_LABELS = {
 };
 
 const TAB_TITLES = {
-  'tab-overview': 'Trang trại T&P — Bản Sao Số 3D & Điều Hành (Vụ 2027)',
+  'tab-overview': 'Trang trại T&P',
   'tab-plots': 'Trang trại T&P — Khu Cà Phê & Hàng Cây',
   'tab-care': 'Trang trại T&P — Chi Phí Mua Vào, Nhật Ký & Kho',
   'tab-harvest': 'Trang trại T&P — Thu Hoạch & Bảng Lãi / Lỗ',

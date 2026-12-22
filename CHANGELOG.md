@@ -4,6 +4,14 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v4.2.0] - 2026-12-22 (`2027_01`)
+### Thông Thoáng Toàn Bộ Lối Đi Nội Bộ & Tinh Gọn Giao Diện Trang trại T&P
+- Tách rời hoàn toàn **`Ao 1 (ngang)`**, **`Ao 2 (dọc)`**, **`Kho`**, **`Trồng cau`**, **`Cau cà phê`** và toàn bộ cây cà phê khỏi cả **4 tuyến lối đi nội bộ** (`isInsideBox` + khoảng hở an toàn dọc mép đường).
+- Bỏ dòng tiêu đề `"Bản Sao Số 3D..."` & dòng phụ `"Đồi dốc (684m → 711m)..."`, giữ thanh tiêu đề gọn **`Trang trại T&P`**.
+- Bỏ thanh nút chọn khu (`Khu cà già...`) phía dưới khung 3D để mở rộng tầm nhìn bản đồ.
+
+---
+
 ## [v4.0.0] - 2026-12-22 (`2027_01`)
 ### Trang trại T&P — Bản Sạch Tự Nhập Liệu, Danh Mục Động, Lịch Chọn Ngày & Đơn Vị Linh Hoạt
 - **Đổi tên thương hiệu:** Cập nhật toàn bộ giao diện & dữ liệu thành **`Trang trại T&P`**.
