@@ -179,7 +179,6 @@ ARECA_EAST_STRIP = {
 }
 
 SPECIAL_TREES = [
-    {"id": "SP-DURIAN", "type": "DURIAN", "name": "Cây sầu riêng", "x": -56.0, "z": 12.0, "note": "Cây sầu riêng đánh dấu (*) trong khu 31 hàng cà phê"},
     {"id": "SP-ORANGE", "type": "ORANGE", "name": "Cây cam", "x": 15.5, "z": -31.0, "note": "Cây cam đánh dấu (*) góc phải Ao 2 & đường đi lên"},
     {"id": "SP-GUAVA", "type": "GUAVA", "name": "Cây ổi", "x": 17.5, "z": -50.0, "note": "Cây ổi đánh dấu (*) bên phải đường đi lên Khu cà trung"},
 ]
@@ -355,6 +354,23 @@ INITIAL_CATEGORIES = [
     {"code": "PEPPER", "type": "REVENUE", "name": "Hồ tiêu", "icon": "🌶️", "sort_order": 2},
     {"code": "DURIAN", "type": "REVENUE", "name": "Sầu riêng", "icon": "🌳", "sort_order": 3},
     {"code": "FRUIT_OTHER", "type": "REVENUE", "name": "Cam / Ổi / Khác", "icon": "🍊", "sort_order": 4},
+    # Danh mục Đơn vị tính (UNIT)
+    {"code": "UNIT_KG", "type": "UNIT", "name": "kg", "icon": "⚖️", "sort_order": 1},
+    {"code": "UNIT_YEN", "type": "UNIT", "name": "yến", "icon": "⚖️", "sort_order": 2},
+    {"code": "UNIT_TA", "type": "UNIT", "name": "tạ", "icon": "⚖️", "sort_order": 3},
+    {"code": "UNIT_TAN", "type": "UNIT", "name": "tấn", "icon": "⚖️", "sort_order": 4},
+    {"code": "UNIT_BAO", "type": "UNIT", "name": "bao", "icon": "📦", "sort_order": 5},
+    {"code": "UNIT_LIT", "type": "UNIT", "name": "lít", "icon": "💧", "sort_order": 6},
+    {"code": "UNIT_CHAI", "type": "UNIT", "name": "chai", "icon": "🧴", "sort_order": 7},
+    {"code": "UNIT_GOI", "type": "UNIT", "name": "gói", "icon": "📦", "sort_order": 8},
+    {"code": "UNIT_CONG", "type": "UNIT", "name": "công", "icon": "👷", "sort_order": 9},
+    {"code": "UNIT_GIO", "type": "UNIT", "name": "giờ", "icon": "⏱️", "sort_order": 10},
+    {"code": "UNIT_MET", "type": "UNIT", "name": "mét", "icon": "📏", "sort_order": 11},
+    {"code": "UNIT_CAY", "type": "UNIT", "name": "cây", "icon": "🌱", "sort_order": 12},
+    {"code": "UNIT_BO", "type": "UNIT", "name": "bộ", "icon": "🧰", "sort_order": 13},
+    {"code": "UNIT_DOT", "type": "UNIT", "name": "đợt", "icon": "🔁", "sort_order": 14},
+    {"code": "UNIT_CHUYEN", "type": "UNIT", "name": "chuyến", "icon": "🚚", "sort_order": 15},
+    {"code": "UNIT_LAN", "type": "UNIT", "name": "lần", "icon": "🔢", "sort_order": 16},
 ]
 
 # Xóa toàn bộ dữ liệu mẫu doanh thu, chi phí, nhật ký để người dùng nhập mới sạch từ đầu (Vụ 2027)

@@ -320,6 +320,16 @@ def init_database() -> None:
                 (MAP_VERSION,),
             )
 
+        # Bổ sung danh mục Đơn vị tính (UNIT) mặc định nếu DB hiện tại chưa có (bảo toàn mọi danh mục người dùng đã thêm như "Cau")
+        unit_cnt = conn.execute("SELECT COUNT(*) AS c FROM categories WHERE type = 'UNIT'").fetchone()["c"]
+        if unit_cnt == 0:
+            for cat in INITIAL_CATEGORIES:
+                if cat["type"] == "UNIT":
+                    conn.execute(
+                        "INSERT OR IGNORE INTO categories (code, type, name, icon, sort_order) VALUES (?, ?, ?, ?, ?)",
+                        (cat["code"], cat["type"], cat["name"], cat["icon"], cat["sort_order"]),
+                    )
+
 
 def seed_initial_data(
     conn: sqlite3.Connection,
@@ -853,6 +863,7 @@ def api_bootstrap(
     # Tổng hợp Chi phí & Thu hoạch ĐỘNG theo bảng Danh mục (categories)
     rev_cats = [c for c in categories if c["type"] == "REVENUE"]
     exp_cats = [c for c in categories if c["type"] == "EXPENSE"]
+    unit_cats = [c for c in categories if c["type"] == "UNIT"]
     crop_keys = [c["code"] for c in rev_cats] or ["COFFEE", "PEPPER", "DURIAN", "FRUIT_OTHER"]
     scope_labels = {c["code"]: c["name"] for c in rev_cats}
     scope_labels["WHOLE_FARM"] = "Dùng chung toàn trang trại"
@@ -980,6 +991,7 @@ def api_bootstrap(
         "categories": categories,
         "expense_categories": exp_cats,
         "revenue_categories": rev_cats,
+        "unit_categories": unit_cats,
         "plots": plots_enriched,
         "supplies": supplies,
         "expenses": expenses,
@@ -1067,8 +1079,8 @@ def api_delete_plot_row(row_id: int):
 @app.post("/api/categories")
 def api_create_category(payload: CategoryCreateOrUpdate):
     cat_type = payload.type.upper().strip()
-    if cat_type not in {"EXPENSE", "REVENUE"}:
-        raise HTTPException(status_code=400, detail="Loại danh mục phải là EXPENSE hoặc REVENUE.")
+    if cat_type not in {"EXPENSE", "REVENUE", "UNIT"}:
+        raise HTTPException(status_code=400, detail="Loại danh mục phải là EXPENSE, REVENUE hoặc UNIT.")
     name_clean = payload.name.strip()
     if not name_clean:
         raise HTTPException(status_code=400, detail="Tên danh mục không được để trống.")

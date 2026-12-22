@@ -262,6 +262,15 @@ function populateFormSelects() {
     harvCatSel.innerHTML = revCats.map(c => `<option value="${c.code}">${c.icon || '🌱'} ${c.name}</option>`).join('');
   }
 
+  // Đơn vị tính động từ Danh mục Đơn vị tính (UNIT)
+  const unitCats = state.data.unit_categories || [];
+  const expUnitSel = document.getElementById('exp-unit-select');
+  if (expUnitSel && unitCats.length) {
+    const prevU = expUnitSel.value || 'kg';
+    expUnitSel.innerHTML = unitCats.map(u => `<option value="${u.name}">${u.name}</option>`).join('');
+    if ([...expUnitSel.options].some(o => o.value === prevU)) expUnitSel.value = prevU;
+  }
+
   const supEl = document.getElementById('care-supply-select');
   if (supEl) {
     supEl.innerHTML = `<option value="">-- Không dùng vật tư kho --</option>` +
@@ -655,6 +664,22 @@ function renderCategoriesTab() {
       await loadBootstrapData();
     }));
   }
+
+  const unitBody = document.getElementById('cat-unit-tbody');
+  if (unitBody) {
+    unitBody.innerHTML = (state.data.unit_categories || []).map(c => `
+      <tr>
+        <td style="font-size:17px;text-align:center;width:54px;">${c.icon || '📏'}</td>
+        <td><strong>${c.name}</strong></td>
+        <td style="width:90px;white-space:nowrap;"><button class="btn btn-danger btn-sm" style="white-space:nowrap;" data-del-cat="${c.code}">✕ Xóa</button></td>
+      </tr>
+    `).join('');
+    unitBody.querySelectorAll('[data-del-cat]').forEach(btn => btn.addEventListener('click', async () => {
+      const res = await apiCall(`/api/categories/${encodeURIComponent(btn.dataset.delCat)}`, 'DELETE');
+      showToast(res.message);
+      await loadBootstrapData();
+    }));
+  }
 }
 
 function renderPestsTab() {
@@ -850,6 +875,13 @@ function bindUiEvents() {
     const fd = new FormData(e.target);
     const res = await apiCall('/api/categories', 'POST', { type: 'REVENUE', icon: fd.get('icon'), name: fd.get('name') });
     showToast(res.message); e.target.reset(); e.target.querySelector('[name="icon"]').value = '🌿';
+    await loadBootstrapData();
+  });
+  document.getElementById('form-add-unit-cat')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const res = await apiCall('/api/categories', 'POST', { type: 'UNIT', icon: fd.get('icon'), name: fd.get('name') });
+    showToast(res.message); e.target.reset(); e.target.querySelector('[name="icon"]').value = '📏';
     await loadBootstrapData();
   });
 

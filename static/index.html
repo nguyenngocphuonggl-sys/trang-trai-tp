@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=4.2" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=4.3" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -114,6 +114,29 @@
           </div>
         </div>
       </header>
+
+      <!-- ==================== TOP COLORFUL QUICK ACTION BAR (Góc trên cùng, màu sắc nổi bật) ==================== -->
+      <div class="floating-quick-bar" id="floating-quick-bar">
+        <span class="quick-bar-tag">⚡ THAO TÁC NHANH:</span>
+        <button class="quick-action-btn primary" id="qa-btn-expense">
+          <span>💸</span><span>+ Nhập chi phí</span>
+        </button>
+        <button class="quick-action-btn harvest" id="qa-btn-harvest">
+          <span>⚖️</span><span>+ Doanh thu / Thu hoạch</span>
+        </button>
+        <button class="quick-action-btn" id="qa-btn-care">
+          <span>📋</span><span>+ Nhật ký</span>
+        </button>
+        <button class="quick-action-btn pest" id="qa-btn-pest">
+          <span>🚨</span><span>+ Báo sâu bệnh</span>
+        </button>
+        <button class="quick-action-btn backup" id="qa-btn-backup">
+          <span>💾</span><span>Lưu Backup</span>
+        </button>
+        <button class="quick-action-btn reset3d" id="qa-btn-reset3d">
+          <span>🧭</span><span>Góc 3D mặc định</span>
+        </button>
+      </div>
 
       <!-- Scrollable Content -->
       <main class="content-viewport">
@@ -291,7 +314,7 @@
           </div>
 
           <!-- Thẻ tóm tắt thu hoạch từng loại cây -->
-          <div class="grid-4" id="harvest-crop-cards" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px;"></div>
+          <div id="harvest-crop-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:16px;"></div>
 
           <!-- Bảng LÃI / LỖ RÕ RÀNG -->
           <div class="panel-card" style="border-color: var(--border-strong);">
@@ -386,23 +409,23 @@
         <section class="tab-panel" id="tab-categories">
           <div class="section-header">
             <div>
-              <h2>Quản Lý Danh Mục Chi Phí &amp; Danh Mục Doanh Thu — Trang trại T&amp;P</h2>
-              <p style="font-size:12.5px;color:var(--text-dim);">Tự do thêm mới hoặc xóa các khoản mục chi phí và nguồn thu/loại cây. Mọi thay đổi tự động cập nhật vào các ô chọn ở form <strong>Chi phí</strong>, <strong>Thu hoạch</strong> và <strong>Bảng Lãi/Lỗ</strong>.</p>
+              <h2>Quản Lý Danh Mục Chi Phí, Doanh Thu &amp; Đơn Vị Tính — Trang trại T&amp;P</h2>
+              <p style="font-size:12.5px;color:var(--text-dim);">Tự do thêm mới hoặc xóa <strong>Chi phí</strong>, <strong>Doanh thu (loại cây)</strong> và <strong>Đơn vị tính</strong>. Mọi thay đổi tự động cập nhật vào các form nhập liệu &amp; Bảng Lãi/Lỗ.</p>
             </div>
           </div>
-          <div class="grid-2">
+          <div class="grid-3">
             <div class="panel-card">
               <div class="section-header">
                 <h2>💸 Danh Mục Chi Phí</h2>
               </div>
-              <form id="form-add-exp-cat" style="display:flex;gap:8px;margin-bottom:12px;">
-                <input type="text" name="icon" value="🧾" class="form-control" style="width:54px;text-align:center;" title="Biểu tượng" />
-                <input type="text" name="name" class="form-control" placeholder="VD: Mua xăng dầu, Sửa máy cắt cỏ..." required />
+              <form id="form-add-exp-cat" style="display:flex;gap:6px;margin-bottom:12px;">
+                <input type="text" name="icon" value="🧾" class="form-control" style="width:46px;text-align:center;padding:6px;" title="Biểu tượng" />
+                <input type="text" name="name" class="form-control" placeholder="VD: Xăng dầu, Sửa máy..." required />
                 <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap;">+ Thêm</button>
               </form>
               <div class="data-table-wrap">
                 <table class="data-table">
-                  <thead><tr><th>Biểu tượng</th><th>Tên danh mục chi phí</th><th>Thao tác</th></tr></thead>
+                  <thead><tr><th>Icon</th><th>Tên danh mục</th><th></th></tr></thead>
                   <tbody id="cat-expense-tbody"></tbody>
                 </table>
               </div>
@@ -410,17 +433,34 @@
 
             <div class="panel-card">
               <div class="section-header">
-                <h2>💰 Danh Mục Doanh Thu (Loại cây / Nguồn thu)</h2>
+                <h2>💰 Danh Mục Doanh Thu</h2>
               </div>
-              <form id="form-add-rev-cat" style="display:flex;gap:8px;margin-bottom:12px;">
-                <input type="text" name="icon" value="🌿" class="form-control" style="width:54px;text-align:center;" title="Biểu tượng" />
-                <input type="text" name="name" class="form-control" placeholder="VD: Bơ, Mắc ca, Mít, Cao su..." required />
+              <form id="form-add-rev-cat" style="display:flex;gap:6px;margin-bottom:12px;">
+                <input type="text" name="icon" value="🌿" class="form-control" style="width:46px;text-align:center;padding:6px;" title="Biểu tượng" />
+                <input type="text" name="name" class="form-control" placeholder="VD: Bơ, Mắc ca, Mít..." required />
                 <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap;">+ Thêm</button>
               </form>
               <div class="data-table-wrap">
                 <table class="data-table">
-                  <thead><tr><th>Biểu tượng</th><th>Tên danh mục doanh thu</th><th>Thao tác</th></tr></thead>
+                  <thead><tr><th>Icon</th><th>Loại cây / Nguồn thu</th><th></th></tr></thead>
                   <tbody id="cat-revenue-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <div class="section-header">
+                <h2>📏 Danh Mục Đơn Vị Tính</h2>
+              </div>
+              <form id="form-add-unit-cat" style="display:flex;gap:6px;margin-bottom:12px;">
+                <input type="text" name="icon" value="📏" class="form-control" style="width:46px;text-align:center;padding:6px;" title="Biểu tượng" />
+                <input type="text" name="name" class="form-control" placeholder="VD: thùng, sọt, xe..." required />
+                <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap;">+ Thêm</button>
+              </form>
+              <div class="data-table-wrap" style="max-height:420px;overflow-y:auto;">
+                <table class="data-table">
+                  <thead><tr><th>Icon</th><th>Đơn vị tính</th><th></th></tr></thead>
+                  <tbody id="cat-unit-tbody"></tbody>
                 </table>
               </div>
             </div>
@@ -465,29 +505,6 @@
           </div>
         </section>
       </main>
-
-      <!-- ==================== DOCKED QUICK ACTION BAR ==================== -->
-      <div class="floating-quick-bar" id="floating-quick-bar">
-        <span class="quick-bar-tag">⚡ CHỌN NHANH:</span>
-        <button class="quick-action-btn primary" id="qa-btn-expense">
-          <span>💸</span><span>+ Nhập chi phí</span>
-        </button>
-        <button class="quick-action-btn harvest" id="qa-btn-harvest">
-          <span>⚖️</span><span>+ Thu hoạch</span>
-        </button>
-        <button class="quick-action-btn" id="qa-btn-care">
-          <span>📋</span><span>+ Nhật ký</span>
-        </button>
-        <button class="quick-action-btn pest" id="qa-btn-pest">
-          <span>🚨</span><span>+ Báo sâu bệnh</span>
-        </button>
-        <button class="quick-action-btn backup" id="qa-btn-backup">
-          <span>💾</span><span>Lưu Backup</span>
-        </button>
-        <button class="quick-action-btn" id="qa-btn-reset3d">
-          <span>🧭</span><span>Góc 3D mặc định</span>
-        </button>
-      </div>
     </div>
   </div>
 
@@ -966,6 +983,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=4.2"></script>
+  <script type="module" src="/static/js/app.js?v=4.3"></script>
 </body>
 </html>

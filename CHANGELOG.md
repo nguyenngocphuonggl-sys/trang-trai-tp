@@ -4,6 +4,15 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v4.3.0] - 2026-12-22 (`2027_01`)
+### Thanh Thao Tác Nhanh Góc Trên Nhiều Màu, Danh Mục Đơn Vị Tính & Gỡ Chấm Xanh Giữa Khu Cà Già
+- **Giải đáp & bỏ chấm xanh ở giữa `Khu cà già`:** Đó là chấm biểu tượng cây sầu riêng (`SP-DURIAN` đặt tại `(-56, 12)` có tán lớn hơn hàng cà phê nên dễ gây nhầm lẫn); đã gỡ bỏ hoàn toàn để mặt lô sạch đồng đều.
+- **Thêm cột `📏 Danh Mục Đơn Vị Tính` (`type=UNIT`):** Quản lý động 16 đơn vị (`kg`, `yến`, `tạ`, `tấn`, `bao`, `lít`, `chai`, `gói`, `công`, `giờ`, `mét`, `cây`, `bộ`, `đợt`, `chuyến`, `lần`) — tự thêm/xóa & đồng bộ trực tiếp vào form Nhập chi phí *(bảo toàn nguyên vẹn danh mục **`Cau`** và dữ liệu bạn đã tự thêm)*.
+- **Đưa thanh `⚡ THAO TÁC NHANH` lên ngay góc trên cùng** (ngay dưới tiêu đề `Trang trại T&P`) với **6 màu nền tương phản nổi bật**: Cam (`+ Nhập chi phí`), Xanh lá (`+ Doanh thu / Thu hoạch`), Xanh dương (`+ Nhật ký`), Đỏ (`+ Báo sâu bệnh`), Tím (`Lưu Backup`), Xanh ngọc (`Góc 3D mặc định`).
+- Tối ưu lưới thẻ thu hoạch sang `auto-fit` để tự xếp đều trên 1 hàng kể cả khi bạn thêm nhiều loại cây (`Cau`...).
+
+---
+
 ## [v4.2.0] - 2026-12-22 (`2027_01`)
 ### Thông Thoáng Toàn Bộ Lối Đi Nội Bộ & Tinh Gọn Giao Diện Trang trại T&P
 - Tách rời hoàn toàn **`Ao 1 (ngang)`**, **`Ao 2 (dọc)`**, **`Kho`**, **`Trồng cau`**, **`Cau cà phê`** và toàn bộ cây cà phê khỏi cả **4 tuyến lối đi nội bộ** (`isInsideBox` + khoảng hở an toàn dọc mép đường).
