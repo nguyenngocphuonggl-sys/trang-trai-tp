@@ -338,6 +338,22 @@ export class Farm3DEngine {
       rimLight.position.set(-150, 120, -130);
       this.scene.add(rimLight);
 
+      this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        if (!this.webglReady) return;
+        this.webglReady = false;
+        try {
+          if (this.renderer.domElement.parentNode) {
+            this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
+          }
+          this.renderer.dispose();
+        } catch (_) {}
+        const w = Math.max(this.container.clientWidth || 960, 360);
+        const h = Math.max(this.container.clientHeight || 520, 280);
+        this.initFallback25DCanvas(w, h);
+        this.exposeState();
+      }, false);
+
       this.bindWebglEvents();
       window.addEventListener('beforeunload', () => {
         if (this.renderer) this.renderer.dispose();

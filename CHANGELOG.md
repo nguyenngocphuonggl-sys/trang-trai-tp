@@ -4,6 +4,14 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.2.1] - 2026-12-23 (`2027_01`)
+### Gia Cố Độ Bền & Đồng Bộ Đóng Gói Chuyển Máy Mới
+- **Chống trùng mã ID khi lưu nhanh ([app.py](app.py)):** Bổ sung `make_unique_id(prefix)` (microsecond + hex ngẫu nhiên) cho chi phí (`EXP`), nhật ký (`LOG`), thu hoạch (`HARV`) và cảnh báo sâu bệnh (`PEST`).
+- **Tự phục hồi WebGL & chống lỗi HTML/XSS ([farm3d.js](static/js/farm3d.js), [app.js](static/js/app.js)):** Bắt sự kiện `webglcontextlost` tự động chuyển sang bản đồ tương tác `2.5D Canvas` (tránh màn hình đen trên máy GPU yếu/điện thoại) và thêm `escapeHtml()` cho dữ liệu người dùng nhập trong `innerHTML`.
+- **Đồng bộ phiên bản `v6.2.1` toàn bộ dự án:** Cập nhật `app.py` (`version="6.2.1"`), [index.html](static/index.html), [app.js](static/js/app.js), [launch_app.ps1](launch_app.ps1) (`?v=621`), [README.md](README.md) và [.cursorrules](.cursorrules).
+
+---
+
 ## [v6.2.0] - 2026-12-23 (`2027_01`)
 ### Sửa 3 Lỗi Nghiêm Trọng Sau Kiểm Toán Toàn Hệ Thống (Backup / Restore / Responsive Mobile & Laptop)
 - **Sửa lỗi `NameError` HTTP 500 khi bấm `💾 Lưu Backup` ([app.py](app.py)):** Khai báo truy vấn `custom_trees` và `categories` ngay trong `build_raw_dump(conn)`, bổ sung `custom_trees_count` & `categories_count` vào tóm tắt Snapshot, và nâng định dạng thẻ bản lưu lên `v6.2.{cnt}_...`.

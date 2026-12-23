@@ -7,7 +7,16 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.1';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.2.1';
+
+function escapeHtml(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 const PIN_TREE_ICONS = {
   ORANGE: '🍊', MANGO: '🥭', AVOCADO: '🥑', JACKFRUIT: '🌿', DURIAN: '🌳',
@@ -154,7 +163,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.2' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.2.1' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -274,7 +283,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = 'v6.2 (5D)';
+  if (verLabel) verLabel.textContent = 'v6.2.1 (5D)';
   if (verSub) verSub.textContent = `${snapshots.length} bản lưu`;
   const catBadge = document.getElementById('badge-categories-count');
   if (catBadge) catBadge.textContent = String((categories || []).length);
@@ -462,7 +471,7 @@ function renderPlotInspectorDrawer(plot) {
       <div class="metric-mini"><span>Doanh thu vụ</span><strong style="color:var(--emerald-400);">${fmtVnd(plot.season_revenue_vnd)}</strong></div>
     </div>
     <div style="font-size:12px;color:var(--text-dim);background:rgba(255,255,255,0.03);padding:8px 10px;border-radius:8px;">
-      <strong>Ghi chú sơ đồ:</strong> ${plot.notes || ''}
+      <strong>Ghi chú sơ đồ:</strong> ${escapeHtml(plot.notes || '')}
     </div>
   `;
   drawer.classList.add('open');
@@ -615,7 +624,7 @@ function renderCostTab() {
         <td style="white-space:nowrap;">${e.expense_date}</td>
         <td><span class="badge ${e.target_scope === 'WHOLE_FARM' ? 'NEEDS_CARE' : 'HEALTHY'}">${getCatLabel(e.target_scope, 'REVENUE')}</span></td>
         <td style="white-space:nowrap;">${getCatLabel(e.category, 'EXPENSE')}</td>
-        <td><strong>${e.item_name}</strong><div style="font-size:11.5px;color:var(--text-dim);">${e.note || ''}</div></td>
+        <td><strong>${escapeHtml(e.item_name)}</strong><div style="font-size:11.5px;color:var(--text-dim);">${escapeHtml(e.note || '')}</div></td>
         <td style="white-space:nowrap;">${fmtNum(e.quantity)} ${e.unit} × ${fmtVnd(e.unit_price_vnd)}</td>
         <td><strong style="color:#fbbf24;">${fmtVnd(e.total_amount_vnd)}</strong></td>
         <td><button class="btn btn-danger btn-sm" data-del-exp="${e.id}">✕</button></td>
@@ -635,8 +644,8 @@ function renderCostTab() {
     logsTbody.innerHTML = logs.map(l => `
       <tr>
         <td>${l.log_date}</td><td><strong>${l.plot_code}</strong></td>
-        <td><strong>${ACTIVITY_LABELS[l.activity_type] || l.activity_type}</strong> — ${l.title}</td>
-        <td>${l.supply_name ? `${l.supply_name} (${l.supply_qty} ${l.supply_unit})` : 'Nhân công'}</td>
+        <td><strong>${ACTIVITY_LABELS[l.activity_type] || escapeHtml(l.activity_type)}</strong> — ${escapeHtml(l.title)}</td>
+        <td>${l.supply_name ? `${escapeHtml(l.supply_name)} (${l.supply_qty} ${escapeHtml(l.supply_unit)})` : 'Nhân công'}</td>
         <td><strong style="color:#fbbf24;">${fmtVnd(l.total_cost_vnd)}</strong></td>
         <td><button class="btn btn-danger btn-sm" data-del-care="${l.id}">✕</button></td>
       </tr>
@@ -675,8 +684,8 @@ function renderCostTab() {
       return `<div class="supply-card-item ${s.is_low_stock ? 'low-stock' : ''}" data-supply-card="${s.id}">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
           <div style="min-width:0;flex:1 1 auto;">
-            <strong>${s.name}</strong>${s.is_low_stock ? '<span class="supply-low-pill">⚠️ SẮP HẾT</span>' : ''}
-            <div style="font-size:11.5px;color:var(--text-dim);margin-top:2px;">${fmtVnd(s.unit_price_vnd)}/${s.unit} • Ngưỡng cảnh báo: ${fmtNum(s.min_threshold)} ${s.unit}</div>
+            <strong>${escapeHtml(s.name)}</strong>${s.is_low_stock ? '<span class="supply-low-pill">⚠️ SẮP HẾT</span>' : ''}
+            <div style="font-size:11.5px;color:var(--text-dim);margin-top:2px;">${fmtVnd(s.unit_price_vnd)}/${escapeHtml(s.unit)} • Ngưỡng cảnh báo: ${fmtNum(s.min_threshold)} ${escapeHtml(s.unit)}</div>
           </div>
           <div style="display:flex;gap:5px;flex-shrink:0;">
             <button class="btn btn-secondary btn-sm" data-restock-id="${s.id}" data-restock-step="${s.unit === 'kg' ? 200 : 20}">+ Nhập</button>
@@ -865,9 +874,9 @@ function renderPestsTab() {
   if (!tbody) return;
   tbody.innerHTML = (state.data.pest_reports || []).map(pr => `
     <tr>
-      <td>${pr.report_date}</td><td><strong>${pr.plot_code}</strong></td><td><strong>${pr.pest_name}</strong></td>
-      <td><span class="badge ${pr.severity === 'HIGH' ? 'PEST_ALERT' : 'NEEDS_CARE'}">${pr.severity}</span></td>
-      <td>${pr.affected_trees} cây</td><td>${pr.treatment_plan}</td>
+      <td>${escapeHtml(pr.report_date)}</td><td><strong>${escapeHtml(pr.plot_code)}</strong></td><td><strong>${escapeHtml(pr.pest_name)}</strong></td>
+      <td><span class="badge ${pr.severity === 'HIGH' ? 'PEST_ALERT' : 'NEEDS_CARE'}">${escapeHtml(pr.severity)}</span></td>
+      <td>${pr.affected_trees} cây</td><td>${escapeHtml(pr.treatment_plan)}</td>
       <td>${pr.status === 'OPEN' ? '<span class="badge PEST_ALERT">Đang mở</span>' : '<span class="badge HEALTHY">Đã xử lý</span>'}</td>
       <td>${pr.status === 'OPEN' ? `<button class="btn btn-primary btn-sm" data-resolve-pest="${pr.id}">✔ Xử lý</button>` : '—'}</td>
     </tr>
@@ -885,8 +894,8 @@ function renderSnapshotsTab() {
     tbody.innerHTML = (state.data.snapshots || []).map(sn => {
       const s = sn.summary || {};
       return `<tr>
-        <td><strong style="color:var(--emerald-400);">${sn.version_tag}</strong></td>
-        <td><code>${sn.period_code}</code></td><td>${sn.created_at}</td><td>${sn.note}</td>
+        <td><strong style="color:var(--emerald-400);">${escapeHtml(sn.version_tag)}</strong></td>
+        <td><code>${escapeHtml(sn.period_code)}</code></td><td>${escapeHtml(sn.created_at)}</td><td>${escapeHtml(sn.note)}</td>
         <td style="font-size:12px;color:var(--text-dim);">${s.plots_count || 3} khu • ${s.rows_count || 0} hàng${s.custom_trees_count !== undefined ? ` • ${s.custom_trees_count} cây ghim` : ''} • DT ${fmtVnd(s.total_revenue_vnd)}</td>
         <td style="white-space:nowrap;">
           <button class="btn btn-amber btn-sm" data-restore-snap="${sn.id}">↺ Khôi phục</button>
@@ -984,10 +993,10 @@ function renderPinnedTreesList() {
   }
   box.innerHTML = list.map(t => {
     const ic = PIN_TREE_ICONS[(t.type || 'OTHER').toUpperCase()] || '🌱';
-    const noteHtml = t.note ? `<div style="font-size:11px;color:var(--text-dim);">${t.note}</div>` : '';
+    const noteHtml = t.note ? `<div style="font-size:11px;color:var(--text-dim);">${escapeHtml(t.note)}</div>` : '';
     return `<div class="pinned-tree-item">
       <div style="min-width:0;flex:1 1 auto;">
-        <strong>${ic} ${t.name}</strong>
+        <strong>${ic} ${escapeHtml(t.name)}</strong>
         <span style="font-size:11px;color:var(--text-dim);margin-left:6px;">(${Number(t.x).toFixed(1)}, ${Number(t.z).toFixed(1)})</span>
         ${noteHtml}
       </div>

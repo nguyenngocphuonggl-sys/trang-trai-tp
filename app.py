@@ -64,9 +64,13 @@ SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(
-    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v3.0 — Mùa vụ 2027)",
-    version="3.0.0",
+    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.2.1 — Mùa vụ 2027)",
+    version="6.2.1",
 )
+
+
+def make_unique_id(prefix: str) -> str:
+    return f"{prefix}-{datetime.now().strftime('%Y%m%d%H%M%S%f')[:18]}-{secrets.token_hex(2)}"
 
 # Cấu hình bảo mật khi chia sẻ ra mạng LAN / Internet
 SECURITY_CONFIG_PATH = DATA_DIR / "security.json"
@@ -117,7 +121,7 @@ async def pin_auth_middleware(request: Request, call_next):
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -862,7 +866,7 @@ def api_health():
     return {
         "status": "ok",
         "app": "Hệ Thống Quản Lý Trang Trại Thông Minh 3D",
-        "version": "3.0.0",
+        "version": "6.2.1",
         "map_version": MAP_VERSION,
         "port": 8686,
         "plots_count": plots_cnt,
@@ -1264,7 +1268,7 @@ def api_create_expense(payload: ExpenseCreate):
         if payload.total_amount_vnd is not None and payload.total_amount_vnd > 0
         else round(float(payload.quantity) * float(payload.unit_price_vnd), 0)
     )
-    exp_id = f"EXP-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+    exp_id = make_unique_id("EXP")
     with get_db() as conn:
         conn.execute(
             """
@@ -1365,7 +1369,7 @@ def api_create_care_log(payload: CareLogCreate):
             supply_id = None
             supply_qty = 0.0
         total_cost = round(supply_cost + float(payload.labor_cost_vnd or 0), 0)
-        log_id = f"LOG-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+        log_id = make_unique_id("LOG")
         conn.execute(
             """
             INSERT INTO care_logs (
@@ -1465,7 +1469,7 @@ def api_create_harvest(payload: HarvestCreate):
             price_per_kg = float(payload.unit_price_vnd)
             revenue_vnd = round(billable_kg * price_per_kg, 0)
 
-        harv_id = f"HARV-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+        harv_id = make_unique_id("HARV")
         conn.execute(
             """
             INSERT INTO harvests (
@@ -1497,7 +1501,7 @@ def api_create_pest_report(payload: PestReportCreate):
         plot = conn.execute("SELECT * FROM plots WHERE id = ?", (payload.plot_id,)).fetchone()
         if not plot:
             raise HTTPException(status_code=404, detail="Không tìm thấy lô đất.")
-        rep_id = f"PEST-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+        rep_id = make_unique_id("PEST")
         conn.execute(
             """
             INSERT INTO pest_reports (

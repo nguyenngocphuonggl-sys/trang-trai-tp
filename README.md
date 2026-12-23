@@ -1,9 +1,9 @@
-# Trang trại T&P — Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v5.5)
+# Trang trại T&P — Hệ Thống Quản Lý Trang Trại Thông Minh 5D (v6.2.1)
 
-Ứng dụng web quản lý trang trại cà phê, hồ tiêu, sầu riêng, cau & cây ăn trái xen canh tích hợp mô hình 3D đồi dốc (**Three.js**) theo 27 mốc GPS thực địa (`2.87 ha`, `66` hàng cây: 31 hàng cà già, 16 hàng cà trung, 19 hàng cà nhỏ).
+Ứng dụng web quản lý trang trại cà phê, hồ tiêu, sầu riêng, cau & cây ăn trái xen canh tích hợp bản đồ địa hình 5D (**Three.js**: địa hình Google Maps đất đỏ Bazan, `Đi dạo 5D` Street View, `Tới hàng cây`, **`📍 Ghim cây` tự do**) theo 27 mốc GPS thực địa (`2.87 ha`, `66` hàng cây: 31 hàng cà già, 16 hàng cà trung, 19 hàng cà nhỏ).
 
 - **Hoạt động offline-ready:** Thư viện 3D & biểu đồ đã đóng gói sẵn trong `static/vendor/` (không cần Node.js hay CDN ngoài).
-- **Bảo toàn dữ liệu tuyệt đối:** Mọi chỉnh sửa (số lượng cây từng hàng, danh mục, chi phí, thu hoạch, vật tư, cảnh báo sâu bệnh) đều được lưu trực tiếp vào **`data/farm_management.db`** và sao lưu JSON trong **`snapshots/`**.
+- **Bảo toàn dữ liệu tuyệt đối:** Mọi chỉnh sửa (số lượng cây từng hàng, **cây ghim thêm trên bản đồ**, danh mục, chi phí, thu hoạch, vật tư, cảnh báo sâu bệnh) đều được lưu trực tiếp vào **`data/farm_management.db`** và sao lưu JSON đầy đủ trong **`snapshots/`**.
 
 ---
 
