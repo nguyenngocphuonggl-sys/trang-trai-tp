@@ -4,6 +4,13 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v5.6.3] - 2026-12-23 (`2027_01`)
+### Xử Lý Triệt Để Cache Cũ Trên Google Chrome (`Clear-Site-Data` + `X-TP-Fresh`)
+- **Tự động xóa cache cũ của Chrome từ phía Server ([app.py](app.py), [app.js](static/js/app.js)):** Khi tab cũ (chưa gửi header `X-TP-Fresh: 5.6.3`) gọi `/api/bootstrap`, server trả `Clear-Site-Data: "cache"` để ép Chrome xóa sạch bản `index.html` cũ trong disk cache; client mới (`v5.6.3`) gửi `X-TP-Fresh: 5.6.3` nên không bị xóa cache lặp lại.
+- **Cập nhật [launch_app.ps1](launch_app.ps1):** Luôn mở `http://127.0.0.1:$Port/?v=563` để bỏ qua cache URL gốc khi bấm nút tắt **`Trang trại T&P`**.
+
+---
+
 ## [v5.6.2] - 2026-12-23 (`2027_01`)
 ### Nâng Cấp La Bàn Đầy Đủ Chữ (`BẮC / NAM / ĐÔNG / TÂY`) & Hiển Thị Hướng Nhìn Trực Tiếp
 - **La bàn `#hud-compass` lớn hơn (`84×84px`):** Ghi đầy đủ chữ **`BẮC`** (đỏ), **`NAM`**, **`ĐÔNG`**, **`TÂY`** ngay trên vòng quay thay cho chữ viết tắt `B/N/Đ/T`.

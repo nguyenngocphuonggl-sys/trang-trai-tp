@@ -112,10 +112,13 @@ async def pin_auth_middleware(request: Request, call_next):
             return JSONResponse(status_code=401, content={"detail": "Vui lòng nhập mã PIN để truy cập."})
     response = await call_next(request)
     # Ngăn trình duyệt giữ bản cũ index.html / js / css khi mở lại bằng F5 hoặc shortcut Desktop
-    if path == "/" or (path.startswith("/static/") and not path.startswith("/static/vendor/") and not path.startswith("/static/assets/")):
+    if path == "/" or path.startswith("/api/") or (path.startswith("/static/") and not path.startswith("/static/vendor/") and not path.startswith("/static/assets/")):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
+    # Nếu tab cũ (không gửi X-TP-Fresh: 5.6.3) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") != "5.6.3":
+        response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
 
