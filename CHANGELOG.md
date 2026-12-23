@@ -4,6 +4,17 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.1.0] - 2026-12-23 (`2027_01`)
+### Lối Đi Ranh Tây Bắc, Phủ Kín Cà Phê Vùng Nối & Ghim Thêm Cây Tự Do Trên Bản Đồ 5D
+- **Thêm tuyến lối đi ranh Tây Bắc (`PATH-NW-BORDER`, [seed_data.py](seed_data.py)):** Chạy thẳng theo 2 vạch đỏ từ `Ngã 3 Ao 1 (-24.5, -14.5)` dọc mép Tây `Ao 1` (khoảng hở bờ ao an toàn `4.67m`–`8.20m`) và dừng tại `(-56.5, -51.5)` ngay trước vùng ô chữ nhật xanh. Bổ sung nút rẽ thứ 3 **`↖️ Lên ranh Tây Bắc (đường mới)`** ngay trên thanh `#walk-junction-bar` tại Ngã 3 Ao 1.
+- **Nối liền cây cà phê trong vùng chữ nhật xanh (không có lối đi, [seed_data.py](seed_data.py), [farm3d.js](static/js/farm3d.js)):** Khớp khít ranh `LOT-CF-TRUNG` và `LOT-CF-GIA` qua 3 đỉnh chung `[-79.5, -72.0]`, `[-61.5, -54.0]`, `[-49.5, -43.5]`, cập nhật trực tiếp vào SQLite (bảo toàn 100% danh mục/lịch sử), đồng thời nới biên trồng cây trong vùng nối (`0.6m`) để cà phê phủ đều liền mạch.
+- **Tính năng `📍 Ghim cây` tự do trên bản đồ 5D ([app.py](app.py), [index.html](static/index.html), [farm3d.js](static/js/farm3d.js), [app.js](static/js/app.js)):**
+  - Bảng SQLite `custom_trees` + API `GET / POST / DELETE /api/custom-trees` (tự động chuyển đổi `SP-ORANGE` & `SP-GUAVA` vào CSDL 1 lần duy nhất).
+  - Nút **`📍 Ghim cây`** trên thanh HUD: bật chế độ chọn vị trí trên bản đồ 3D/2.5D, tự động lấy tọa độ `(X, Z, cao độ)`, chọn nhanh **10 loại cây** (`🍊 Cam`, `🥭 Xoài`, `🥑 Bơ`, `🌿 Mít`, `🌳 Sầu riêng`, `🍈 Ổi`, `☕ Cà phê`, `🌶️ Hồ tiêu`, `🌴 Cau`, `🌱 Khác`), hiển thị mô hình 3D riêng kèm vòng ghim vàng và nhãn tên, hỗ trợ bấm **`🎯 Xem`** bay thẳng tới cây hoặc **`✕ Xóa`** gỡ bỏ.
+- **Tối ưu `.hud-toolbar`:** Toàn bộ **10 nút** nằm gọn trên **1 dòng duy nhất** ở độ phân giải `1440×900` không cắt chữ; giữ nguyên duy nhất 1 la bàn góc dưới trái (`#hud-compass`).
+
+---
+
 ## [v6.0.4] - 2026-12-23 (`2027_01`)
 ### Triệt Tiêu Răng Cưa Mặt Đường, Hiện Rõ 100% Mũi Tên & Tuyến Đi Liên Hoàn 14 Điểm
 - **Khắc phục triệt để kẹt góc rẽ bên Ao 1 ([farm3d.js](static/js/farm3d.js)):** Nâng mặt đường nội bộ (`yOffset: 0.72`) hết răng cưa lô đất cắt ngang; bật `depthTest: false` / `renderOrder: 20..23` cho toàn bộ vòng & mũi tên Street View; đẩy điểm đích **`↪ Rẽ phải qua Ao 1 & Ao 2`** tới `(-3.5, -19.5)` (vượt hẳn khỏi ngã 3 để đường mở rộng thẳng phía trước).

@@ -20,6 +20,19 @@ const STATUS_STYLE = {
   PEST_ALERT: { surface: 0x991b1b, border: 0xf87171, emissive: 0x4c0519, hexFill: '#991b1b', hexStroke: '#f87171', label: 'Cảnh báo sâu bệnh' },
 };
 
+const TREE_PIN_STYLES = {
+  ORANGE:    { icon: '🍊', crown: 0x22c55e, fruit: 0xf97316, fruitEmissive: 0x7c2d12, r: 2.0,  trunkH: 2.3, fruitCount: 5, fruitR: 0.44, hex: '#f97316' },
+  MANGO:     { icon: '🥭', crown: 0x15803d, fruit: 0xfacc15, fruitEmissive: 0x713f12, r: 2.55, trunkH: 3.1, fruitCount: 5, fruitR: 0.42, hex: '#eab308' },
+  AVOCADO:   { icon: '🥑', crown: 0x166534, fruit: 0x65a30d, fruitEmissive: 0x1a2e05, r: 2.5,  trunkH: 3.0, fruitCount: 5, fruitR: 0.38, hex: '#84cc16' },
+  JACKFRUIT: { icon: '🌿', crown: 0x14532d, fruit: 0xa3e635, fruitEmissive: 0x365314, r: 2.65, trunkH: 3.2, fruitCount: 4, fruitR: 0.48, hex: '#a3e635' },
+  DURIAN:    { icon: '🌳', crown: 0x065f46, fruit: 0xca8a04, fruitEmissive: 0x422006, r: 3.0,  trunkH: 3.8, fruitCount: 4, fruitR: 0.44, hex: '#ca8a04' },
+  GUAVA:     { icon: '🍈', crown: 0x4ade80, fruit: 0xd9f99d, fruitEmissive: 0x365314, r: 1.95, trunkH: 2.2, fruitCount: 4, fruitR: 0.36, hex: '#bef264' },
+  COFFEE:    { icon: '☕', crown: 0x15803d, fruit: 0xdc2626, fruitEmissive: 0x7f1d1d, r: 1.45, trunkH: 1.35, fruitCount: 5, fruitR: 0.28, hex: '#dc2626' },
+  PEPPER:    { icon: '🌶️', crown: 0x16a34a, fruit: 0xef4444, fruitEmissive: 0x7f1d1d, r: 1.0,  trunkH: 3.6, fruitCount: 4, fruitR: 0.26, hex: '#ef4444' },
+  ARECA:     { icon: '🌴', crown: 0x22c55e, fruit: 0x84cc16, fruitEmissive: 0x000000, r: 1.55, trunkH: 6.0, fruitCount: 0, fruitR: 0.0,  hex: '#22c55e' },
+  OTHER:     { icon: '🌱', crown: 0x10b981, fruit: 0xf472b6, fruitEmissive: 0x831843, r: 1.9,  trunkH: 2.2, fruitCount: 4, fruitR: 0.34, hex: '#f472b6' },
+};
+
 function pointInPolygon(x, z, poly) {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -185,6 +198,11 @@ export class Farm3DEngine {
     this.onWalkMeta = callbacks.onWalkMeta || (() => {});
     this.onModeChange = callbacks.onModeChange || (() => {});
     this.onJunctionChange = callbacks.onJunctionChange || (() => {});
+    this.onPinMapClick = callbacks.onPinMapClick || (() => {});
+    this.onPinTreeClick = callbacks.onPinTreeClick || (() => {});
+    this.pinMode = false;
+    this.terrainMesh = null;
+    this.specialTreeMeshes = [];
     this._lastJunctionKey = '';
     this._dirVec = new THREE.Vector3();
 
@@ -410,6 +428,24 @@ export class Farm3DEngine {
     const w = rect.width;
     const h = rect.height;
 
+    if (this.pinMode) {
+      // Dò gần đúng tọa độ thế giới (x, z) trên mặt đồi 2.5D gần điểm click nhất
+      let bestX = 0, bestZ = 0, bestD = Infinity;
+      for (let x = -110; x <= 105; x += 2.5) {
+        for (let z = -120; z <= 105; z += 2.5) {
+          const p = this.projectFallbackPoint(x, this.getTerrainHeight(x, z) + 0.3, z, w, h);
+          const d = Math.hypot(p.x - mx, p.y - my);
+          if (d < bestD) { bestD = d; bestX = x; bestZ = z; }
+        }
+      }
+      this.onPinMapClick({
+        x: Math.round(bestX * 100) / 100,
+        z: Math.round(bestZ * 100) / 100,
+        elevation_m: Math.round(this.terrainConfig.base_elevation_m + this.getTerrainHeight(bestX, bestZ)),
+      });
+      return;
+    }
+
     const plots = this.rawFarmData.plots || [];
     for (const plot of plots) {
       const projPoly = (plot.polygon_xz || []).map(([px, pz]) => {
@@ -462,7 +498,10 @@ export class Farm3DEngine {
       for (let z = minZ + 2.5; z <= maxZ - 2.5; z += stepZ) {
         const jx = x + (isMid ? Math.sin(x * 12.98 + z * 78.2) * 0.3 : 0);
         const jz = z + (isMid ? Math.cos(x * 43.12 + z * 19.8) * 0.3 : 0);
-        if (!pointInPolygon(jx, jz, poly) || distanceToPolygonEdges(jx, jz, poly) < 2.2) continue;
+        // Rút gọn biên trong vùng ô chữ nhật xanh (nối liền cà già & cà trung) để trồng cà phê kín đẹp
+        const inBlueConnector = (jx >= -82 && jx <= -48 && jz >= -76 && jz <= -44);
+        const minEdgeDist = inBlueConnector ? 0.6 : 1.9;
+        if (!pointInPolygon(jx, jz, poly) || distanceToPolygonEdges(jx, jz, poly) < minEdgeDist) continue;
 
         // Tránh đặt cây đè lên lối đi nội bộ (vẫn cho phép hàng cà sát mép đường giữa Ao 2 & đường đi)
         let blocked = false;
@@ -565,10 +604,12 @@ export class Farm3DEngine {
       this.createInfraLabel('🌴 Cau cà phê', new THREE.Vector3(em[0] + 6, this.getTerrainHeight(em[0], em[1]) + 7.2, em[1] - 9), 'areca');
     }
     specialTrees.forEach(sp => {
-      const icon = sp.type === 'DURIAN' ? '🌳' : (sp.type === 'ORANGE' ? '🍊' : '🍈');
-      const ox = sp.type === 'ORANGE' ? -1.0 : (sp.type === 'DURIAN' ? -8 : 8.5);
-      const oz = sp.type === 'ORANGE' ? 3.5 : (sp.type === 'DURIAN' ? 10 : 0);
-      this.createInfraLabel(`${icon} * ${sp.name}`, new THREE.Vector3(sp.x + ox, this.getTerrainHeight(sp.x, sp.z) + 5.6, sp.z + oz), 'special');
+      const st = TREE_PIN_STYLES[(sp.type || 'OTHER').toUpperCase()] || TREE_PIN_STYLES.OTHER;
+      const isCustom = String(sp.id || '').startsWith('CT-');
+      const ox = sp.type === 'ORANGE' ? -1.0 : (sp.type === 'DURIAN' ? -8 : (sp.type === 'GUAVA' ? 8.5 : 0));
+      const oz = sp.type === 'ORANGE' ? 3.5 : (sp.type === 'DURIAN' ? 10 : (isCustom ? -2.2 : 0));
+      const labelPrefix = isCustom ? `${st.icon} ${sp.name}` : `${st.icon} * ${sp.name}`;
+      this.createInfraLabel(labelPrefix, new THREE.Vector3(sp.x + ox, this.getTerrainHeight(sp.x, sp.z) + (sp.type === 'ARECA' ? 7.8 : 5.8), sp.z + oz), isCustom ? 'pinned' : 'special');
     });
     if (soldZone && soldZone.polygon_xz?.length) {
       const sc = getPolygonCentroid(soldZone.polygon_xz);
@@ -749,6 +790,7 @@ export class Farm3DEngine {
       wireframe: false,
     });
     const terrainMesh = new THREE.Mesh(geo, mat);
+    this.terrainMesh = terrainMesh;
     this.farmRoot.add(terrainMesh);
 
     // Lưới cao độ tham chiếu dưới chân đồi để cảm nhận rõ độ nghiêng
@@ -1082,50 +1124,95 @@ export class Farm3DEngine {
   }
 
   buildSpecialTrees3D(specialTrees) {
+    this.specialTreeMeshes = [];
     if (!specialTrees || !specialTrees.length) return;
     specialTrees.forEach(sp => {
-      const gy = this.getTerrainHeight(sp.x, sp.z) + 0.25;
+      const tType = (sp.type || 'OTHER').toUpperCase();
+      const st = TREE_PIN_STYLES[tType] || TREE_PIN_STYLES.OTHER;
+      const isCustom = String(sp.id || '').startsWith('CT-');
+      const gy = this.getTerrainHeight(sp.x, sp.z) + 0.28;
       const g = new THREE.Group();
       g.position.set(sp.x, gy, sp.z);
 
-      const isDurian = sp.type === 'DURIAN';
-      const isOrange = sp.type === 'ORANGE';
-      const isGuava = sp.type === 'GUAVA';
+      // Vòng ghim nổi bật dưới gốc đối với cây người dùng tự ghim thêm
+      if (isCustom) {
+        const pinRing = new THREE.Mesh(
+          new THREE.RingGeometry(1.45, 2.05, 24),
+          new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+        );
+        pinRing.rotation.x = -Math.PI / 2;
+        pinRing.position.y = 0.25;
+        g.add(pinRing);
+      }
 
-      const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(isDurian ? 0.35 : 0.22, isDurian ? 0.5 : 0.3, isDurian ? 3.8 : 2.3, 7),
-        new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 })
-      );
-      trunk.position.y = isDurian ? 1.9 : 1.15;
-      g.add(trunk);
+      if (tType === 'ARECA') {
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.18, 0.26, st.trunkH, 7),
+          new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.85 })
+        );
+        trunk.position.y = st.trunkH * 0.5;
+        const crown = new THREE.Mesh(
+          new THREE.ConeGeometry(st.r, 2.6, 7),
+          new THREE.MeshStandardMaterial({ color: st.crown, roughness: 0.65 })
+        );
+        crown.position.y = st.trunkH + 0.5;
+        crown.rotation.x = Math.PI;
+        g.add(trunk, crown);
+      } else if (tType === 'PEPPER') {
+        const pillar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.32, 0.36, st.trunkH, 7),
+          new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9 })
+        );
+        pillar.position.y = st.trunkH * 0.5;
+        const vine = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.88, 1.05, st.trunkH - 0.5, 8),
+          new THREE.MeshStandardMaterial({ color: st.crown, roughness: 0.72 })
+        );
+        vine.position.y = st.trunkH * 0.5 + 0.2;
+        g.add(pillar, vine);
+      } else {
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(tType === 'DURIAN' ? 0.35 : 0.22, tType === 'DURIAN' ? 0.5 : 0.3, st.trunkH, 7),
+          new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 })
+        );
+        trunk.position.y = st.trunkH * 0.5;
+        g.add(trunk);
 
-      const crown = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(isDurian ? 3.0 : (isOrange ? 2.0 : 1.95), 1),
-        new THREE.MeshStandardMaterial({
-          color: isDurian ? 0x065f46 : (isOrange ? 0x22c55e : 0x4ade80),
-          emissive: isOrange ? 0x052e16 : 0x000000,
-          roughness: 0.65,
-        })
-      );
-      crown.position.y = isDurian ? 4.8 : 3.0;
-      g.add(crown);
+        const crown = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(st.r, 1),
+          new THREE.MeshStandardMaterial({
+            color: st.crown,
+            emissive: isCustom ? 0x052e16 : (tType === 'ORANGE' ? 0x052e16 : 0x000000),
+            roughness: 0.65,
+          })
+        );
+        crown.position.y = st.trunkH + st.r * 0.42;
+        g.add(crown);
+      }
 
-      if (isOrange || isDurian || isGuava) {
-        const fruitColor = isOrange ? 0xf97316 : (isDurian ? 0xca8a04 : 0xd9f99d);
-        const fruitCount = isOrange ? 5 : 4;
-        const fruitR = isDurian ? 0.42 : (isOrange ? 0.44 : 0.36);
-        const distR = isDurian ? 1.5 : 0.95;
-        const fy = isDurian ? 3.8 : 4.25;
-        for (let k = 0; k < fruitCount; k++) {
-          const ang = (k / fruitCount) * Math.PI * 2;
+      if (st.fruitCount > 0) {
+        const distR = st.r * 0.56;
+        const fy = tType === 'PEPPER' ? st.trunkH * 0.58 : (st.trunkH + st.r * 0.52);
+        for (let k = 0; k < st.fruitCount; k++) {
+          const ang = (k / st.fruitCount) * Math.PI * 2;
           const fruit = new THREE.Mesh(
-            new THREE.SphereGeometry(fruitR, 8, 8),
-            new THREE.MeshStandardMaterial({ color: fruitColor, emissive: isOrange ? 0x7c2d12 : 0x000000, roughness: 0.35 })
+            new THREE.SphereGeometry(st.fruitR, 8, 8),
+            new THREE.MeshStandardMaterial({ color: st.fruit, emissive: st.fruitEmissive, roughness: 0.35 })
           );
-          fruit.position.set(Math.cos(ang) * distR, fy, Math.sin(ang) * distR);
+          fruit.position.set(Math.cos(ang) * distR, fy + (k % 2) * 0.28, Math.sin(ang) * distR);
           g.add(fruit);
         }
       }
+
+      // Hitbox ẩn để bấm trực tiếp vào cây đã ghim trên bản đồ
+      const hitMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(Math.max(2.0, st.r), Math.max(2.0, st.r), Math.max(4.5, st.trunkH + st.r), 8),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false })
+      );
+      hitMesh.position.y = (st.trunkH + st.r) * 0.5;
+      hitMesh.userData = { type: 'SPECIAL_TREE', tree: sp };
+      g.add(hitMesh);
+      this.specialTreeMeshes.push(hitMesh);
 
       this.cropsGroup3D.add(g);
     });
@@ -1292,6 +1379,11 @@ export class Farm3DEngine {
       el.style.background = 'rgba(66, 32, 6, 0.92)';
       el.style.borderColor = '#f59e0b';
       el.style.color = '#fef3c7';
+    } else if (kind === 'pinned') {
+      el.style.background = 'rgba(6, 78, 59, 0.94)';
+      el.style.borderColor = '#fbbf24';
+      el.style.color = '#fef3c7';
+      el.style.fontWeight = '700';
     }
     el.textContent = text;
     this.labelsLayer.appendChild(el);
@@ -1395,6 +1487,7 @@ export class Farm3DEngine {
         z: -14.5,
         exits: [
           { label: '↪ Rẽ phải qua Ao 1 & Ao 2', x: -3.5, z: -19.5, yaw: Math.atan2(-(13.5 - (-3.5)), -(-23.5 - (-19.5))), name: 'Đang đi thẳng ngang qua Ao 1 & Ao 2', tourIdx: 7 },
+          { label: '↖️ Lên ranh Tây Bắc (đường mới)', x: -41.8, z: -32.2, yaw: Math.atan2(-(-56.5 - (-41.8)), -(-51.5 - (-32.2))), name: 'Lối đi ranh Tây Bắc (giữa cà già & cà trung)' },
           { label: '↩ Quay về Hàng cau / Kho', x: -14.5, z: 11.0, yaw: Math.atan2(-(-8.5 - (-14.5)), -(31.0 - 11.0)), name: 'Quay về lối đi chính dọc hàng cau', tourIdx: 3 },
         ],
       },
@@ -1781,6 +1874,31 @@ export class Farm3DEngine {
     this.onWalkMeta(`${prefix}Cao độ ${elev}m • Dốc ~${slope}% • Kéo chuột nhìn 360° hoặc bấm phím W/A/S/D`);
   }
 
+  setPinMode(enabled) {
+    this.pinMode = Boolean(enabled);
+    if (this.pinMode && this.walkMode) {
+      this.stopWalkMode(false);
+    }
+    if (this.webglReady && this.renderer?.domElement) {
+      this.renderer.domElement.style.cursor = this.pinMode ? 'crosshair' : 'grab';
+    } else if (this.fallbackCanvas) {
+      this.fallbackCanvas.style.cursor = this.pinMode ? 'crosshair' : 'grab';
+    }
+    this.exposeState();
+  }
+
+  focusPoint3D(x, z) {
+    if (this.walkMode) this.stopWalkMode(false);
+    const gy = this.getTerrainHeight(x, z);
+    if (this.webglReady) {
+      this.tweenCamera(new THREE.Vector3(x + 28, gy + 38, z + 42), new THREE.Vector3(x, gy + 2.5, z));
+    } else {
+      this.fbCamera.targetPanX = x * 0.7;
+      this.fbCamera.targetPanZ = z * 0.7;
+      this.fbCamera.targetZoom = 1.6;
+    }
+  }
+
   setGoogleTerrainMode(enabled) {
     this.useGoogleTerrain = Boolean(enabled);
     if (this.rawFarmData) {
@@ -1811,6 +1929,8 @@ export class Farm3DEngine {
     this.rowHighlightGroup = null;
     this.walkWaypointsGroup = null;
     this.walkWaypointMeshes = [];
+    this.terrainMesh = null;
+    this.specialTreeMeshes = [];
     this.plotMeshes.clear();
     this.plotBorders.clear();
     this.plotLabelEls.clear();
@@ -2005,6 +2125,10 @@ export class Farm3DEngine {
 
     dom.addEventListener('pointermove', (e) => {
       if (this.walkLooking) return;
+      if (this.pinMode) {
+        dom.style.cursor = 'crosshair';
+        return;
+      }
       const rect = dom.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -2014,6 +2138,13 @@ export class Farm3DEngine {
       if (this.walkMode && this.walkWaypointMeshes.length) {
         const wpHits = this.raycaster.intersectObjects(this.walkWaypointMeshes, false);
         if (wpHits.length > 0) {
+          dom.style.cursor = 'pointer';
+          return;
+        }
+      }
+      if (!this.walkMode && this.specialTreeMeshes.length) {
+        const stHits = this.raycaster.intersectObjects(this.specialTreeMeshes, false);
+        if (stHits.length > 0) {
           dom.style.cursor = 'pointer';
           return;
         }
@@ -2034,6 +2165,19 @@ export class Farm3DEngine {
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
       this.raycaster.setFromCamera(this.pointer, this.camera);
+      if (this.pinMode) {
+        const targets = [this.terrainMesh, ...Array.from(this.plotMeshes.values())].filter(Boolean);
+        const pinHits = this.raycaster.intersectObjects(targets, false);
+        if (pinHits.length > 0) {
+          const p = pinHits[0].point;
+          this.onPinMapClick({
+            x: Math.round(p.x * 100) / 100,
+            z: Math.round(p.z * 100) / 100,
+            elevation_m: Math.round(this.terrainConfig.base_elevation_m + this.getTerrainHeight(p.x, p.z)),
+          });
+        }
+        return;
+      }
       if (this.walkMode && this.walkWaypointMeshes.length) {
         const wpHits = this.raycaster.intersectObjects(this.walkWaypointMeshes, false);
         if (wpHits.length > 0) {
@@ -2041,6 +2185,13 @@ export class Farm3DEngine {
           if (typeof wp.tourIdx === 'number') this.tourIndex = wp.tourIdx;
           // Tự động xoay mượt theo hướng nhánh đường mới khi bấm mũi tên (không bị kẹt nhìn vào bờ ao/cây!)
           this.moveWalkCameraSmooth(wp.x, wp.z, wp.yaw, this.walkPitch, wp.pathName);
+          return;
+        }
+      }
+      if (!this.walkMode && this.specialTreeMeshes.length) {
+        const stHits = this.raycaster.intersectObjects(this.specialTreeMeshes, false);
+        if (stHits.length > 0) {
+          this.onPinTreeClick(stHits[0].object.userData.tree);
           return;
         }
       }
@@ -2250,16 +2401,17 @@ export class Farm3DEngine {
       ctx.fillStyle = '#22c55e'; ctx.fill();
     });
 
-    // 9b. Các cây đặc biệt (*) theo phác thảo giấy (Sầu riêng, Cam, Ổi)
+    // 9b. Các cây đặc biệt (*) & cây ghim thêm (Cam, Xoài, Bơ, Mít, Sầu riêng, Ổi...)
     (this.specialTrees || []).forEach(sp => {
+      const st = TREE_PIN_STYLES[(sp.type || 'OTHER').toUpperCase()] || TREE_PIN_STYLES.OTHER;
       const gy = this.getTerrainHeight(sp.x, sp.z) + 0.3;
       const top = this.projectFallbackPoint(sp.x, gy + (sp.type === 'DURIAN' ? 5.2 : 3.2), sp.z, w, h);
       ctx.beginPath();
-      ctx.arc(top.x, top.y, (sp.type === 'DURIAN' ? 6.5 : 4.5) * c.zoom, 0, Math.PI * 2);
-      ctx.fillStyle = sp.type === 'ORANGE' ? '#f97316' : (sp.type === 'DURIAN' ? '#eab308' : '#84cc16');
+      ctx.arc(top.x, top.y, (sp.type === 'DURIAN' ? 6.5 : 4.8) * c.zoom, 0, Math.PI * 2);
+      ctx.fillStyle = st.hex;
       ctx.fill();
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = String(sp.id || '').startsWith('CT-') ? '#fbbf24' : '#fff';
+      ctx.lineWidth = String(sp.id || '').startsWith('CT-') ? 2.2 : 1.5;
       ctx.stroke();
     });
 
@@ -2387,7 +2539,7 @@ export class Farm3DEngine {
   exposeState(treeCount) {
     if (typeof treeCount === 'number') this._lastTreeCount = treeCount;
     window.__FARM3D_STATE__ = {
-      mapVersion: 'v6.0_5d_terrain',
+      mapVersion: 'v6.1_5d_nw_pin',
       webglReady: this.webglReady,
       renderEngine: this.webglReady ? 'THREE_WEBGL_5D_TERRAIN' : 'CANVAS_25D_HILLSIDE',
       renderedPlotsCount: this.plotsDataMap.size,
@@ -2396,6 +2548,8 @@ export class Farm3DEngine {
       showContours: this.showContours,
       useGoogleTerrain: this.useGoogleTerrain,
       walkMode: this.walkMode,
+      pinMode: this.pinMode,
+      pinnedTreesCount: (this.specialTrees || []).length,
       activeRowInfo: this.activeRowInfo,
       selectedPlotId: this.selectedPlotId,
       viewMode: this.viewMode,

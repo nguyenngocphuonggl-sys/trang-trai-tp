@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=6.0.4" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=6.1" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -76,7 +76,7 @@
 
       <div class="sidebar-footer">
         <button class="version-pill-btn" id="btn-sidebar-version" title="Xem lịch sử phiên bản & bản sao lưu">
-          <span>🔖 <strong id="sidebar-version-label">v6.0 (5D)</strong></span>
+          <span>🔖 <strong id="sidebar-version-label">v6.1 (5D)</strong></span>
           <span id="sidebar-version-sub" style="font-size:10.5px;opacity:0.8;">Bản mới nhất</span>
         </button>
       </div>
@@ -190,6 +190,7 @@
                 <button class="hud-btn" id="btn-view-slope">⛰️ Mặt cắt dốc</button>
                 <button class="hud-btn" id="btn-view-top">🛰️ Trên cao</button>
                 <button class="hud-btn active" id="btn-toggle-terrain">🗺️ Địa hình Google</button>
+                <button class="hud-btn" id="btn-pin-tree" title="Bấm để chọn vị trí và ghim thêm cây (cam, xoài, bơ, mít, sầu riêng...)">📍 Ghim cây</button>
                 <button class="hud-btn active" id="btn-toggle-contours">📐 Đồng mức</button>
                 <button class="hud-btn" id="btn-toggle-gps">📍 27 Mốc GPS</button>
                 <button class="hud-btn active" id="btn-toggle-labels">🏷️ Nhãn lô</button>
@@ -198,6 +199,13 @@
 
             <div id="farm-3d-container">
               <div id="labels-3d-layer"></div>
+            </div>
+
+            <!-- Banner hướng dẫn khi bật chế độ Ghim cây -->
+            <div class="pin-mode-banner" id="pin-mode-banner" style="display:none;">
+              <span>📍 <strong>Chế độ Ghim cây:</strong> Bấm vào bất kỳ vị trí nào trên bản đồ để ghim cây mới</span>
+              <button type="button" class="walk-chip" id="btn-open-pinned-list">📋 Xem DS cây đã ghim</button>
+              <button type="button" class="walk-exit-btn" id="btn-cancel-pin">✕ Hủy ghim</button>
             </div>
 
             <!-- 5D Street View & Tree Row Navigator Bar (chỉ hiện khi bấm "Đi dạo 5D" hoặc "Tới hàng cây") -->
@@ -1141,9 +1149,64 @@
     </div>
   </div>
 
+  <!-- 12. Modal Ghim Thêm Cây Lên Vị Trí Chọn Trên Bản Đồ 5D -->
+  <div class="modal-backdrop" id="modal-pin-tree">
+    <div class="modal-card" style="max-width:560px;">
+      <div class="modal-header">
+        <h3>📍 Ghim Cây Lên Bản Đồ 5D</h3>
+        <button class="drawer-close" data-close-modal="modal-pin-tree">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="form-pin-tree" style="display:flex;flex-direction:column;gap:11px;">
+          <div>
+            <label style="font-size:12px;color:var(--text-dim);font-weight:700;display:block;margin-bottom:6px;">Chọn nhanh loại cây muốn ghim:</label>
+            <div class="pin-type-grid" id="pin-type-grid">
+              <button type="button" class="pin-type-btn active" data-pin-type="ORANGE" data-pin-name="Cây cam">🍊 Cam</button>
+              <button type="button" class="pin-type-btn" data-pin-type="MANGO" data-pin-name="Cây xoài">🥭 Xoài</button>
+              <button type="button" class="pin-type-btn" data-pin-type="AVOCADO" data-pin-name="Cây bơ">🥑 Bơ</button>
+              <button type="button" class="pin-type-btn" data-pin-type="JACKFRUIT" data-pin-name="Cây mít">🌿 Mít</button>
+              <button type="button" class="pin-type-btn" data-pin-type="DURIAN" data-pin-name="Cây sầu riêng">🌳 Sầu riêng</button>
+              <button type="button" class="pin-type-btn" data-pin-type="GUAVA" data-pin-name="Cây ổi">🍈 Ổi</button>
+              <button type="button" class="pin-type-btn" data-pin-type="COFFEE" data-pin-name="Cây cà phê">☕ Cà phê</button>
+              <button type="button" class="pin-type-btn" data-pin-type="PEPPER" data-pin-name="Trụ tiêu">🌶️ Hồ tiêu</button>
+              <button type="button" class="pin-type-btn" data-pin-type="ARECA" data-pin-name="Cây cau">🌴 Cau</button>
+              <button type="button" class="pin-type-btn" data-pin-type="OTHER" data-pin-name="Cây ăn trái">🌱 Khác</button>
+            </div>
+            <input type="hidden" id="pin-tree-type" value="ORANGE" />
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="pin-tree-name">Tên hiển thị trên bản đồ *</label>
+              <input type="text" id="pin-tree-name" class="form-control" value="Cây cam" placeholder="VD: Cây xoài cát..." required />
+            </div>
+            <div class="form-group">
+              <label>Vị trí đã chọn (tự lấy)</label>
+              <div id="pin-coord-preview" class="form-control" style="font-size:12px;color:var(--emerald-400);font-weight:700;">X: 0 • Z: 0 • 695m</div>
+              <input type="hidden" id="pin-tree-x" value="0" />
+              <input type="hidden" id="pin-tree-z" value="0" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="pin-tree-note">Ghi chú (tùy chọn)</label>
+            <input type="text" id="pin-tree-note" class="form-control" placeholder="VD: Trồng mới tháng 06/2027, cạnh bờ ao..." />
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button type="button" class="btn btn-secondary btn-sm" data-close-modal="modal-pin-tree">Đóng</button>
+            <button type="submit" class="btn btn-primary btn-sm">📍 Lưu ghim cây lên bản đồ</button>
+          </div>
+        </form>
+
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-subtle);">
+          <div style="font-size:12.5px;font-weight:700;margin-bottom:8px;">📋 Danh sách cây đã ghim (<span id="pinned-trees-count">0</span>)</div>
+          <div id="pinned-trees-list" style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=6.0.4"></script>
+  <script type="module" src="/static/js/app.js?v=6.1"></script>
 </body>
 </html>

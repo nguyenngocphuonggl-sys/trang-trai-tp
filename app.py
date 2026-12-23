@@ -117,7 +117,7 @@ async def pin_auth_middleware(request: Request, call_next):
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -359,8 +359,29 @@ def init_database() -> None:
                 filename TEXT NOT NULL,
                 summary_json TEXT DEFAULT '{}'
             );
+
+            CREATE TABLE IF NOT EXISTS custom_trees (
+                id TEXT PRIMARY KEY,
+                tree_type TEXT NOT NULL DEFAULT 'ORANGE',
+                name TEXT NOT NULL,
+                x REAL NOT NULL,
+                z REAL NOT NULL,
+                note TEXT DEFAULT '',
+                created_at TEXT NOT NULL
+            );
             """
         )
+
+        # Khởi tạo dữ liệu cây ghim đặc biệt một lần duy nhất (giữ nguyên khi người dùng tự thêm/xóa)
+        ct_flag = conn.execute("SELECT value FROM meta WHERE key = 'custom_trees_seeded'").fetchone()
+        if not ct_flag:
+            now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            for sp in SPECIAL_TREES:
+                conn.execute(
+                    "INSERT OR IGNORE INTO custom_trees (id, tree_type, name, x, z, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (sp["id"], sp.get("type", "OTHER"), sp["name"], float(sp["x"]), float(sp["z"]), sp.get("note", ""), now_str),
+                )
+            conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('custom_trees_seeded', '1')")
 
         # Đảm bảo đủ cột nếu nâng cấp từ v2.0
         plot_cols = {r["name"] for r in conn.execute("PRAGMA table_info(plots)").fetchall()}
@@ -609,7 +630,8 @@ def build_raw_dump(conn: sqlite3.Connection) -> Dict[str, Any]:
         "internal_paths": INTERNAL_PATHS,
         "areca_row": ARECA_ROW,
         "areca_east_strip": ARECA_EAST_STRIP,
-        "special_trees": SPECIAL_TREES,
+        "special_trees": custom_trees_list,
+        "custom_trees": custom_trees_list,
         "landmarks": LANDMARKS,
         "plots": [row_to_dict(r) for r in conn.execute("SELECT * FROM plots ORDER BY id").fetchall()],
         "plot_rows": [row_to_dict(r) for r in conn.execute("SELECT * FROM plot_rows ORDER BY plot_id, row_number").fetchall()],
@@ -913,6 +935,7 @@ def api_bootstrap(
 
         snapshots_raw = [row_to_dict(r) for r in conn.execute("SELECT * FROM snapshots ORDER BY created_at DESC, id DESC").fetchall()]
         categories = [row_to_dict(r) for r in conn.execute("SELECT * FROM categories ORDER BY type, sort_order, name").fetchall()]
+        custom_trees_list = [row_to_dict(r) for r in conn.execute("SELECT id, tree_type AS type, name, x, z, note, created_at FROM custom_trees ORDER BY created_at DESC").fetchall()]
 
     for s in supplies:
         s["is_low_stock"] = float(s["stock_quantity"]) <= float(s["min_threshold"])
@@ -1086,7 +1109,8 @@ def api_bootstrap(
         "internal_paths": INTERNAL_PATHS,
         "areca_row": ARECA_ROW,
         "areca_east_strip": ARECA_EAST_STRIP,
-        "special_trees": SPECIAL_TREES,
+        "special_trees": custom_trees_list,
+        "custom_trees": custom_trees_list,
         "landmarks": LANDMARKS,
         "filters": {"season": season, "month": month},
         "kpis": kpis,
@@ -1576,6 +1600,54 @@ def api_download_snapshot(snapshot_id: str):
         if not filepath.exists():
             raise HTTPException(status_code=404, detail="Không tìm thấy file.")
     return FileResponse(path=str(filepath), filename=snap["filename"], media_type="application/json")
+
+
+# ---------- GHIM CÂY TỰ DO LÊN VỊ TRÍ CHỌN TRÊN BẢN ĐỒ 3D/5D ----------
+
+class CustomTreeCreate(BaseModel):
+    tree_type: str = "ORANGE"
+    name: str
+    x: float
+    z: float
+    note: str = ""
+
+
+@app.get("/api/custom-trees")
+def api_list_custom_trees():
+    with get_db() as conn:
+        rows = conn.execute("SELECT id, tree_type AS type, name, x, z, note, created_at FROM custom_trees ORDER BY created_at DESC").fetchall()
+    return {"items": [row_to_dict(r) for r in rows]}
+
+
+@app.post("/api/custom-trees")
+def api_create_custom_tree(payload: CustomTreeCreate):
+    clean_name = (payload.name or "").strip()
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="Vui lòng nhập tên cây.")
+    tree_id = f"CT-{datetime.now().strftime('%Y%m%d%H%M%S%f')[:18]}"
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    t_type = (payload.tree_type or "OTHER").upper().strip()
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO custom_trees (id, tree_type, name, x, z, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (tree_id, t_type, clean_name, round(float(payload.x), 2), round(float(payload.z), 2), (payload.note or "").strip(), now_str),
+        )
+    return {
+        "status": "ok",
+        "id": tree_id,
+        "item": {"id": tree_id, "type": t_type, "name": clean_name, "x": round(float(payload.x), 2), "z": round(float(payload.z), 2), "note": (payload.note or "").strip(), "created_at": now_str},
+        "message": f"Đã ghim '{clean_name}' lên bản đồ 5D!",
+    }
+
+
+@app.delete("/api/custom-trees/{tree_id}")
+def api_delete_custom_tree(tree_id: str):
+    with get_db() as conn:
+        row = conn.execute("SELECT name FROM custom_trees WHERE id = ?", (tree_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Không tìm thấy cây đã ghim.")
+        conn.execute("DELETE FROM custom_trees WHERE id = ?", (tree_id,))
+    return {"status": "ok", "message": f"Đã gỡ cây '{row['name']}' khỏi bản đồ."}
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
