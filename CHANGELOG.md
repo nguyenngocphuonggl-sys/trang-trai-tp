@@ -4,6 +4,13 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.0.4] - 2026-12-23 (`2027_01`)
+### Triệt Tiêu Răng Cưa Mặt Đường, Hiện Rõ 100% Mũi Tên & Tuyến Đi Liên Hoàn 14 Điểm
+- **Khắc phục triệt để kẹt góc rẽ bên Ao 1 ([farm3d.js](static/js/farm3d.js)):** Nâng mặt đường nội bộ (`yOffset: 0.72`) hết răng cưa lô đất cắt ngang; bật `depthTest: false` / `renderOrder: 20..23` cho toàn bộ vòng & mũi tên Street View; đẩy điểm đích **`↪ Rẽ phải qua Ao 1 & Ao 2`** tới `(-3.5, -19.5)` (vượt hẳn khỏi ngã 3 để đường mở rộng thẳng phía trước).
+- **Thêm nút `⏮` / `⏭ Đi tiếp đường` (`#btn-tour-next`, tuyến 14 điểm liên hoàn):** Đi thẳng 1 chạm xuyên suốt từ `Cổng chính` → `Hàng cau` → **`Ngã 3 Ao 1`** → **tự rẽ phải qua `Ao 1 & Ao 2` (`* Cây cam`)** → **`Ngã 3 Khu cà trung` (`* Cây ổi`)** → `Đỉnh đồi 711m`.
+
+---
+
 ## [v6.0.3] - 2026-12-23 (`2027_01`)
 ### Sửa Lỗi Kẹt Tại Ngã 3 Ao 1 & Ngã 3 Khu Cà Trung Trong Street View 5D
 - **Vòng chỉ hướng vàng & mũi tên rẽ đa hướng tại 2 ngã ba chính ([farm3d.js](static/js/farm3d.js)):** `Ngã 3 Ao 1 & Hàng cau (-24.5, -14.5)` và `Ngã 3 Khu cà trung (13.5, -23.5)` giờ có vòng vàng nổi bật kèm mũi tên rẽ rõ theo từng nhánh đường (loại bỏ hoàn toàn tình trạng mũi tên chồng đè).

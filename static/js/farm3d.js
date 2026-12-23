@@ -936,10 +936,11 @@ export class Farm3DEngine {
       if (!p.points_xz || p.points_xz.length < 2) return;
       const colorInt = new THREE.Color(p.color || '#3b82f6').getHex();
       const borderInt = p.border_color ? new THREE.Color(p.border_color).getHex() : colorInt;
-      this.buildSlopedRibbon(p.points_xz, p.width || 3.8, 0x7c5339, 0.44, borderInt);
+      // Nâng mặt đường nội bộ cao hơn lưới đa giác lô đất (0.28) để triệt tiêu răng cưa đâm xuyên mặt đường!
+      this.buildSlopedRibbon(p.points_xz, p.width || 3.8, 0x7c5339, 0.72, borderInt);
 
       // Dải màu chỉ hướng mỏng ở giữa giống hình vẽ tay (xanh lá cổng, xanh dương lối đi nội bộ)
-      const centerPts = p.points_xz.map(([x, z]) => new THREE.Vector3(x, this.getTerrainHeight(x, z) + 0.72, z));
+      const centerPts = p.points_xz.map(([x, z]) => new THREE.Vector3(x, this.getTerrainHeight(x, z) + 0.96, z));
       this.farmRoot.add(new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(centerPts),
         new THREE.LineBasicMaterial({ color: colorInt })
@@ -1302,6 +1303,25 @@ export class Farm3DEngine {
     this.walkWaypointMeshes = [];
     this.walkWaypointsGroup = new THREE.Group();
 
+    // Tuyến dẫn đường liên hoàn chuẩn từ Cổng chính -> Hàng cau -> Ngã 3 Ao 1 -> Rẽ phải qua Ao 1 & Ao 2 -> Ngã 3 Khu cà trung -> Đỉnh đồi
+    this.mainTourRoute = [
+      { x: 6.5,   z: 78.0,  name: 'Cổng chính dẫn lên Nhà kho' },
+      { x: -1.0,  z: 62.0,  name: 'Cổng chính' },
+      { x: -8.5,  z: 31.0,  name: 'Đầu lối đi chính (cạnh Nhà kho)' },
+      { x: -14.5, z: 11.0,  name: 'Dọc hàng cau' },
+      { x: -19.5, z: -2.5,  name: 'Gần Ngã 3 Ao 1' },
+      { x: -24.5, z: -14.5, name: 'Ngã 3 Ao 1 (chuẩn bị rẽ phải)' },
+      { x: -14.0, z: -17.0, name: 'Đã rẽ phải qua Ao 1' },
+      { x: -3.5,  z: -19.5, name: 'Đang đi giữa Ao 1 & Ao 2 (cạnh * Cây cam)' },
+      { x: 5.5,   z: -21.6, name: 'Sắp tới Ngã 3 Khu cà trung' },
+      { x: 13.5,  z: -23.5, name: 'Ngã 3 Khu cà trung' },
+      { x: 6.5,   z: -38.0, name: 'Đường lên Khu cà trung (cạnh * Cây ổi)' },
+      { x: -10.0, z: -62.0, name: 'Giữa Khu cà trung (<10 năm)' },
+      { x: -30.0, z: -88.0, name: 'Gần đỉnh đồi Bắc' },
+      { x: -48.0, z: -109.0, name: 'Đỉnh Khu cà trung (711m)' },
+    ];
+    this.tourIndex = 0;
+
     const makeArrowGeo = () => {
       const s = new THREE.Shape();
       s.moveTo(0, 1.35);
@@ -1327,13 +1347,12 @@ export class Farm3DEngine {
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
         const p = curve.getPoint(t);
-        // Tránh chồng đè mũi tên tại đúng điểm giao ngã 3
         if (this.walkWaypoints.some(existing => Math.hypot(existing.x - p.x, existing.z - p.z) < 4.5)) {
           continue;
         }
         const tangent = curve.getTangent(t).normalize();
         const yaw = Math.atan2(-tangent.x, -tangent.z);
-        const gy = this.getTerrainHeight(p.x, p.z) + 1.05;
+        const gy = this.getTerrainHeight(p.x, p.z) + 1.45;
 
         const wp = { x: p.x, z: p.z, yaw, pathName: path.name || 'Lối đi nội bộ', pathId: path.id };
         this.walkWaypoints.push(wp);
@@ -1344,17 +1363,19 @@ export class Farm3DEngine {
 
         const disc = new THREE.Mesh(
           discGeo,
-          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthTest: false })
         );
-        disc.scale.set(1.25, 1, 1.25);
+        disc.scale.set(1.3, 1, 1.3);
+        disc.renderOrder = 20;
         const arrow = new THREE.Mesh(
           arrowGeo,
-          new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.98, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1.0, side: THREE.DoubleSide, depthTest: false })
         );
-        arrow.scale.set(1.25, 1, 1.25);
-        arrow.position.y = 0.12;
+        arrow.scale.set(1.3, 1, 1.3);
+        arrow.position.y = 0.14;
+        arrow.renderOrder = 21;
         const hitMesh = new THREE.Mesh(
-          new THREE.CylinderGeometry(2.6, 2.6, 1.8, 12),
+          new THREE.CylinderGeometry(2.8, 2.8, 2.2, 12),
           new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false })
         );
         hitMesh.userData = { type: 'WALK_WP', wp };
@@ -1365,7 +1386,7 @@ export class Farm3DEngine {
       }
     });
 
-    // Vòng chỉ hướng màu vàng nổi bật tại 2 NGÃ BA chính (rẽ tự do không bị kẹt tường!)
+    // Vòng chỉ hướng màu vàng nổi bật tại 2 NGÃ BA chính (điểm đích đưa thẳng RA HẲN khỏi ngã 3 để thấy đường mới ngay!)
     this.junctionDefs = [
       {
         key: 'J_AO1',
@@ -1373,8 +1394,8 @@ export class Farm3DEngine {
         x: -24.5,
         z: -14.5,
         exits: [
-          { label: '↪ Rẽ phải qua Ao 1 & Ao 2', x: -11.5, z: -17.6, yaw: Math.atan2(-(13.5 - (-24.5)), -(-23.5 - (-14.5))), name: 'Đường ngang qua Ao 1 & Ao 2' },
-          { label: '↩ Quay về Hàng cau / Kho', x: -19.5, z: -2.5, yaw: Math.atan2(-(-9.5 - (-24.5)), -(25.0 - (-14.5))), name: 'Lối đi chính (dọc hàng cau)' },
+          { label: '↪ Rẽ phải qua Ao 1 & Ao 2', x: -3.5, z: -19.5, yaw: Math.atan2(-(13.5 - (-3.5)), -(-23.5 - (-19.5))), name: 'Đang đi thẳng ngang qua Ao 1 & Ao 2', tourIdx: 7 },
+          { label: '↩ Quay về Hàng cau / Kho', x: -14.5, z: 11.0, yaw: Math.atan2(-(-8.5 - (-14.5)), -(31.0 - 11.0)), name: 'Quay về lối đi chính dọc hàng cau', tourIdx: 3 },
         ],
       },
       {
@@ -1383,50 +1404,53 @@ export class Farm3DEngine {
         x: 13.5,
         z: -23.5,
         exits: [
-          { label: '⬆️ Rẽ trái lên Khu cà trung', x: 7.5, z: -36.0, yaw: Math.atan2(-(4.0 - 13.5), -(-43.0 - (-23.5))), name: 'Đường đi dọc Khu cà trung' },
-          { label: '➡️ Đi thẳng nhánh Đông', x: 25.0, z: -25.8, yaw: Math.atan2(-(42.5 - 13.5), -(-29.0 - (-23.5))), name: 'Lối ngang phía Đông Khu cà nhỏ' },
-          { label: '⬅️ Quay lại Ao 1 & Ao 2', x: 1.0, z: -20.5, yaw: Math.atan2(-(-24.5 - 13.5), -(-14.5 - (-23.5))), name: 'Đường ngang về Ngã 3 Ao 1' },
+          { label: '⬆️ Rẽ trái lên Khu cà trung', x: 6.5, z: -38.0, yaw: Math.atan2(-(-10.0 - 6.5), -(-62.0 - (-38.0))), name: 'Đường đi dọc Khu cà trung (cạnh * Cây ổi)', tourIdx: 10 },
+          { label: '➡️ Đi thẳng nhánh Đông', x: 28.0, z: -26.5, yaw: Math.atan2(-(42.5 - 28.0), -(-29.0 - (-26.5))), name: 'Lối ngang phía Đông Khu cà nhỏ', tourIdx: 9 },
+          { label: '⬅️ Quay lại Ao 1 & Ao 2', x: -3.5, z: -19.5, yaw: Math.atan2(-(-24.5 - (-3.5)), -(-14.5 - (-19.5))), name: 'Quay lại ngang Ao 1 & Ao 2', tourIdx: 7 },
         ],
       },
     ];
 
     this.junctionDefs.forEach(j => {
-      const gy = this.getTerrainHeight(j.x, j.z) + 1.15;
+      const gy = this.getTerrainHeight(j.x, j.z) + 1.5;
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(2.2, 2.95, 28),
-        new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.96, side: THREE.DoubleSide })
+        new THREE.RingGeometry(2.3, 3.1, 28),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.98, side: THREE.DoubleSide, depthTest: false })
       );
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(j.x, gy, j.z);
+      ring.renderOrder = 22;
       this.walkWaypointsGroup.add(ring);
 
       j.exits.forEach(ex => {
         const dx = ex.x - j.x;
         const dz = ex.z - j.z;
         const len = Math.hypot(dx, dz) || 1;
-        const ax = j.x + (dx / len) * 5.2;
-        const az = j.z + (dz / len) * 5.2;
-        const ay = this.getTerrainHeight(ax, az) + 1.2;
+        const ax = j.x + (dx / len) * 5.6;
+        const az = j.z + (dz / len) * 5.6;
+        const ay = this.getTerrainHeight(ax, az) + 1.55;
         const ag = new THREE.Group();
         ag.position.set(ax, ay, az);
         ag.rotation.y = ex.yaw;
 
         const aDisc = new THREE.Mesh(
           discGeo,
-          new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.98, side: THREE.DoubleSide, depthTest: false })
         );
-        aDisc.scale.set(1.3, 1, 1.3);
+        aDisc.scale.set(1.35, 1, 1.35);
+        aDisc.renderOrder = 22;
         const aTip = new THREE.Mesh(
           arrowGeo,
-          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1.0, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1.0, side: THREE.DoubleSide, depthTest: false })
         );
-        aTip.scale.set(1.35, 1, 1.35);
-        aTip.position.y = 0.14;
+        aTip.scale.set(1.4, 1, 1.4);
+        aTip.position.y = 0.16;
+        aTip.renderOrder = 23;
         const hitMesh = new THREE.Mesh(
-          new THREE.CylinderGeometry(2.9, 2.9, 2.0, 12),
+          new THREE.CylinderGeometry(3.2, 3.2, 2.4, 12),
           new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false })
         );
-        hitMesh.userData = { type: 'WALK_WP', wp: { x: ex.x, z: ex.z, yaw: ex.yaw, pathName: ex.name } };
+        hitMesh.userData = { type: 'WALK_WP', wp: { x: ex.x, z: ex.z, yaw: ex.yaw, pathName: ex.name, tourIdx: ex.tourIdx } };
         this.walkWaypointMeshes.push(hitMesh);
 
         ag.add(aDisc, aTip, hitMesh);
@@ -1436,6 +1460,26 @@ export class Farm3DEngine {
 
     this.walkWaypointsGroup.visible = this.walkMode;
     this.farmRoot.add(this.walkWaypointsGroup);
+  }
+
+  stepAlongTour(delta = 1) {
+    if (!this.mainTourRoute?.length) return;
+    if (!this.walkMode) {
+      this.walkMode = true;
+      this.viewMode = 'WALK';
+      if (this.walkWaypointsGroup) this.walkWaypointsGroup.visible = true;
+      if (this.controls) this.controls.enabled = false;
+      this.onModeChange('WALK', this.activeRowInfo);
+    }
+    const maxIdx = this.mainTourRoute.length - 1;
+    const nextIdx = Math.max(0, Math.min(maxIdx, (this.tourIndex || 0) + delta));
+    this.tourIndex = nextIdx;
+    const curr = this.mainTourRoute[nextIdx];
+    const lookTarget = this.mainTourRoute[Math.min(maxIdx, nextIdx + (delta >= 0 ? 1 : 0))];
+    const yaw = (curr.x === lookTarget.x && curr.z === lookTarget.z)
+      ? this.walkYaw
+      : Math.atan2(-(lookTarget.x - curr.x), -(lookTarget.z - curr.z));
+    this.moveWalkCameraSmooth(curr.x, curr.z, yaw, -0.02, `${curr.name} (${nextIdx + 1}/${maxIdx + 1})`);
   }
 
   getRowSegmentInPlot(plot, rowNumber) {
@@ -1659,8 +1703,17 @@ export class Farm3DEngine {
       }
       return;
     }
+    if (typeof this.tourIndex === 'number' && this.mainTourRoute?.length) {
+      let best = this.tourIndex;
+      let bestD = Infinity;
+      this.mainTourRoute.forEach((pt, idx) => {
+        const d = Math.hypot(x - pt.x, z - pt.z);
+        if (d < bestD) { bestD = d; best = idx; }
+      });
+      this.tourIndex = best;
+    }
     let nearest = null;
-    let bestD = 13.5;
+    let bestD = 12.0;
     for (const j of this.junctionDefs) {
       const d = Math.hypot(x - j.x, z - j.z);
       if (d < bestD) {
@@ -1985,6 +2038,7 @@ export class Farm3DEngine {
         const wpHits = this.raycaster.intersectObjects(this.walkWaypointMeshes, false);
         if (wpHits.length > 0) {
           const wp = wpHits[0].object.userData.wp;
+          if (typeof wp.tourIdx === 'number') this.tourIndex = wp.tourIdx;
           // Tự động xoay mượt theo hướng nhánh đường mới khi bấm mũi tên (không bị kẹt nhìn vào bờ ao/cây!)
           this.moveWalkCameraSmooth(wp.x, wp.z, wp.yaw, this.walkPitch, wp.pathName);
           return;

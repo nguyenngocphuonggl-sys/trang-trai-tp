@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.0.3';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.0.4';
 
 const CURATED_ICONS = [
   '💧', '⚡', '🧪', '🌱', '🌿', '🍃', '🌾', '🚜',
@@ -1050,6 +1050,14 @@ function bindUiEvents() {
       state.farm3d?.jumpToWalkSpot(btn.dataset.walkSpot);
     });
   });
+  document.getElementById('btn-tour-prev')?.addEventListener('click', () => {
+    setV(btnWalk);
+    state.farm3d?.stepAlongTour(-1);
+  });
+  document.getElementById('btn-tour-next')?.addEventListener('click', () => {
+    setV(btnWalk);
+    state.farm3d?.stepAlongTour(1);
+  });
   document.querySelectorAll('[data-walk-dir]').forEach(btn => {
     btn.addEventListener('click', () => {
       setV(btnWalk);
@@ -1326,7 +1334,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         jBar.querySelectorAll('[data-j-idx]').forEach(btn => {
           btn.addEventListener('click', () => {
             const ex = junction.exits[Number(btn.dataset.jIdx)];
-            if (ex) state.farm3d?.moveWalkCameraSmooth(ex.x, ex.z, ex.yaw, -0.02, ex.name);
+            if (ex) {
+              if (typeof ex.tourIdx === 'number' && state.farm3d) state.farm3d.tourIndex = ex.tourIdx;
+              state.farm3d?.moveWalkCameraSmooth(ex.x, ex.z, ex.yaw, -0.02, ex.name);
+            }
           });
         });
       },

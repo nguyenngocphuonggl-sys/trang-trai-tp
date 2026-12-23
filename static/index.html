@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=6.0.3" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=6.0.4" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -223,8 +223,10 @@
                   <button type="button" class="walk-step-btn" id="nav5d-row-next" title="Hàng tiếp theo">▶</button>
                 </div>
                 <div class="walk-group walk-dpad">
-                  <button type="button" class="walk-move-btn" data-walk-dir="forward" title="Đi tới (W / ↑)">▲ Tiến</button>
-                  <button type="button" class="walk-move-btn" data-walk-dir="back" title="Lùi lại (S / ↓)">▼ Lùi</button>
+                  <button type="button" class="walk-move-btn" id="btn-tour-prev" title="Lùi lại 1 đoạn đường">⏮</button>
+                  <button type="button" class="walk-move-btn" id="btn-tour-next" style="background:rgba(16,185,129,0.28);border-color:var(--emerald-400);" title="Đi tiếp dọc đường (tự động rẽ qua Ngã 3 Ao 1!)">⏭ Đi tiếp đường</button>
+                  <button type="button" class="walk-move-btn" data-walk-dir="forward" title="Đi tới (W / ↑)">▲</button>
+                  <button type="button" class="walk-move-btn" data-walk-dir="back" title="Lùi lại (S / ↓)">▼</button>
                   <button type="button" class="walk-move-btn" data-walk-dir="left" title="Sang trái (A / ←)">◀</button>
                   <button type="button" class="walk-move-btn" data-walk-dir="right" title="Sang phải (D / →)">▶</button>
                 </div>
@@ -1142,6 +1144,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=6.0.3"></script>
+  <script type="module" src="/static/js/app.js?v=6.0.4"></script>
 </body>
 </html>
