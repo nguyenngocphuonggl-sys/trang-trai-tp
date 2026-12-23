@@ -145,8 +145,10 @@ export class Farm3DEngine {
     this.plotBorders = new Map();
     this.plotLabelEls = new Map();
     this.infraLabelEls = [];
+    this.compassLabelEls = [];
     this.gpsMarkerEls = [];
     this.landmarkLabelEls = [];
+    this.compassDialEl = document.getElementById('compass-dial');
 
     this.gpsGroup3D = null;
     this.contourGroup3D = null;
@@ -557,6 +559,7 @@ export class Farm3DEngine {
     });
 
     this.buildGpsHtmlMarkers(vertices27);
+    this.buildCompassHtmlLabels();
 
     if (!this.webglReady) {
       this.exposeState(totalTreeInstances);
@@ -642,20 +645,46 @@ export class Farm3DEngine {
     baseGrid.position.y = -4.2;
     this.farmRoot.add(baseGrid);
 
-    // Mũi tên hướng Bắc trên sườn đồi cao
-    const arrowShape = new THREE.Shape();
-    arrowShape.moveTo(0, 9);
-    arrowShape.lineTo(-5, -5);
-    arrowShape.lineTo(0, -2);
-    arrowShape.lineTo(5, -5);
-    arrowShape.closePath();
-    const arrowMesh = new THREE.Mesh(
-      new THREE.ShapeGeometry(arrowShape),
-      new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide })
+    // Hoa gió la bàn 3D (Bắc - Nam - Đông - Tây) ngay trên sườn đồi góc Đông Bắc
+    const roseGroup = new THREE.Group();
+    const rx = 112, rz = -98;
+    const ry = this.getTerrainHeight(rx, rz) + 1.6;
+    roseGroup.position.set(rx, ry, rz);
+
+    const ringGeo = new THREE.RingGeometry(10.5, 11.8, 32);
+    ringGeo.rotateX(-Math.PI / 2);
+    roseGroup.add(new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.55, side: THREE.DoubleSide })));
+
+    // Mũi tên hướng Bắc (-Z) màu đỏ nổi bật
+    const northShape = new THREE.Shape();
+    northShape.moveTo(0, 12.5);
+    northShape.lineTo(-3.4, 0);
+    northShape.lineTo(3.4, 0);
+    northShape.closePath();
+    const northArrow = new THREE.Mesh(
+      new THREE.ShapeGeometry(northShape),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
     );
-    arrowMesh.rotation.x = -Math.PI / 2;
-    arrowMesh.position.set(108, this.getTerrainHeight(108, -110) + 1.5, -110);
-    this.farmRoot.add(arrowMesh);
+    northArrow.rotation.x = -Math.PI / 2;
+    roseGroup.add(northArrow);
+
+    // Mũi tên hướng Nam (+Z) màu xám sáng
+    const southShape = new THREE.Shape();
+    southShape.moveTo(0, -10.5);
+    southShape.lineTo(-2.6, 0);
+    southShape.lineTo(2.6, 0);
+    southShape.closePath();
+    const southArrow = new THREE.Mesh(
+      new THREE.ShapeGeometry(southShape),
+      new THREE.MeshBasicMaterial({ color: 0x94a3b8, side: THREE.DoubleSide })
+    );
+    southArrow.rotation.x = -Math.PI / 2;
+    roseGroup.add(southArrow);
+
+    // Trục Đông (+X) - Tây (-X)
+    const ewPts = [new THREE.Vector3(-10.5, 0.05, 0), new THREE.Vector3(10.5, 0.05, 0)];
+    roseGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ewPts), new THREE.LineBasicMaterial({ color: 0x34d399 })));
+    this.farmRoot.add(roseGroup);
   }
 
   buildContourLines(activeBoundary) {
@@ -1184,6 +1213,25 @@ export class Farm3DEngine {
     this.infraLabelEls.push({ el, pos3D });
   }
 
+  buildCompassHtmlLabels() {
+    const dirs = [
+      { text: '▲ BẮC', x: -34, z: -138, cls: 'compass-north' },
+      { text: '▼ NAM', x: 2, z: 120, cls: '' },
+      { text: '► ĐÔNG', x: 118, z: -4, cls: '' },
+      { text: '◄ TÂY', x: -136, z: 0, cls: '' },
+    ];
+    dirs.forEach(d => {
+      const el = document.createElement('div');
+      el.className = `label-3d-compass ${d.cls}`.trim();
+      el.textContent = d.text;
+      this.labelsLayer.appendChild(el);
+      this.compassLabelEls.push({
+        el,
+        pos3D: new THREE.Vector3(d.x, this.getTerrainHeight(d.x, d.z) + 5.2, d.z),
+      });
+    });
+  }
+
   clearDynamicGroups() {
     if (this.farmRoot) {
       this.farmRoot.traverse(obj => {
@@ -1200,6 +1248,7 @@ export class Farm3DEngine {
     this.plotBorders.clear();
     this.plotLabelEls.clear();
     this.infraLabelEls = [];
+    this.compassLabelEls = [];
     this.gpsMarkerEls = [];
     this.landmarkLabelEls = [];
     this.waterMeshes = [];
@@ -1253,13 +1302,13 @@ export class Farm3DEngine {
     this.viewMode = mode;
     if (mode === 'TOP') {
       if (this.webglReady) {
-        this.tweenCamera(new THREE.Vector3(-4, 345, 0.2), new THREE.Vector3(-4, 8, -14));
+        this.tweenCamera(new THREE.Vector3(-4, 415, -20), new THREE.Vector3(-4, 8, -26));
       } else {
         this.fbCamera.targetYaw = 0;
         this.fbCamera.targetPitch = 1.56;
-        this.fbCamera.targetZoom = 0.78;
+        this.fbCamera.targetZoom = 0.68;
         this.fbCamera.targetPanX = -4;
-        this.fbCamera.targetPanZ = -18;
+        this.fbCamera.targetPanZ = -20;
       }
     } else if (mode === 'SLOPE') {
       // Mặt cắt ngang sườn đồi từ phía Đông nhìn thẳng sang Tây để thấy rõ độ dốc từ đỉnh Bắc xuống Cổng Nam
@@ -1665,6 +1714,20 @@ export class Farm3DEngine {
     }
     if (this.showGpsMarkers) {
       this.gpsMarkerEls.forEach(({ el, pos3D }) => projectToScreen(pos3D, el));
+    }
+    // Nhãn hướng Đông - Tây - Nam - Bắc luôn hiển thị để định hướng mô hình 3D
+    this.compassLabelEls.forEach(({ el, pos3D }) => projectToScreen(pos3D, el));
+
+    // Xoay đồng bộ La bàn HUD góc dưới trái theo góc xoay camera hiện tại
+    if (!this.compassDialEl) this.compassDialEl = document.getElementById('compass-dial');
+    if (this.compassDialEl) {
+      let deg = 0;
+      if (this.webglReady && this.controls) {
+        deg = (this.controls.getAzimuthalAngle() * 180) / Math.PI;
+      } else {
+        deg = -(this.fbCamera.yaw * 180) / Math.PI;
+      }
+      this.compassDialEl.style.transform = `rotate(${deg.toFixed(1)}deg)`;
     }
   }
 

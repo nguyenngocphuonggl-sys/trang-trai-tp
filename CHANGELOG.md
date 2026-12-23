@@ -4,6 +4,15 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v5.6.0] - 2026-12-23 (`2027_01`)
+### Bổ Sung Hướng Đông • Tây • Nam • Bắc & La Bàn Xoay Đồng Bộ Trên Mô Hình 3D
+- **4 nhãn định hướng trên mô hình 3D (`▲ BẮC`, `▼ NAM`, `► ĐÔNG`, `◄ TÂY`):** Đặt bao quanh ranh trang trại (hướng Bắc `-Z` nổi bật màu đỏ), **luôn hiển thị** kể cả khi bạn tắt **`Nhãn lô đất`**.
+- **Hoa gió la bàn 3D trên sườn đồi Đông Bắc:** Nâng cấp mũi tên xanh đơn lẻ cũ thành hoa gió 3D có mũi tên Bắc đỏ, Nam xám sáng và trục Đông–Tây xanh ngọc.
+- **La bàn HUD xoay thời gian thực (`#hud-compass`, góc dưới trái):** Đồng bộ góc xoay camera ở cả chế độ WebGL 3D lẫn 2.5D dự phòng (`B:Bắc • N:Nam • Đ:Đông • T:Tây`), hỗ trợ cả nền Sáng/Tối và Mobile. **Bấm vào la bàn** để tự căn thẳng hướng Bắc lên trên (`TOP`).
+- **Tối ưu góc nhìn `TOP` (`Trên cao 2D/GPS`):** Lùi camera hợp lý để cả 4 nhãn `BẮC`, `NAM`, `ĐÔNG`, `TÂY` đều nằm trọn trong khung hình, không chạm HUD hay mép dưới.
+
+---
+
 ## [v5.5.3] - 2026-12-23 (`2027_01`)
 ### Sửa Lỗi Cài Đặt Máy Mới (`BuildBackendWarning` / Hỏng `pip`) & Cải Tiến Bộ Script `.bat`
 - **Khắc phục triệt để lỗi `pip` bị hỏng trên máy mới ([cai_dat_lan_dau.bat](cai_dat_lan_dau.bat)):**

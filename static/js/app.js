@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=5.3';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=5.8';
 
 const CURATED_ICONS = [
   '💧', '⚡', '🧪', '🌱', '🌿', '🍃', '🌾', '🚜',
@@ -984,6 +984,11 @@ function bindUiEvents() {
   btnIso.addEventListener('click', () => { setV(btnIso); state.farm3d?.setViewMode('DEFAULT'); });
   btnSlope?.addEventListener('click', () => { setV(btnSlope); state.farm3d?.setViewMode('SLOPE'); });
   btnTop.addEventListener('click', () => { setV(btnTop); state.farm3d?.setViewMode('TOP'); });
+  document.getElementById('hud-compass')?.addEventListener('click', () => {
+    setV(btnTop);
+    state.farm3d?.setViewMode('TOP');
+    showToast('Đã căn thẳng hướng Bắc lên trên (2D/GPS).');
+  });
   document.getElementById('btn-toggle-contours')?.addEventListener('click', (e) => { const n = !state.farm3d.showContours; state.farm3d.setContoursVisible(n); e.currentTarget.classList.toggle('active', n); });
   document.getElementById('btn-toggle-gps')?.addEventListener('click', (e) => { const n = !state.farm3d.showGpsMarkers; state.farm3d.setGpsMarkersVisible(n); e.currentTarget.classList.toggle('active', n); });
   document.getElementById('btn-toggle-labels')?.addEventListener('click', (e) => { const n = !state.farm3d.showPlotLabels; state.farm3d.setPlotLabelsVisible(n); e.currentTarget.classList.toggle('active', n); });
