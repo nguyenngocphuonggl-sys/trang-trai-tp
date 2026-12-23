@@ -4,6 +4,19 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.0.0] - 2026-12-23 (`2027_01`)
+### Nâng Cấp Bản Đồ Lên 5D (Địa Hình Google Maps • Street View Dọc Đường • Đi Tới Từng Hàng Cây)
+- **Lớp `🗺️ Địa hình Google` (mặc định bật, [farm3d.js](static/js/farm3d.js)):** Tạo texture đất đỏ Bazan Đắk Nông có rãnh luống theo đúng hướng hàng cây, sườn đồi cây xanh có độ cao thực tế và đường sỏi/đất nện (chuyển đổi 1 chạm về lớp màu trạng thái khu đất; giải phóng sạch `dynamicTextures` chống rò rỉ VRAM).
+- **Chế độ `🚶 Đi dạo 5D` (Street View):**
+  - Mũi tên dẫn đường phát sáng dọc **4 tuyến đường nội bộ** — bấm vào mũi tên trên đường để di chuyển từng bước giống Google Maps Street View.
+  - Kéo chuột / 1 ngón nhìn **360°**, lăn chuột phóng to/thu nhỏ, đi bằng phím **`W/A/S/D` / mũi tên** hoặc cụm nút **`▲ Tiến / ▼ Lùi / ◀ / ▶`**.
+  - Nút nhảy nhanh tới **`🚪 Cổng chính`**, **`🌴 Hàng cau`**, **`💧 Ao 1 & Ao 2`**, **`⛰️ Khu cà trung`**, **`☕ Khu cà nhỏ`**, hiển thị live **cao độ & độ dốc**.
+- **Chế độ `🌳 Tới hàng cây` (66 hàng):** Chọn khu và hàng (`Hàng 1..N` hoặc `◀ / ▶`), camera bay thấp dọc lối đi giữa hàng, **phát sáng dải hành lang hàng cây** kèm nhãn số lượng cây thực tế từ SQLite (`☕ cà phê • 🌶️ tiêu • 🌳 sầu riêng • 🌴 cau • 🍊 khác`). Thêm nút **`🚶`** ngay trong từng dòng của bảng sửa hàng cây (`#modal-rows`).
+- **Giữ duy nhất 1 la bàn góc dưới trái (`#hud-compass`)** đồng bộ theo hướng nhìn thực của camera (`camera.getWorldDirection()`).
+- Thanh công cụ HUD 3D/5D gọn trên **1 dòng** ở độ phân giải `1440×900`, tối ưu vị trí thanh `#walk-5d-panel` trên cả Desktop & Mobile.
+
+---
+
 ## [v5.6.4] - 2026-12-23 (`2027_01`)
 ### Tinh Gọn La Bàn: Chỉ Giữ Duy Nhất 1 La Bàn Góc Dưới Trái
 - **Gỡ bỏ hoàn toàn** hoa gió 3D (kèm 4 Sprite chữ trên sườn đồi Đông Bắc) và 4 nhãn nổi `▲ BẮC / ▼ NAM / ► ĐÔNG / ◄ TÂY` quanh ranh bản đồ ([farm3d.js](static/js/farm3d.js), [styles.css](static/css/styles.css)).

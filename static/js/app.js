@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=5.6.4';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.0.1';
 
 const CURATED_ICONS = [
   '💧', '⚡', '🧪', '🌱', '🌿', '🍃', '🌾', '🚜',
@@ -149,7 +149,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '5.6.3' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.0' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -268,7 +268,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = 'v5.6.4';
+  if (verLabel) verLabel.textContent = 'v6.0 (5D)';
   if (verSub) verSub.textContent = `${snapshots.length} bản lưu`;
   const catBadge = document.getElementById('badge-categories-count');
   if (catBadge) catBadge.textContent = String((categories || []).length);
@@ -389,6 +389,29 @@ function populateFormSelects() {
     supEl.innerHTML = `<option value="">-- Không dùng vật tư kho --</option>` +
       supplies.map(s => `<option value="${s.id}">${s.name} (Tồn: ${fmtNum(s.stock_quantity)} ${s.unit})</option>`).join('');
   }
+
+  // Bộ chọn Khu & Hàng cây cho bản đồ 5D Street View
+  const navPlotEl = document.getElementById('nav5d-plot');
+  if (navPlotEl && plots.length) {
+    const prevPlot = navPlotEl.value || plots[0].id;
+    navPlotEl.innerHTML = plots.map(p => `<option value="${p.id}">${p.code} (${p.row_count || (p.plot_rows || []).length} hàng)</option>`).join('');
+    if ([...navPlotEl.options].some(o => o.value === prevPlot)) navPlotEl.value = prevPlot;
+    syncNav5dRowOptions(navPlotEl.value);
+  }
+}
+
+function syncNav5dRowOptions(plotId, keepRow = null) {
+  const rowEl = document.getElementById('nav5d-row');
+  if (!rowEl) return;
+  const plot = (state.data?.plots || []).find(p => p.id === plotId);
+  const total = Math.max(1, Number(plot?.row_count || (plot?.plot_rows || []).length || 1));
+  const cur = keepRow !== null ? Number(keepRow) : (Number(rowEl.value) || 1);
+  const rows = [];
+  for (let r = 1; r <= total; r++) {
+    rows.push(`<option value="${r}">Hàng ${r}/${total}</option>`);
+  }
+  rowEl.innerHTML = rows.join('');
+  rowEl.value = String(Math.max(1, Math.min(total, cur)));
 }
 
 function renderHudPlotPills() {
@@ -506,6 +529,7 @@ function renderRowsEditorModalContent(plotId) {
       <td>${makeQtyControl('other_fruit_count', rw.other_fruit_count, rw.id)}</td>
       <td><input type="text" class="form-control" data-row-note="${rw.id}" value="${(rw.note || '').replace(/"/g, '&quot;')}" style="padding:3px 6px;font-size:12px;min-width:120px;" /></td>
       <td style="white-space:nowrap;">
+        <button class="btn btn-secondary btn-sm" data-walk-row="${rw.row_number}" title="Đi tới hàng này trên bản đồ 5D">🚶</button>
         <button class="btn btn-primary btn-sm" data-save-row="${rw.id}">💾</button>
         <button class="btn btn-danger btn-sm" data-del-row="${rw.id}">✕</button>
       </td>
@@ -522,6 +546,16 @@ function renderRowsEditorModalContent(plotId) {
       }
     });
   });
+  tbody.querySelectorAll('[data-walk-row]').forEach(btn => btn.addEventListener('click', () => {
+    const rowNo = Number(btn.dataset.walkRow || 1);
+    closeModal('modal-rows');
+    state.activeRowsPlotId = null;
+    switchTab('tab-overview');
+    const navPlot = document.getElementById('nav5d-plot');
+    if (navPlot) navPlot.value = plotId;
+    syncNav5dRowOptions(plotId, rowNo);
+    setTimeout(() => state.farm3d?.goToTreeRow(plotId, rowNo), 80);
+  }));
   tbody.querySelectorAll('[data-save-row]').forEach(btn => btn.addEventListener('click', () => saveRowChanges(Number(btn.dataset.saveRow), tbody)));
   tbody.querySelectorAll('[data-del-row]').forEach(btn => btn.addEventListener('click', async () => {
     const res = await apiCall(`/api/rows/${btn.dataset.delRow}`, 'DELETE');
@@ -976,14 +1010,84 @@ function bindUiEvents() {
   document.getElementById('expense-filter-scope').addEventListener('change', (e) => { state.expenseScopeFilter = e.target.value; renderCostTab(); });
   document.getElementById('care-filter-plot').addEventListener('change', (e) => { state.carePlotFilter = e.target.value; renderCostTab(); });
 
-  // 3D Toolbar
+  // 3D / 5D Toolbar
   const btnIso = document.getElementById('btn-view-iso');
+  const btnWalk = document.getElementById('btn-view-walk');
+  const btnRows = document.getElementById('btn-view-rows');
   const btnSlope = document.getElementById('btn-view-slope');
   const btnTop = document.getElementById('btn-view-top');
-  const setV = (el) => [btnIso, btnSlope, btnTop].forEach(b => b?.classList.toggle('active', b === el));
+  const btnTerrain = document.getElementById('btn-toggle-terrain');
+  const setV = (el) => [btnIso, btnWalk, btnRows, btnSlope, btnTop].forEach(b => b?.classList.toggle('active', b === el));
   btnIso.addEventListener('click', () => { setV(btnIso); state.farm3d?.setViewMode('DEFAULT'); });
   btnSlope?.addEventListener('click', () => { setV(btnSlope); state.farm3d?.setViewMode('SLOPE'); });
   btnTop.addEventListener('click', () => { setV(btnTop); state.farm3d?.setViewMode('TOP'); });
+  btnWalk?.addEventListener('click', () => {
+    setV(btnWalk);
+    state.farm3d?.selectPlot(null);
+    state.farm3d?.startWalkMode('GATE');
+    showToast('Chế độ Street View 5D: kéo chuột nhìn 360°, bấm mũi tên xanh trên đường hoặc phím W/A/S/D!');
+  });
+  btnRows?.addEventListener('click', () => {
+    setV(btnRows);
+    state.farm3d?.selectPlot(null);
+    const pId = document.getElementById('nav5d-plot')?.value || (state.data?.plots?.[0]?.id);
+    const rNo = Number(document.getElementById('nav5d-row')?.value || 1);
+    if (pId) state.farm3d?.goToTreeRow(pId, rNo);
+  });
+  btnTerrain?.addEventListener('click', (e) => {
+    const n = !state.farm3d.useGoogleTerrain;
+    state.farm3d.setGoogleTerrainMode(n);
+    e.currentTarget.classList.toggle('active', n);
+    showToast(n ? 'Đã bật lớp Địa hình Google Maps (đất đỏ Bazan).' : 'Đã chuyển về lớp màu trạng thái khu đất.');
+  });
+  document.getElementById('btn-exit-5d')?.addEventListener('click', () => {
+    setV(btnIso);
+    state.farm3d?.stopWalkMode(true);
+  });
+  document.querySelectorAll('[data-walk-spot]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setV(btnWalk);
+      state.farm3d?.jumpToWalkSpot(btn.dataset.walkSpot);
+    });
+  });
+  document.querySelectorAll('[data-walk-dir]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setV(btnWalk);
+      state.farm3d?.stepWalk(btn.dataset.walkDir, 7.0);
+    });
+  });
+  document.getElementById('nav5d-plot')?.addEventListener('change', (e) => {
+    syncNav5dRowOptions(e.target.value, 1);
+    setV(btnRows);
+    state.farm3d?.goToTreeRow(e.target.value, 1);
+  });
+  document.getElementById('nav5d-row')?.addEventListener('change', (e) => {
+    const pId = document.getElementById('nav5d-plot')?.value;
+    if (pId) {
+      setV(btnRows);
+      state.farm3d?.goToTreeRow(pId, Number(e.target.value || 1));
+    }
+  });
+  document.getElementById('nav5d-row-prev')?.addEventListener('click', () => {
+    const rowEl = document.getElementById('nav5d-row');
+    const pId = document.getElementById('nav5d-plot')?.value;
+    if (rowEl && pId) {
+      const next = Math.max(1, Number(rowEl.value || 1) - 1);
+      rowEl.value = String(next);
+      setV(btnRows);
+      state.farm3d?.goToTreeRow(pId, next);
+    }
+  });
+  document.getElementById('nav5d-row-next')?.addEventListener('click', () => {
+    const rowEl = document.getElementById('nav5d-row');
+    const pId = document.getElementById('nav5d-plot')?.value;
+    if (rowEl && pId) {
+      const next = Math.min(rowEl.options.length || 1, Number(rowEl.value || 1) + 1);
+      rowEl.value = String(next);
+      setV(btnRows);
+      state.farm3d?.goToTreeRow(pId, next);
+    }
+  });
   document.getElementById('hud-compass')?.addEventListener('click', () => {
     setV(btnTop);
     state.farm3d?.setViewMode('TOP');
@@ -1194,7 +1298,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   state.farm3d = new Farm3DEngine(
     document.getElementById('farm-3d-container'),
     document.getElementById('labels-3d-layer'),
-    { onSelectPlot: (p) => renderPlotInspectorDrawer(p) }
+    {
+      onSelectPlot: (p) => renderPlotInspectorDrawer(p),
+      onWalkMeta: (txt) => {
+        const el = document.getElementById('walk-5d-meta');
+        if (el) el.textContent = txt;
+      },
+      onModeChange: (mode) => {
+        const panel = document.getElementById('walk-5d-panel');
+        const badge = document.getElementById('walk-5d-status');
+        if (panel) panel.style.display = (mode === 'WALK' || mode === 'ROW') ? 'flex' : 'none';
+        if (badge) badge.textContent = mode === 'ROW' ? '🌳 Đang xem hàng cây' : '🚶 Street View 5D';
+      },
+    }
   );
   applyTheme();
   bindUiEvents();

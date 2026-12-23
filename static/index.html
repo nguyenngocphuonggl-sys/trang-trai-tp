@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=5.6.4" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=6.0.1" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -76,7 +76,7 @@
 
       <div class="sidebar-footer">
         <button class="version-pill-btn" id="btn-sidebar-version" title="Xem lịch sử phiên bản & bản sao lưu">
-          <span>🔖 <strong id="sidebar-version-label">v5.6.4</strong></span>
+          <span>🔖 <strong id="sidebar-version-label">v6.0 (5D)</strong></span>
           <span id="sidebar-version-sub" style="font-size:10.5px;opacity:0.8;">Bản mới nhất</span>
         </button>
       </div>
@@ -184,17 +184,50 @@
           <div class="stage-3d-wrapper">
             <div class="hud-top-left">
               <div class="hud-toolbar">
-                <button class="hud-btn active" id="btn-view-iso">🧊 Góc nghiêng đồi 3D</button>
-                <button class="hud-btn" id="btn-view-slope">⛰️ Mặt cắt dốc đồi</button>
-                <button class="hud-btn" id="btn-view-top">🛰️ Trên cao (2D/GPS)</button>
-                <button class="hud-btn active" id="btn-toggle-contours">📐 Đường đồng mức</button>
-                <button class="hud-btn" id="btn-toggle-gps">📍 27 Mốc đo GPS</button>
-                <button class="hud-btn active" id="btn-toggle-labels">🏷️ Nhãn lô đất</button>
+                <button class="hud-btn active" id="btn-view-iso">🧊 Góc nghiêng 3D</button>
+                <button class="hud-btn" id="btn-view-walk">🚶 Đi dạo 5D</button>
+                <button class="hud-btn" id="btn-view-rows">🌳 Tới hàng cây</button>
+                <button class="hud-btn" id="btn-view-slope">⛰️ Mặt cắt dốc</button>
+                <button class="hud-btn" id="btn-view-top">🛰️ Trên cao</button>
+                <button class="hud-btn active" id="btn-toggle-terrain">🗺️ Địa hình Google</button>
+                <button class="hud-btn active" id="btn-toggle-contours">📐 Đồng mức</button>
+                <button class="hud-btn" id="btn-toggle-gps">📍 27 Mốc GPS</button>
+                <button class="hud-btn active" id="btn-toggle-labels">🏷️ Nhãn lô</button>
               </div>
             </div>
 
             <div id="farm-3d-container">
               <div id="labels-3d-layer"></div>
+            </div>
+
+            <!-- 5D Street View & Tree Row Navigator Bar (chỉ hiện khi bấm "Đi dạo 5D" hoặc "Tới hàng cây") -->
+            <div class="walk-5d-panel" id="walk-5d-panel" style="display:none;">
+              <div class="walk-5d-top">
+                <span class="walk-5d-badge" id="walk-5d-status">🚶 Street View 5D</span>
+                <span class="walk-5d-meta" id="walk-5d-meta">684m • Dốc 11.5% • Kéo chuột nhìn 360° • Bấm mũi tên trên đường để đi</span>
+                <button type="button" class="walk-exit-btn" id="btn-exit-5d" title="Quay về góc nhìn toàn cảnh 3D">✕ Thoát 5D</button>
+              </div>
+              <div class="walk-5d-controls">
+                <div class="walk-group">
+                  <button type="button" class="walk-chip" data-walk-spot="GATE">🚪 Cổng chính</button>
+                  <button type="button" class="walk-chip" data-walk-spot="ARECA">🌴 Hàng cau</button>
+                  <button type="button" class="walk-chip" data-walk-spot="PONDS">💧 Ao 1 &amp; Ao 2</button>
+                  <button type="button" class="walk-chip" data-walk-spot="TRUNG">⛰️ Khu cà trung</button>
+                  <button type="button" class="walk-chip" data-walk-spot="NHO">☕ Khu cà nhỏ</button>
+                </div>
+                <div class="walk-group walk-row-picker">
+                  <select id="nav5d-plot" class="walk-select" title="Chọn khu cà"></select>
+                  <button type="button" class="walk-step-btn" id="nav5d-row-prev" title="Hàng trước">◀</button>
+                  <select id="nav5d-row" class="walk-select" title="Chọn số hàng cây"></select>
+                  <button type="button" class="walk-step-btn" id="nav5d-row-next" title="Hàng tiếp theo">▶</button>
+                </div>
+                <div class="walk-group walk-dpad">
+                  <button type="button" class="walk-move-btn" data-walk-dir="forward" title="Đi tới (W / ↑)">▲ Tiến</button>
+                  <button type="button" class="walk-move-btn" data-walk-dir="back" title="Lùi lại (S / ↓)">▼ Lùi</button>
+                  <button type="button" class="walk-move-btn" data-walk-dir="left" title="Sang trái (A / ←)">◀</button>
+                  <button type="button" class="walk-move-btn" data-walk-dir="right" title="Sang phải (D / →)">▶</button>
+                </div>
+              </div>
             </div>
 
             <!-- Live Rotating Compass Widget (Đông - Tây - Nam - Bắc) -->
@@ -1108,6 +1141,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=5.6.4"></script>
+  <script type="module" src="/static/js/app.js?v=6.0.1"></script>
 </body>
 </html>

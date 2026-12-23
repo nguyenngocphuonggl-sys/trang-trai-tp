@@ -536,18 +536,23 @@ html, body {
 
 .hud-toolbar {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  gap: 4px;
   background: rgba(8, 22, 17, 0.85);
   backdrop-filter: blur(8px);
-  padding: 6px;
+  padding: 5px;
   border-radius: 10px;
   border: 1px solid var(--border-subtle);
+  max-width: calc(100vw - var(--sidebar-width) - 70px);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .hud-btn {
-  padding: 6px 11px;
+  padding: 5px 9px;
   border-radius: 7px;
+  white-space: nowrap;
+  flex-shrink: 0;
   border: 1px solid transparent;
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-secondary);
@@ -1975,4 +1980,165 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   color: #0f2e22;
   border-color: rgba(16, 120, 80, 0.28);
   box-shadow: 0 8px 22px rgba(15, 46, 34, 0.14);
+}
+
+/* ==========================================================================
+   V6.0 — BẢN ĐỒ 5D STREET VIEW & ĐI TỚI TỪNG HÀNG CÂY
+   ========================================================================== */
+
+.walk-5d-panel {
+  position: absolute;
+  bottom: 14px;
+  left: 126px;
+  right: 14px;
+  z-index: 14;
+  max-width: 960px;
+  margin: 0 auto;
+  background: rgba(10, 26, 20, 0.92);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  border-radius: 14px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+}
+
+[data-theme="light"] .walk-5d-panel {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(16, 140, 95, 0.42);
+  box-shadow: 0 10px 26px rgba(15, 46, 34, 0.16);
+}
+
+.walk-5d-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.walk-5d-badge {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: rgba(16, 185, 129, 0.22);
+  color: var(--emerald-400);
+  white-space: nowrap;
+}
+
+[data-theme="light"] .walk-5d-badge {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.walk-5d-meta {
+  flex: 1 1 auto;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  min-width: 140px;
+}
+
+.walk-exit-btn {
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+[data-theme="light"] .walk-exit-btn {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.walk-5d-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.walk-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.walk-chip,
+.walk-move-btn,
+.walk-step-btn {
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s;
+}
+
+.walk-chip:hover,
+.walk-move-btn:hover,
+.walk-step-btn:hover {
+  border-color: var(--emerald-400);
+  background: rgba(16, 185, 129, 0.18);
+}
+
+.walk-select {
+  padding: 4px 7px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  max-width: 155px;
+}
+
+.label-3d-row-active {
+  position: absolute;
+  transform: translate(-50%, -120%);
+  pointer-events: none;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: rgba(6, 78, 59, 0.94);
+  border: 1.5px solid #34d399;
+  color: #ecfdf5;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  z-index: 9;
+}
+
+@media (max-width: 900px) {
+  .walk-5d-panel {
+    left: 8px;
+    right: 8px;
+    bottom: 76px;
+    padding: 8px 9px;
+  }
+  .walk-5d-controls {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .walk-5d-controls::-webkit-scrollbar {
+    display: none;
+  }
+  .walk-group {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
 }

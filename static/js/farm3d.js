@@ -89,12 +89,14 @@ function buildSlopedPolygonGeometry(polyXZ, heightFn, gridStep = 4.0, yOffset = 
   }
 
   const positions = [];
+  const uvs = [];
   const pushTri = (ax, az, bx, bz, cx, cz) => {
     positions.push(
       ax, heightFn(ax, az) + yOffset, az,
       bx, heightFn(bx, bz) + yOffset, bz,
       cx, heightFn(cx, cz) + yOffset, cz
     );
+    uvs.push(ax * 0.06, az * 0.06, bx * 0.06, bz * 0.06, cx * 0.06, cz * 0.06);
   };
 
   for (let x = minX; x < maxX; x += gridStep) {
@@ -113,6 +115,7 @@ function buildSlopedPolygonGeometry(polyXZ, heightFn, gridStep = 4.0, yOffset = 
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.computeVertexNormals();
   return geo;
 }
@@ -160,7 +163,28 @@ export class Farm3DEngine {
     this.showGpsMarkers = false;
     this.showPlotLabels = true;
     this.showContours = true;
+    this.useGoogleTerrain = true;
     this.viewMode = 'DEFAULT';
+
+    // 5D Street View & Row Navigation state
+    this.walkMode = false;
+    this.walkPos = new THREE.Vector3(-1.0, 4.0, 62.0);
+    this.walkYaw = 0.25;
+    this.walkPitch = -0.05;
+    this.walkLooking = false;
+    this.walkLastPtr = { x: 0, y: 0 };
+    this.walkAnim = null;
+    this.walkWaypoints = [];
+    this.walkWaypointMeshes = [];
+    this.walkWaypointsGroup = null;
+    this.walkKeys = {};
+    this.activeRowInfo = null;
+    this.rowHighlightGroup = null;
+    this.rowLabelEl = null;
+    this.dynamicTextures = [];
+    this.onWalkMeta = callbacks.onWalkMeta || (() => {});
+    this.onModeChange = callbacks.onModeChange || (() => {});
+    this._dirVec = new THREE.Vector3();
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
@@ -599,7 +623,92 @@ export class Farm3DEngine {
     // 9. Cọc mốc GPS 1..27 bám sườn đồi
     this.buildGpsSurvey3D(vertices27);
 
+    // 10. Điểm mũi tên đi bộ 5D Street View dọc 4 tuyến đường nội bộ
+    this.buildWalkWaypoints3D(paths);
+
+    // 11. Nếu đang chọn 1 hàng cây cụ thể thì vẽ lại dải highlight
+    if (this.activeRowInfo) {
+      this.highlightTreeRow3D(this.activeRowInfo.plotId, this.activeRowInfo.rowNumber);
+    }
+
     this.exposeState(totalTreeInstances);
+  }
+
+  createHillsideTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 256;
+    cv.height = 256;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#2d4a2d';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 900; i++) {
+      const x = (Math.sin(i * 12.9898) * 43758.5453) % 1;
+      const y = (Math.sin(i * 78.233) * 43758.5453) % 1;
+      const px = Math.abs(x) * 256;
+      const py = Math.abs(y) * 256;
+      const r = 3 + (i % 9);
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(62, 102, 52, 0.28)' : (i % 3 === 1 ? 'rgba(30, 56, 30, 0.32)' : 'rgba(94, 128, 64, 0.16)');
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 6);
+    this.dynamicTextures.push(tex);
+    return tex;
+  }
+
+  createBasaltSoilTexture(horizontal = true) {
+    const cv = document.createElement('canvas');
+    cv.width = 256;
+    cv.height = 256;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#6c3e26';
+    ctx.fillRect(0, 0, 256, 256);
+    // Rãnh luống canh tác cà phê đất đỏ Bazan Đắk Nông
+    ctx.fillStyle = 'rgba(48, 25, 14, 0.35)';
+    for (let k = 0; k < 256; k += 24) {
+      if (horizontal) ctx.fillRect(0, k, 256, 7);
+      else ctx.fillRect(k, 0, 7, 256);
+    }
+    for (let i = 0; i < 650; i++) {
+      const px = Math.abs(Math.sin(i * 45.23) * 43758.54) % 256;
+      const py = Math.abs(Math.cos(i * 19.77) * 43758.54) % 256;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(138, 86, 56, 0.26)' : 'rgba(72, 92, 42, 0.18)';
+      ctx.beginPath();
+      ctx.arc(px, py, 2 + (i % 5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    this.dynamicTextures.push(tex);
+    return tex;
+  }
+
+  createGravelRoadTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 128;
+    cv.height = 128;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#8b6344';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = 'rgba(68, 46, 30, 0.32)';
+    ctx.fillRect(22, 0, 22, 128);
+    ctx.fillRect(84, 0, 22, 128);
+    for (let i = 0; i < 240; i++) {
+      const px = Math.abs(Math.sin(i * 31.7) * 9999) % 128;
+      const py = Math.abs(Math.cos(i * 17.3) * 9999) % 128;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(210, 180, 145, 0.22)' : 'rgba(60, 38, 24, 0.22)';
+      ctx.fillRect(px, py, 2.5, 2.5);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    this.dynamicTextures.push(tex);
+    return tex;
   }
 
   buildSurroundingHillTerrain() {
@@ -610,9 +719,9 @@ export class Farm3DEngine {
 
     const pos = geo.attributes.position;
     const colors = [];
-    const colLow = new THREE.Color(0x0c2419);   // Thung lũng chân dốc phía Nam
-    const colMid = new THREE.Color(0x143322);   // Sườn đồi trung
-    const colHigh = new THREE.Color(0x1f472e);  // Gần đỉnh đồi Bắc
+    const colLow = new THREE.Color(this.useGoogleTerrain ? 0x355e3b : 0x0c2419);   // Thung lũng chân dốc phía Nam
+    const colMid = new THREE.Color(this.useGoogleTerrain ? 0x4b7444 : 0x143322);   // Sườn đồi trung
+    const colHigh = new THREE.Color(this.useGoogleTerrain ? 0x628c52 : 0x1f472e);  // Gần đỉnh đồi Bắc
 
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
@@ -632,6 +741,7 @@ export class Farm3DEngine {
 
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
+      map: this.useGoogleTerrain ? this.createHillsideTexture() : null,
       roughness: 0.94,
       metalness: 0.02,
       wireframe: false,
@@ -725,11 +835,22 @@ export class Farm3DEngine {
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    const roadUvs = [];
+    for (let i = 0; i < sampled.length; i++) {
+      roadUvs.push(0, i * 0.28, 1, i * 0.28);
+    }
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(roadUvs, 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
+    const isInternalDirt = colorHex === 0x7c5339;
     const mesh = new THREE.Mesh(
       geo,
-      new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.85, side: THREE.DoubleSide })
+      new THREE.MeshStandardMaterial({
+        color: isInternalDirt && this.useGoogleTerrain ? 0xffffff : colorHex,
+        map: isInternalDirt && this.useGoogleTerrain ? this.createGravelRoadTexture() : null,
+        roughness: 0.88,
+        side: THREE.DoubleSide,
+      })
     );
     this.farmRoot.add(mesh);
 
@@ -830,11 +951,14 @@ export class Farm3DEngine {
 
     const style = STATUS_STYLE[plot.status] || STATUS_STYLE.HEALTHY;
     const plotGeo = buildSlopedPolygonGeometry(poly, (x, z) => this.getTerrainHeight(x, z), 3.6, 0.28);
+    const isHorizontal = (plot.row_orientation || 'HORIZONTAL') === 'HORIZONTAL';
+    const soilTex = this.useGoogleTerrain ? this.createBasaltSoilTexture(isHorizontal) : null;
     const plotMat = new THREE.MeshStandardMaterial({
-      color: style.surface,
-      emissive: style.emissive,
-      roughness: 0.84,
-      metalness: 0.04,
+      color: this.useGoogleTerrain ? 0xffffff : style.surface,
+      map: soilTex,
+      emissive: this.useGoogleTerrain ? 0x1a0e07 : style.emissive,
+      roughness: 0.9,
+      metalness: 0.02,
       side: THREE.DoubleSide,
     });
 
@@ -1171,6 +1295,338 @@ export class Farm3DEngine {
     this.infraLabelEls.push({ el, pos3D });
   }
 
+  buildWalkWaypoints3D(paths) {
+    this.walkWaypoints = [];
+    this.walkWaypointMeshes = [];
+    this.walkWaypointsGroup = new THREE.Group();
+
+    const makeArrowGeo = () => {
+      const s = new THREE.Shape();
+      s.moveTo(0, 1.35);
+      s.lineTo(-1.05, -0.75);
+      s.lineTo(0, -0.2);
+      s.lineTo(1.05, -0.75);
+      s.closePath();
+      const g = new THREE.ShapeGeometry(s);
+      g.rotateX(-Math.PI / 2);
+      return g;
+    };
+    const arrowGeo = makeArrowGeo();
+    const discGeo = new THREE.RingGeometry(1.5, 2.05, 24);
+    discGeo.rotateX(-Math.PI / 2);
+
+    paths.forEach(path => {
+      const pts = path.points_xz || [];
+      if (pts.length < 2) return;
+      const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+      const totalLen = curve.getLength();
+      const steps = Math.max(2, Math.floor(totalLen / 13.5));
+
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const p = curve.getPoint(t);
+        const tangent = curve.getTangent(t).normalize();
+        const yaw = Math.atan2(-tangent.x, -tangent.z);
+        const gy = this.getTerrainHeight(p.x, p.z) + 1.05;
+
+        const wp = { x: p.x, z: p.z, yaw, pathName: path.name || 'Lối đi nội bộ', pathId: path.id };
+        this.walkWaypoints.push(wp);
+
+        const g = new THREE.Group();
+        g.position.set(p.x, gy, p.z);
+        g.rotation.y = yaw;
+
+        const disc = new THREE.Mesh(
+          discGeo,
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
+        );
+        disc.scale.set(1.25, 1, 1.25);
+        const arrow = new THREE.Mesh(
+          arrowGeo,
+          new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.98, side: THREE.DoubleSide })
+        );
+        arrow.scale.set(1.25, 1, 1.25);
+        arrow.position.y = 0.12;
+        const hitMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.3, 2.3, 1.0, 12),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false })
+        );
+        hitMesh.userData = { type: 'WALK_WP', wp };
+        this.walkWaypointMeshes.push(hitMesh);
+
+        g.add(disc, arrow, hitMesh);
+        this.walkWaypointsGroup.add(g);
+      }
+    });
+
+    this.walkWaypointsGroup.visible = this.walkMode;
+    this.farmRoot.add(this.walkWaypointsGroup);
+  }
+
+  getRowSegmentInPlot(plot, rowNumber) {
+    const poly = plot?.polygon_xz || [];
+    if (poly.length < 3) return null;
+    const totalRows = Math.max(1, Number(plot.row_count || (plot.plot_rows || []).length || 1));
+    const clampedRow = Math.max(1, Math.min(totalRows, Number(rowNumber || 1)));
+    const isHorizontal = (plot.row_orientation || 'HORIZONTAL') === 'HORIZONTAL';
+
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const [x, z] of poly) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    }
+
+    const t = totalRows === 1 ? 0.5 : (clampedRow - 0.5) / totalRows;
+    const targetVal = isHorizontal
+      ? minZ + (maxZ - minZ) * (0.06 + t * 0.88)
+      : minX + (maxX - minX) * (0.06 + t * 0.88);
+
+    // Tìm 2 giao điểm biên đa giác để đặt dải hành lang hàng cây đúng sát bên trong lô
+    const cuts = [];
+    for (let i = 0; i < poly.length; i++) {
+      const [x1, z1] = poly[i];
+      const [x2, z2] = poly[(i + 1) % poly.length];
+      if (isHorizontal) {
+        if ((z1 <= targetVal && z2 > targetVal) || (z2 <= targetVal && z1 > targetVal)) {
+          const frac = (targetVal - z1) / ((z2 - z1) || 1e-9);
+          cuts.push(x1 + frac * (x2 - x1));
+        }
+      } else {
+        if ((x1 <= targetVal && x2 > targetVal) || (x2 <= targetVal && x1 > targetVal)) {
+          const frac = (targetVal - x1) / ((x2 - x1) || 1e-9);
+          cuts.push(z1 + frac * (z2 - z1));
+        }
+      }
+    }
+    cuts.sort((a, b) => a - b);
+    let a = cuts.length >= 2 ? cuts[0] : (isHorizontal ? minX + 4 : minZ + 4);
+    let b = cuts.length >= 2 ? cuts[cuts.length - 1] : (isHorizontal ? maxX - 4 : maxZ - 4);
+    if (b - a > 8) { a += 2.5; b -= 2.5; }
+
+    const startXZ = isHorizontal ? [a, targetVal] : [targetVal, a];
+    const endXZ = isHorizontal ? [b, targetVal] : [targetVal, b];
+    const midXZ = [(startXZ[0] + endXZ[0]) * 0.5, (startXZ[1] + endXZ[1]) * 0.5];
+    return { startXZ, endXZ, midXZ, isHorizontal, rowNumber: clampedRow, totalRows };
+  }
+
+  highlightTreeRow3D(plotId, rowNumber) {
+    if (this.rowHighlightGroup && this.farmRoot) {
+      this.rowHighlightGroup.traverse(obj => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) obj.material.dispose();
+      });
+      this.farmRoot.remove(this.rowHighlightGroup);
+      this.rowHighlightGroup = null;
+    }
+    if (this.rowLabelEl) {
+      this.rowLabelEl.remove();
+      this.rowLabelEl = null;
+    }
+
+    const plot = this.plotsDataMap.get(plotId);
+    if (!plot || !this.farmRoot) return null;
+    const seg = this.getRowSegmentInPlot(plot, rowNumber);
+    if (!seg) return null;
+
+    this.rowHighlightGroup = new THREE.Group();
+    const samples = 18;
+    const linePts = [];
+    for (let i = 0; i <= samples; i++) {
+      const f = i / samples;
+      const x = seg.startXZ[0] + (seg.endXZ[0] - seg.startXZ[0]) * f;
+      const z = seg.startXZ[1] + (seg.endXZ[1] - seg.startXZ[1]) * f;
+      linePts.push(new THREE.Vector3(x, this.getTerrainHeight(x, z) + 0.95, z));
+    }
+
+    // Dải ánh sáng xanh ngọc chạy dọc hàng cây đang xem
+    const tubeGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(linePts), 24, 0.55, 6, false);
+    const tubeMat = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.72 });
+    this.rowHighlightGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
+
+    const beacon = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.9, 1.3, 4.2, 10),
+      new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.85 })
+    );
+    const midY = this.getTerrainHeight(seg.midXZ[0], seg.midXZ[1]);
+    beacon.position.set(seg.midXZ[0], midY + 2.4, seg.midXZ[1]);
+    this.rowHighlightGroup.add(beacon);
+
+    this.farmRoot.add(this.rowHighlightGroup);
+
+    const rowData = (plot.plot_rows || []).find(r => Number(r.row_number) === seg.rowNumber) || {};
+    const parts = [];
+    if (rowData.coffee_count) parts.push(`☕ ${rowData.coffee_count} cà phê`);
+    if (rowData.pepper_count) parts.push(`🌶️ ${rowData.pepper_count} tiêu`);
+    if (rowData.durian_count) parts.push(`🌳 ${rowData.durian_count} SR`);
+    if (rowData.areca_count) parts.push(`🌴 ${rowData.areca_count} cau`);
+    if (rowData.other_fruit_count) parts.push(`🍊 ${rowData.other_fruit_count} khác`);
+
+    if (this.labelsLayer) {
+      const el = document.createElement('div');
+      el.className = 'label-3d-row-active';
+      el.textContent = `🌿 ${plot.code} • Hàng ${seg.rowNumber}/${seg.totalRows}${parts.length ? ' — ' + parts.join(' • ') : ''}`;
+      this.labelsLayer.appendChild(el);
+      this.rowLabelEl = el;
+      this.rowLabelPos3D = new THREE.Vector3(seg.midXZ[0], midY + 6.8, seg.midXZ[1]);
+    }
+    return seg;
+  }
+
+  goToTreeRow(plotId, rowNumber) {
+    const plot = this.plotsDataMap.get(plotId);
+    if (!plot) return;
+    this.activeRowInfo = { plotId, rowNumber: Number(rowNumber || 1) };
+    const seg = this.highlightTreeRow3D(plotId, rowNumber);
+    if (!seg) return;
+
+    this.walkMode = false;
+    this.viewMode = 'ROW';
+    if (this.walkWaypointsGroup) this.walkWaypointsGroup.visible = false;
+    if (this.controls) this.controls.enabled = true;
+    this.onModeChange('ROW', this.activeRowInfo);
+
+    const [sx, sz] = seg.startXZ;
+    const [ex, ez] = seg.endXZ;
+    const [mx, mz] = seg.midXZ;
+    const dirX = ex - sx;
+    const dirZ = ez - sz;
+    const len = Math.hypot(dirX, dirZ) || 1;
+    const nx = dirX / len;
+    const nz = dirZ / len;
+
+    // Đặt camera thấp ngay đầu lối vào hàng cây nhìn dọc hết chiều dài hàng
+    const camX = sx - nx * 12;
+    const camZ = sz - nz * 12;
+    const camY = this.getTerrainHeight(camX, camZ) + 12.5;
+    const tgtY = this.getTerrainHeight(mx, mz) + 2.2;
+
+    if (this.webglReady) {
+      this.camera.fov = 46;
+      this.camera.updateProjectionMatrix();
+      this.tweenCamera(new THREE.Vector3(camX, camY, camZ), new THREE.Vector3(mx, tgtY, mz));
+    } else {
+      this.fbCamera.targetPanX = mx * 0.65;
+      this.fbCamera.targetPanZ = mz * 0.65;
+      this.fbCamera.targetZoom = 1.65;
+      this.fbCamera.targetPitch = 0.52;
+    }
+
+    const elev = Math.round(this.terrainConfig.base_elevation_m + this.getTerrainHeight(mx, mz));
+    this.onWalkMeta(`Đang xem ${plot.name} • Hàng ${seg.rowNumber}/${seg.totalRows} • Cao độ ${elev}m • Dùng ◀/▶ đổi hàng`);
+    this.exposeState();
+  }
+
+  startWalkMode(spotKey = 'GATE') {
+    this.walkMode = true;
+    this.viewMode = 'WALK';
+    this.cameraAnim = null;
+    if (this.walkWaypointsGroup) this.walkWaypointsGroup.visible = true;
+    if (this.controls) this.controls.enabled = false;
+    this.onModeChange('WALK', this.activeRowInfo);
+    this.jumpToWalkSpot(spotKey);
+    this.exposeState();
+  }
+
+  stopWalkMode(resetCamera = true) {
+    this.walkMode = false;
+    this.walkAnim = null;
+    this.walkKeys = {};
+    this.activeRowInfo = null;
+    if (this.walkWaypointsGroup) this.walkWaypointsGroup.visible = false;
+    if (this.rowHighlightGroup && this.farmRoot) {
+      this.rowHighlightGroup.traverse(obj => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) obj.material.dispose();
+      });
+      this.farmRoot.remove(this.rowHighlightGroup);
+      this.rowHighlightGroup = null;
+    }
+    if (this.rowLabelEl) {
+      this.rowLabelEl.remove();
+      this.rowLabelEl = null;
+    }
+    if (this.controls) this.controls.enabled = true;
+    if (this.camera && this.webglReady) {
+      this.camera.fov = 44;
+      this.camera.updateProjectionMatrix();
+    }
+    this.onModeChange('ORBIT', null);
+    if (resetCamera) this.setViewMode('DEFAULT');
+    this.exposeState();
+  }
+
+  jumpToWalkSpot(spotKey = 'GATE') {
+    const spots = {
+      GATE:  { x: 6.5,   z: 78.0,  yaw: 0.38,  pitch: 0.04, name: 'Cổng chính dẫn lên Nhà kho' },
+      ARECA: { x: -12.0, z: 18.0,  yaw: 0.36,  pitch: 0.04, name: 'Lối đi chính dọc hàng cau' },
+      PONDS: { x: -11.0, z: -17.5, yaw: 0.12,  pitch: -0.05, name: 'Ngã ba nhìn Ao 1 & Ao 2' },
+      TRUNG: { x: 6.0,   z: -39.0, yaw: 0.56,  pitch: 0.05, name: 'Đường lên Khu cà trung (<10 năm)' },
+      NHO:   { x: 24.0,  z: -25.0, yaw: -2.4,  pitch: -0.05, name: 'Lối ngang nhìn sang Khu cà nhỏ (19 hàng)' },
+    };
+    const sp = spots[spotKey] || spots.GATE;
+    if (!this.walkMode) {
+      this.walkMode = true;
+      this.viewMode = 'WALK';
+      if (this.walkWaypointsGroup) this.walkWaypointsGroup.visible = true;
+      if (this.controls) this.controls.enabled = false;
+      this.onModeChange('WALK', this.activeRowInfo);
+    }
+    this.moveWalkCameraSmooth(sp.x, sp.z, sp.yaw, sp.pitch, sp.name);
+  }
+
+  moveWalkCameraSmooth(x, z, yaw = null, pitch = null, label = '') {
+    const gy = this.getTerrainHeight(x, z);
+    const targetPos = new THREE.Vector3(x, gy + 3.8, z);
+    const targetYaw = yaw !== null ? yaw : this.walkYaw;
+    const targetPitch = pitch !== null ? pitch : this.walkPitch;
+    this.walkAnim = {
+      startPos: this.walkPos.clone(),
+      endPos: targetPos,
+      startYaw: this.walkYaw,
+      endYaw: targetYaw,
+      startPitch: this.walkPitch,
+      endPitch: targetPitch,
+      progress: 0,
+      label,
+    };
+    this.updateWalkMetaDisplay(x, z, label);
+  }
+
+  stepWalk(dir = 'forward', distance = 6.5) {
+    if (!this.walkMode) this.startWalkMode('GATE');
+    const fwdX = -Math.sin(this.walkYaw);
+    const fwdZ = -Math.cos(this.walkYaw);
+    const rightX = Math.cos(this.walkYaw);
+    const rightZ = -Math.sin(this.walkYaw);
+    let nx = this.walkPos.x;
+    let nz = this.walkPos.z;
+    if (dir === 'forward') { nx += fwdX * distance; nz += fwdZ * distance; }
+    else if (dir === 'back') { nx -= fwdX * distance; nz -= fwdZ * distance; }
+    else if (dir === 'left') { nx -= rightX * distance; nz -= rightZ * distance; }
+    else if (dir === 'right') { nx += rightX * distance; nz += rightZ * distance; }
+    nx = Math.max(-135, Math.min(125, nx));
+    nz = Math.max(-135, Math.min(125, nz));
+    this.walkAnim = null;
+    this.walkPos.set(nx, this.getTerrainHeight(nx, nz) + 3.8, nz);
+    this.updateWalkMetaDisplay(nx, nz, 'Đang di chuyển trên sườn đồi');
+  }
+
+  updateWalkMetaDisplay(x, z, label = '') {
+    const elev = Math.round(this.terrainConfig.base_elevation_m + this.getTerrainHeight(x, z));
+    const slope = Math.round((this.terrainConfig.north_slope_factor || 0.118) * 1000) / 10;
+    const prefix = label ? `📍 ${label} • ` : '';
+    this.onWalkMeta(`${prefix}Cao độ ${elev}m • Dốc ~${slope}% • Kéo chuột nhìn 360° hoặc bấm phím W/A/S/D`);
+  }
+
+  setGoogleTerrainMode(enabled) {
+    this.useGoogleTerrain = Boolean(enabled);
+    if (this.rawFarmData) {
+      this.buildFarmScene(this.rawFarmData);
+    }
+  }
+
   clearDynamicGroups() {
     if (this.farmRoot) {
       this.farmRoot.traverse(obj => {
@@ -1183,6 +1639,17 @@ export class Farm3DEngine {
       this.scene.remove(this.farmRoot);
       this.farmRoot = null;
     }
+    if (this.dynamicTextures?.length) {
+      this.dynamicTextures.forEach(t => { try { t.dispose(); } catch {} });
+      this.dynamicTextures = [];
+    }
+    if (this.rowLabelEl) {
+      this.rowLabelEl.remove();
+      this.rowLabelEl = null;
+    }
+    this.rowHighlightGroup = null;
+    this.walkWaypointsGroup = null;
+    this.walkWaypointMeshes = [];
     this.plotMeshes.clear();
     this.plotBorders.clear();
     this.plotLabelEls.clear();
@@ -1238,6 +1705,18 @@ export class Farm3DEngine {
   }
 
   setViewMode(mode) {
+    if (mode !== 'WALK' && this.walkMode) {
+      this.walkMode = false;
+      this.walkAnim = null;
+      this.walkKeys = {};
+      if (this.walkWaypointsGroup) this.walkWaypointsGroup.visible = false;
+      if (this.controls) this.controls.enabled = true;
+      if (this.camera && this.webglReady) {
+        this.camera.fov = 44;
+        this.camera.updateProjectionMatrix();
+      }
+      this.onModeChange('ORBIT', null);
+    }
     this.viewMode = mode;
     if (mode === 'TOP') {
       if (this.webglReady) {
@@ -1307,10 +1786,11 @@ export class Farm3DEngine {
   setTheme(mode) {
     const isLight = mode === 'light';
     if (this.scene) {
-      const bgHex = isLight ? 0xdff0e6 : 0x06140f;
+      const bgHex = isLight ? (this.useGoogleTerrain ? 0xdbeafe : 0xdff0e6) : 0x06140f;
       this.scene.background = new THREE.Color(bgHex);
       if (this.scene.fog) {
         this.scene.fog.color.setHex(bgHex);
+        this.scene.fog.density = isLight ? 0.0014 : 0.0012;
       }
     }
   }
@@ -1331,15 +1811,52 @@ export class Farm3DEngine {
 
     dom.addEventListener('pointerdown', (e) => {
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
+      if (this.walkMode) {
+        this.walkLooking = true;
+        this.walkLastPtr = { x: e.clientX, y: e.clientY };
+        dom.style.cursor = 'grabbing';
+      }
     });
 
+    window.addEventListener('pointermove', (e) => {
+      if (!this.walkMode || !this.walkLooking) return;
+      const dx = e.clientX - this.walkLastPtr.x;
+      const dy = e.clientY - this.walkLastPtr.y;
+      this.walkLastPtr = { x: e.clientX, y: e.clientY };
+      this.walkAnim = null;
+      this.walkYaw += dx * 0.0045;
+      this.walkPitch = Math.max(-0.55, Math.min(0.65, this.walkPitch - dy * 0.004));
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (this.walkLooking) {
+        this.walkLooking = false;
+        dom.style.cursor = 'grab';
+      }
+    });
+
+    dom.addEventListener('wheel', (e) => {
+      if (!this.walkMode || !this.camera) return;
+      e.preventDefault();
+      this.camera.fov = Math.max(28, Math.min(72, this.camera.fov + (e.deltaY > 0 ? 2.5 : -2.5)));
+      this.camera.updateProjectionMatrix();
+    }, { passive: false });
+
     dom.addEventListener('pointermove', (e) => {
+      if (this.walkLooking) return;
       const rect = dom.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
       this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
       this.raycaster.setFromCamera(this.pointer, this.camera);
+      if (this.walkMode && this.walkWaypointMeshes.length) {
+        const wpHits = this.raycaster.intersectObjects(this.walkWaypointMeshes, false);
+        if (wpHits.length > 0) {
+          dom.style.cursor = 'pointer';
+          return;
+        }
+      }
       const meshes = Array.from(this.plotMeshes.values());
       const hits = this.raycaster.intersectObjects(meshes, false);
       dom.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
@@ -1356,11 +1873,32 @@ export class Farm3DEngine {
       this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
       this.raycaster.setFromCamera(this.pointer, this.camera);
+      if (this.walkMode && this.walkWaypointMeshes.length) {
+        const wpHits = this.raycaster.intersectObjects(this.walkWaypointMeshes, false);
+        if (wpHits.length > 0) {
+          const wp = wpHits[0].object.userData.wp;
+          this.moveWalkCameraSmooth(wp.x, wp.z, this.walkYaw, this.walkPitch, wp.pathName);
+          return;
+        }
+      }
       const meshes = Array.from(this.plotMeshes.values());
       const hits = this.raycaster.intersectObjects(meshes, false);
-      if (hits.length > 0) {
+      if (hits.length > 0 && !this.walkMode) {
         this.selectPlot(hits[0].object.userData.plotId, true);
       }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!this.walkMode) return;
+      const tag = (e.target?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const k = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        this.walkKeys[k] = true;
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      delete this.walkKeys[e.key.toLowerCase()];
     });
   }
 
@@ -1654,23 +2192,31 @@ export class Farm3DEngine {
     if (this.showGpsMarkers) {
       this.gpsMarkerEls.forEach(({ el, pos3D }) => projectToScreen(pos3D, el));
     }
+    if (this.rowLabelEl && this.rowLabelPos3D) {
+      projectToScreen(this.rowLabelPos3D, this.rowLabelEl);
+    }
 
-    // Xoay đồng bộ La bàn HUD góc dưới trái theo góc xoay camera hiện tại
+    // Xoay đồng bộ duy nhất 1 La bàn HUD góc dưới trái theo hướng nhìn thực của camera (mọi chế độ 3D / 5D Street View / Row!)
     if (!this.compassDialEl) this.compassDialEl = document.getElementById('compass-dial');
     if (!this.compassHeadingEl) this.compassHeadingEl = document.getElementById('compass-heading-text');
-    let deg = 0;
-    if (this.webglReady && this.controls) {
-      deg = (this.controls.getAzimuthalAngle() * 180) / Math.PI;
+    let headingDeg = 0;
+    if (this.webglReady && this.camera) {
+      this.camera.getWorldDirection(this._dirVec);
+      if (Math.hypot(this._dirVec.x, this._dirVec.z) > 0.02) {
+        headingDeg = ((Math.atan2(this._dirVec.x, -this._dirVec.z) * 180) / Math.PI + 360) % 360;
+      } else {
+        const az = this.controls ? this.controls.getAzimuthalAngle() : 0;
+        headingDeg = ((-az * 180) / Math.PI + 360) % 360;
+      }
     } else {
-      deg = -(this.fbCamera.yaw * 180) / Math.PI;
+      headingDeg = ((this.fbCamera.yaw * 180) / Math.PI + 360) % 360;
     }
     if (this.compassDialEl) {
-      this.compassDialEl.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+      this.compassDialEl.style.transform = `rotate(${(-headingDeg).toFixed(1)}deg)`;
     }
     if (this.compassHeadingEl) {
-      const heading = ((-deg % 360) + 360) % 360;
       const dirs8 = ['Bắc', 'Đông Bắc', 'Đông', 'Đông Nam', 'Nam', 'Tây Nam', 'Tây', 'Tây Bắc'];
-      const dirName = dirs8[Math.round(heading / 45) % 8];
+      const dirName = dirs8[Math.round(headingDeg / 45) % 8];
       this.compassHeadingEl.textContent = `Nhìn: ${dirName}`;
     }
   }
@@ -1678,13 +2224,16 @@ export class Farm3DEngine {
   exposeState(treeCount) {
     if (typeof treeCount === 'number') this._lastTreeCount = treeCount;
     window.__FARM3D_STATE__ = {
-      mapVersion: 'v2.0_hillside',
+      mapVersion: 'v6.0_5d_terrain',
       webglReady: this.webglReady,
-      renderEngine: this.webglReady ? 'THREE_WEBGL_HILLSIDE' : 'CANVAS_25D_HILLSIDE',
+      renderEngine: this.webglReady ? 'THREE_WEBGL_5D_TERRAIN' : 'CANVAS_25D_HILLSIDE',
       renderedPlotsCount: this.plotsDataMap.size,
       treeInstancesCount: this._lastTreeCount || 0,
       arecaCount: this.arecaPoints.length,
       showContours: this.showContours,
+      useGoogleTerrain: this.useGoogleTerrain,
+      walkMode: this.walkMode,
+      activeRowInfo: this.activeRowInfo,
       selectedPlotId: this.selectedPlotId,
       viewMode: this.viewMode,
     };
@@ -1695,12 +2244,56 @@ export class Farm3DEngine {
     const elapsed = this.clock.getElapsedTime();
 
     if (this.webglReady) {
-      if (this.cameraAnim) {
-        this.cameraAnim.progress = Math.min(1, this.cameraAnim.progress + 0.045);
-        const t = 1 - Math.pow(1 - this.cameraAnim.progress, 3);
-        this.camera.position.lerpVectors(this.cameraAnim.startPos, this.cameraAnim.endPos, t);
-        this.controls.target.lerpVectors(this.cameraAnim.startTarget, this.cameraAnim.endTarget, t);
-        if (this.cameraAnim.progress >= 1) this.cameraAnim = null;
+      if (this.walkMode) {
+        if (this.walkAnim) {
+          this.walkAnim.progress = Math.min(1, this.walkAnim.progress + 0.045);
+          const t = 1 - Math.pow(1 - this.walkAnim.progress, 3);
+          this.walkPos.lerpVectors(this.walkAnim.startPos, this.walkAnim.endPos, t);
+          this.walkYaw = this.walkAnim.startYaw + (this.walkAnim.endYaw - this.walkAnim.startYaw) * t;
+          this.walkPitch = this.walkAnim.startPitch + (this.walkAnim.endPitch - this.walkAnim.startPitch) * t;
+          if (this.walkAnim.progress >= 1) this.walkAnim = null;
+        }
+        // Phím W/A/S/D hoặc mũi tên để bước đi dọc địa hình đồi
+        const moveSpd = 0.52;
+        const fwdX = -Math.sin(this.walkYaw);
+        const fwdZ = -Math.cos(this.walkYaw);
+        const rightX = Math.cos(this.walkYaw);
+        const rightZ = -Math.sin(this.walkYaw);
+        let moved = false;
+        if (this.walkKeys.w || this.walkKeys.arrowup) { this.walkPos.x += fwdX * moveSpd; this.walkPos.z += fwdZ * moveSpd; moved = true; }
+        if (this.walkKeys.s || this.walkKeys.arrowdown) { this.walkPos.x -= fwdX * moveSpd; this.walkPos.z -= fwdZ * moveSpd; moved = true; }
+        if (this.walkKeys.a || this.walkKeys.arrowleft) { this.walkPos.x -= rightX * moveSpd; this.walkPos.z -= rightZ * moveSpd; moved = true; }
+        if (this.walkKeys.d || this.walkKeys.arrowright) { this.walkPos.x += rightX * moveSpd; this.walkPos.z += rightZ * moveSpd; moved = true; }
+        if (moved) {
+          this.walkAnim = null;
+          this.walkPos.x = Math.max(-135, Math.min(125, this.walkPos.x));
+          this.walkPos.z = Math.max(-135, Math.min(125, this.walkPos.z));
+          this.walkPos.y = this.getTerrainHeight(this.walkPos.x, this.walkPos.z) + 3.8;
+          if (Math.floor(elapsed * 8) !== this._lastMetaTick) {
+            this._lastMetaTick = Math.floor(elapsed * 8);
+            this.updateWalkMetaDisplay(this.walkPos.x, this.walkPos.z, '');
+          }
+        }
+        this.camera.position.copy(this.walkPos);
+        const lookDist = 18;
+        const lx = this.walkPos.x - Math.sin(this.walkYaw) * Math.cos(this.walkPitch) * lookDist;
+        const ly = this.walkPos.y + Math.sin(this.walkPitch) * lookDist;
+        const lz = this.walkPos.z - Math.cos(this.walkYaw) * Math.cos(this.walkPitch) * lookDist;
+        this.camera.lookAt(lx, ly, lz);
+      } else {
+        if (this.cameraAnim) {
+          this.cameraAnim.progress = Math.min(1, this.cameraAnim.progress + 0.045);
+          const t = 1 - Math.pow(1 - this.cameraAnim.progress, 3);
+          this.camera.position.lerpVectors(this.cameraAnim.startPos, this.cameraAnim.endPos, t);
+          this.controls.target.lerpVectors(this.cameraAnim.startTarget, this.cameraAnim.endTarget, t);
+          if (this.cameraAnim.progress >= 1) this.cameraAnim = null;
+        }
+        this.controls.update();
+      }
+
+      if (this.walkWaypointsGroup && this.walkWaypointsGroup.visible) {
+        const pulseScale = 1 + Math.sin(elapsed * 3.6) * 0.08;
+        this.walkWaypointsGroup.children.forEach(ch => ch.scale.set(pulseScale, 1, pulseScale));
       }
 
       this.plotMeshes.forEach((mesh, id) => {
@@ -1715,7 +2308,6 @@ export class Farm3DEngine {
         w.mesh.position.y = w.baseY + Math.sin(elapsed * 2.0 + idx) * 0.03;
       });
 
-      this.controls.update();
       this.renderer.render(this.scene, this.camera);
     } else {
       this.renderFallback25DFrame(elapsed);
