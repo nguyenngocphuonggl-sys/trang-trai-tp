@@ -1754,14 +1754,21 @@ export class Farm3DEngine {
 
     // Xoay đồng bộ La bàn HUD góc dưới trái theo góc xoay camera hiện tại
     if (!this.compassDialEl) this.compassDialEl = document.getElementById('compass-dial');
+    if (!this.compassHeadingEl) this.compassHeadingEl = document.getElementById('compass-heading-text');
+    let deg = 0;
+    if (this.webglReady && this.controls) {
+      deg = (this.controls.getAzimuthalAngle() * 180) / Math.PI;
+    } else {
+      deg = -(this.fbCamera.yaw * 180) / Math.PI;
+    }
     if (this.compassDialEl) {
-      let deg = 0;
-      if (this.webglReady && this.controls) {
-        deg = (this.controls.getAzimuthalAngle() * 180) / Math.PI;
-      } else {
-        deg = -(this.fbCamera.yaw * 180) / Math.PI;
-      }
       this.compassDialEl.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+    }
+    if (this.compassHeadingEl) {
+      const heading = ((-deg % 360) + 360) % 360;
+      const dirs8 = ['Bắc', 'Đông Bắc', 'Đông', 'Đông Nam', 'Nam', 'Tây Nam', 'Tây', 'Tây Bắc'];
+      const dirName = dirs8[Math.round(heading / 45) % 8];
+      this.compassHeadingEl.textContent = `Nhìn: ${dirName}`;
     }
   }
 

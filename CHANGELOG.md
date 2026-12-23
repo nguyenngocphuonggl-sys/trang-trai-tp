@@ -4,6 +4,14 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v5.6.2] - 2026-12-23 (`2027_01`)
+### Nâng Cấp La Bàn Đầy Đủ Chữ (`BẮC / NAM / ĐÔNG / TÂY`) & Hiển Thị Hướng Nhìn Trực Tiếp
+- **La bàn `#hud-compass` lớn hơn (`84×84px`):** Ghi đầy đủ chữ **`BẮC`** (đỏ), **`NAM`**, **`ĐÔNG`**, **`TÂY`** ngay trên vòng quay thay cho chữ viết tắt `B/N/Đ/T`.
+- **Thêm dòng đọc hướng nhìn thời gian thực (`#compass-heading-text`):** Tự cập nhật **`Nhìn: Tây Bắc`**, **`Nhìn: Bắc`**, **`Nhìn: Đông`**, ... khi xoay mô hình 3D.
+- **Hiển thị đúng số phiên bản `v5.6.2`** ở góc dưới trái sidebar (thay cho công thức cũ theo số snapshot) để dễ xác nhận trình duyệt đã nạp bản mới nhất.
+
+---
+
 ## [v5.6.1] - 2026-12-23 (`2027_01`)
 ### Chống Cache Trình Duyệt (`no-store`) & Gắn Chữ `BẮC • NAM • ĐÔNG • TÂY` Trực Tiếp Lên Hoa Gió 3D
 - **Chống kẹt bản cũ trên trình duyệt ([app.py](app.py)):** Bổ sung header `Cache-Control: no-store, no-cache, must-revalidate, max-age=0` cho `/` và `/static/*.{html,js,css}` *(giữ cache riêng cho `vendor/` và `assets/` để tải nhanh)* — nhấn `F5` hoặc mở lại shortcut Desktop luôn nhận ngay phiên bản mới nhất.
