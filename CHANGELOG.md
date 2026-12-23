@@ -4,6 +4,13 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v5.6.4] - 2026-12-23 (`2027_01`)
+### Tinh Gọn La Bàn: Chỉ Giữ Duy Nhất 1 La Bàn Góc Dưới Trái
+- **Gỡ bỏ hoàn toàn** hoa gió 3D (kèm 4 Sprite chữ trên sườn đồi Đông Bắc) và 4 nhãn nổi `▲ BẮC / ▼ NAM / ► ĐÔNG / ◄ TÂY` quanh ranh bản đồ ([farm3d.js](static/js/farm3d.js), [styles.css](static/css/styles.css)).
+- **Giữ duy nhất 1 la bàn xoay `#hud-compass` góc dưới trái** (`BẮC / NAM / ĐÔNG / TÂY` + dòng đọc hướng nhìn `Nhìn: ...`, bấm vào để căn thẳng hướng Bắc lên trên).
+
+---
+
 ## [v5.6.3] - 2026-12-23 (`2027_01`)
 ### Xử Lý Triệt Để Cache Cũ Trên Google Chrome (`Clear-Site-Data` + `X-TP-Fresh`)
 - **Tự động xóa cache cũ của Chrome từ phía Server ([app.py](app.py), [app.js](static/js/app.js)):** Khi tab cũ (chưa gửi header `X-TP-Fresh: 5.6.3`) gọi `/api/bootstrap`, server trả `Clear-Site-Data: "cache"` để ép Chrome xóa sạch bản `index.html` cũ trong disk cache; client mới (`v5.6.3`) gửi `X-TP-Fresh: 5.6.3` nên không bị xóa cache lặp lại.

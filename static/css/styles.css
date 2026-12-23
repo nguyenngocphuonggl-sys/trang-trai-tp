@@ -1924,11 +1924,6 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   .compass-legend {
     display: none;
   }
-
-  .label-3d-compass {
-    font-size: 9.5px;
-    padding: 2px 6px;
-  }
 }
 
 /* ==========================================================================
@@ -1980,39 +1975,4 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   color: #0f2e22;
   border-color: rgba(16, 120, 80, 0.28);
   box-shadow: 0 8px 22px rgba(15, 46, 34, 0.14);
-}
-
-.label-3d-compass {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  padding: 3px 9px;
-  border-radius: 99px;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  white-space: nowrap;
-  background: rgba(10, 26, 20, 0.86);
-  color: #d1fae5;
-  border: 1px solid rgba(52, 211, 153, 0.55);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-}
-
-.label-3d-compass.compass-north {
-  background: rgba(127, 29, 29, 0.92);
-  border-color: #f87171;
-  color: #fee2e2;
-}
-
-[data-theme="light"] .label-3d-compass {
-  background: rgba(255, 255, 255, 0.92);
-  color: #065f46;
-  border-color: rgba(16, 185, 129, 0.65);
-  box-shadow: 0 4px 12px rgba(15, 46, 34, 0.14);
-}
-
-[data-theme="light"] .label-3d-compass.compass-north {
-  background: rgba(254, 226, 226, 0.96);
-  color: #b91c1c;
-  border-color: #ef4444;
 }

@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=5.6.3';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=5.6.4';
 
 const CURATED_ICONS = [
   '💧', '⚡', '🧪', '🌱', '🌿', '🍃', '🌾', '🚜',
@@ -268,7 +268,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = 'v5.6.3';
+  if (verLabel) verLabel.textContent = 'v5.6.4';
   if (verSub) verSub.textContent = `${snapshots.length} bản lưu`;
   const catBadge = document.getElementById('badge-categories-count');
   if (catBadge) catBadge.textContent = String((categories || []).length);
