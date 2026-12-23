@@ -4,6 +4,18 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.2.0] - 2026-12-23 (`2027_01`)
+### Sửa 3 Lỗi Nghiêm Trọng Sau Kiểm Toán Toàn Hệ Thống (Backup / Restore / Responsive Mobile & Laptop)
+- **Sửa lỗi `NameError` HTTP 500 khi bấm `💾 Lưu Backup` ([app.py](app.py)):** Khai báo truy vấn `custom_trees` và `categories` ngay trong `build_raw_dump(conn)`, bổ sung `custom_trees_count` & `categories_count` vào tóm tắt Snapshot, và nâng định dạng thẻ bản lưu lên `v6.2.{cnt}_...`.
+- **Khôi phục đầy đủ & tương thích ngược ([app.py](app.py)):** `api_restore_snapshot()` giờ khôi phục trọn vẹn `categories`, `custom_trees` *(dự phòng `special_trees`)* và 4 cột mới của `harvests` (`product_state`, `quantity`, `unit`, `price_unit`) mà không làm mất dữ liệu khi khôi phục snapshot cũ. Đã vượt qua kiểm thử round-trip restore trên DB tạm (`6` cây ghim, `23` danh mục, bản ghi thu hoạch `tấn`/`Nhân`).
+- **Sửa vỡ thanh `.hud-toolbar` trên Mobile `390×844` & cắt nút ở Laptop `1024×768` ([styles.css](static/css/styles.css)):** Gỡ bỏ `max-width: calc(100vw - var(--sidebar-width) - 36px)` và chuyển sang `width: fit-content; max-width: 100%` bên trong `.hud-top-left` (`left: 14px; right: 14px`).
+  - Mobile `390×844`: tăng từ `90px` (cắt nút đầu) lên **`345px`** vuốt ngang mượt.
+  - Laptop `1024×768`: tự xuống **2 dòng gọn gàng (`6 + 4`)** hiện đủ cả 10 nút.
+  - Desktop `1440×900`: giữ nguyên **1 dòng duy nhất** không cắt chữ.
+- **Bảo toàn dữ liệu mới nhất:** Đã tạo bản sao lưu thực tế `v6.2.8_2026-12-23_150657.json` (lưu đủ `3` khu, `66` hàng, **`6` cây ghim** gồm 4 cây bạn vừa thêm và **`23` danh mục**).
+
+---
+
 ## [v6.1.0] - 2026-12-23 (`2027_01`)
 ### Lối Đi Ranh Tây Bắc, Phủ Kín Cà Phê Vùng Nối & Ghim Thêm Cây Tự Do Trên Bản Đồ 5D
 - **Thêm tuyến lối đi ranh Tây Bắc (`PATH-NW-BORDER`, [seed_data.py](seed_data.py)):** Chạy thẳng theo 2 vạch đỏ từ `Ngã 3 Ao 1 (-24.5, -14.5)` dọc mép Tây `Ao 1` (khoảng hở bờ ao an toàn `4.67m`–`8.20m`) và dừng tại `(-56.5, -51.5)` ngay trước vùng ô chữ nhật xanh. Bổ sung nút rẽ thứ 3 **`↖️ Lên ranh Tây Bắc (đường mới)`** ngay trên thanh `#walk-junction-bar` tại Ngã 3 Ao 1.
@@ -239,6 +251,7 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ## Lịch Sử Bản Sao Lưu Dữ Liệu (Farm Data Snapshots)
 <!-- SNAPSHOT_HISTORY_START -->
+- `v6.2.8_2026-12-23_150657` (`Kỳ 2027_01` | `2026-12-23 15:06:57`) — Sao lưu v6.2 sau khi sửa lỗi Backup/Restore (bảo toàn 6 cây ghim & 23 danh mục)
 - `v4.0_tp_clean_start` (`Kỳ 2027_01` | `2026-12-22 14:56:10`) — Khởi tạo Trang trại T&P (bản sạch 0₫ doanh thu/chi phí, thêm Danh mục động, đơn vị kg/yến/tạ/tấn, tách Tươi/Nhân)
 - `v3.0_2027_init` (`Kỳ 2027_01` | `2026-12-22 14:29:28`) — Nâng cấp v3.0: bản phác thảo giấy (31 hàng, 19 hàng, cau, sầu riêng, cam, ổi), mùa vụ 2027, Chi phí & Lãi/Lỗ
 - `v2.0_2026-12-22_hillside` (`Kỳ 2026_12` | `2026-12-22 14:04:11`) — Cập nhật bản đồ vẽ tay thực địa v2.0 (đồi dốc, 3 khu cà, Ao 1 ngang, Ao 2 dọc, hàng cau, cổng chính & đất đã bán)

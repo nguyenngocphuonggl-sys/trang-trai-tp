@@ -528,10 +528,12 @@ html, body {
   position: absolute;
   top: 14px;
   left: 14px;
+  right: 14px;
   z-index: 10;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  pointer-events: none;
 }
 
 .hud-toolbar {
@@ -543,9 +545,12 @@ html, body {
   padding: 4px;
   border-radius: 10px;
   border: 1px solid var(--border-subtle);
-  max-width: calc(100vw - var(--sidebar-width) - 36px);
+  width: fit-content;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
+  pointer-events: auto;
 }
 
 .hud-btn {
@@ -1186,6 +1191,11 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   }
   .global-filters {
     flex-wrap: wrap;
+  }
+  .hud-toolbar {
+    flex-wrap: wrap;
+    width: fit-content;
+    max-width: 100%;
   }
 }
 
@@ -1842,6 +1852,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     gap: 5px;
     padding: 5px;
     width: 100%;
+    max-width: 100%;
   }
 
   .hud-toolbar::-webkit-scrollbar {

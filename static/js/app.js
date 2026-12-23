@@ -154,7 +154,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.1' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.2' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -274,7 +274,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = 'v6.1 (5D)';
+  if (verLabel) verLabel.textContent = 'v6.2 (5D)';
   if (verSub) verSub.textContent = `${snapshots.length} bản lưu`;
   const catBadge = document.getElementById('badge-categories-count');
   if (catBadge) catBadge.textContent = String((categories || []).length);
@@ -887,7 +887,7 @@ function renderSnapshotsTab() {
       return `<tr>
         <td><strong style="color:var(--emerald-400);">${sn.version_tag}</strong></td>
         <td><code>${sn.period_code}</code></td><td>${sn.created_at}</td><td>${sn.note}</td>
-        <td style="font-size:12px;color:var(--text-dim);">${s.plots_count || 3} khu • ${s.rows_count || 0} hàng • DT ${fmtVnd(s.total_revenue_vnd)}</td>
+        <td style="font-size:12px;color:var(--text-dim);">${s.plots_count || 3} khu • ${s.rows_count || 0} hàng${s.custom_trees_count !== undefined ? ` • ${s.custom_trees_count} cây ghim` : ''} • DT ${fmtVnd(s.total_revenue_vnd)}</td>
         <td style="white-space:nowrap;">
           <button class="btn btn-amber btn-sm" data-restore-snap="${sn.id}">↺ Khôi phục</button>
           <a class="btn btn-secondary btn-sm" href="/api/snapshots/${sn.id}/download" style="text-decoration:none;">⬇ JSON</a>

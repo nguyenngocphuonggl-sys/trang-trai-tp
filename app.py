@@ -117,7 +117,7 @@ async def pin_auth_middleware(request: Request, call_next):
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -619,6 +619,16 @@ def seed_initial_data(
 
 
 def build_raw_dump(conn: sqlite3.Connection) -> Dict[str, Any]:
+    custom_trees_list = [
+        row_to_dict(r)
+        for r in conn.execute(
+            "SELECT id, tree_type AS type, name, x, z, note, created_at FROM custom_trees ORDER BY created_at DESC"
+        ).fetchall()
+    ]
+    categories_list = [
+        row_to_dict(r)
+        for r in conn.execute("SELECT * FROM categories ORDER BY type, sort_order, name").fetchall()
+    ]
     return {
         "map_version": MAP_VERSION,
         "farm_meta": FARM_META,
@@ -632,6 +642,7 @@ def build_raw_dump(conn: sqlite3.Connection) -> Dict[str, Any]:
         "areca_east_strip": ARECA_EAST_STRIP,
         "special_trees": custom_trees_list,
         "custom_trees": custom_trees_list,
+        "categories": categories_list,
         "landmarks": LANDMARKS,
         "plots": [row_to_dict(r) for r in conn.execute("SELECT * FROM plots ORDER BY id").fetchall()],
         "plot_rows": [row_to_dict(r) for r in conn.execute("SELECT * FROM plot_rows ORDER BY plot_id, row_number").fetchall()],
@@ -672,6 +683,8 @@ def export_snapshot_internal(
     summary = {
         "plots_count": len(dump_data["plots"]),
         "rows_count": len(dump_data["plot_rows"]),
+        "custom_trees_count": len(dump_data.get("custom_trees", [])),
+        "categories_count": len(dump_data.get("categories", [])),
         "expenses_count": len(dump_data["expenses"]),
         "care_logs_count": len(dump_data["care_logs"]),
         "harvests_count": len(dump_data["harvests"]),
@@ -1519,7 +1532,7 @@ def api_create_snapshot(payload: SnapshotCreate):
     now = datetime.now()
     with get_db() as conn:
         cnt = conn.execute("SELECT COUNT(*) AS c FROM snapshots").fetchone()["c"]
-        version_tag = f"v3.{cnt}_{now.strftime('%Y-%m-%d_%H%M%S')}"
+        version_tag = f"v6.2.{cnt}_{now.strftime('%Y-%m-%d_%H%M%S')}"
         period_code = payload.custom_period or "2027_01"
         snap = export_snapshot_internal(conn, version_tag=version_tag, period_code=period_code, note=payload.note or "Bản sao lưu nhanh", update_changelog=True)
     return {"status": "ok", "snapshot": snap, "message": f"Đã lưu phiên bản {version_tag}."}
@@ -1539,6 +1552,30 @@ def api_restore_snapshot(snapshot_id: str):
 
         for tbl in ["plot_rows", "soil_history", "care_logs", "expenses", "harvests", "pest_reports", "supplies", "plots"]:
             conn.execute(f"DELETE FROM {tbl}")
+
+        # Khôi phục danh mục (tương thích ngược: chỉ thay nếu snapshot cũ có chứa categories)
+        if data.get("categories"):
+            conn.execute("DELETE FROM categories")
+            for cat in data["categories"]:
+                conn.execute(
+                    "INSERT INTO categories (code, type, name, icon, sort_order) VALUES (?, ?, ?, ?, ?)",
+                    (cat["code"], cat["type"], cat["name"], cat.get("icon", "📌"), cat.get("sort_order", 99)),
+                )
+
+        # Khôi phục cây đã ghim (tương thích ngược: ưu tiên custom_trees, dự phòng special_trees)
+        trees_to_restore = data.get("custom_trees")
+        if trees_to_restore is None:
+            trees_to_restore = data.get("special_trees")
+        if trees_to_restore is not None:
+            conn.execute("DELETE FROM custom_trees")
+            now_fallback = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            for idx, tr in enumerate(trees_to_restore):
+                tr_id = tr.get("id") or f"CT-RESTORE-{idx + 1}"
+                tr_type = (tr.get("type") or tr.get("tree_type") or "OTHER").upper()
+                conn.execute(
+                    "INSERT INTO custom_trees (id, tree_type, name, x, z, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (tr_id, tr_type, tr.get("name", "Cây"), float(tr.get("x", 0)), float(tr.get("z", 0)), tr.get("note", ""), tr.get("created_at") or now_fallback),
+                )
 
         for p in data.get("plots", []):
             conn.execute(
@@ -1579,8 +1616,19 @@ def api_restore_snapshot(snapshot_id: str):
             )
         for hv in data.get("harvests", []):
             conn.execute(
-                "INSERT INTO harvests (id, plot_id, season, harvest_date, crop_category, product_form, fresh_weight_kg, dry_weight_kg, unit_price_vnd, revenue_vnd, quality_note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (hv["id"], hv["plot_id"], hv["season"], hv["harvest_date"], hv["crop_category"], hv.get("product_form", ""), hv["fresh_weight_kg"], hv["dry_weight_kg"], hv["unit_price_vnd"], hv["revenue_vnd"], hv.get("quality_note", "")),
+                """
+                INSERT INTO harvests (
+                    id, plot_id, season, harvest_date, crop_category, product_state, product_form,
+                    quantity, unit, price_unit,
+                    fresh_weight_kg, dry_weight_kg, unit_price_vnd, revenue_vnd, quality_note
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    hv["id"], hv["plot_id"], hv["season"], hv["harvest_date"], hv["crop_category"],
+                    hv.get("product_state", "Nhân"), hv.get("product_form", ""),
+                    float(hv.get("quantity", 0) or 0), hv.get("unit", "kg"), hv.get("price_unit", "kg"),
+                    hv["fresh_weight_kg"], hv["dry_weight_kg"], hv["unit_price_vnd"], hv["revenue_vnd"], hv.get("quality_note", ""),
+                ),
             )
         for pr in data.get("pest_reports", []):
             conn.execute(
