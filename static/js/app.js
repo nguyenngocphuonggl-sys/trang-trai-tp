@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.0.1';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.0.3';
 
 const CURATED_ICONS = [
   '💧', '⚡', '🧪', '🌱', '🌿', '🍃', '🌾', '🚜',
@@ -1307,8 +1307,28 @@ document.addEventListener('DOMContentLoaded', async () => {
       onModeChange: (mode) => {
         const panel = document.getElementById('walk-5d-panel');
         const badge = document.getElementById('walk-5d-status');
+        const jBar = document.getElementById('walk-junction-bar');
         if (panel) panel.style.display = (mode === 'WALK' || mode === 'ROW') ? 'flex' : 'none';
         if (badge) badge.textContent = mode === 'ROW' ? '🌳 Đang xem hàng cây' : '🚶 Street View 5D';
+        if (jBar && mode !== 'WALK') jBar.style.display = 'none';
+      },
+      onJunctionChange: (junction) => {
+        const jBar = document.getElementById('walk-junction-bar');
+        if (!jBar) return;
+        if (!junction) {
+          jBar.style.display = 'none';
+          jBar.innerHTML = '';
+          return;
+        }
+        jBar.style.display = 'flex';
+        jBar.innerHTML = `<span class="walk-junction-label">🔀 ${junction.name}:</span>` +
+          junction.exits.map((ex, idx) => `<button type="button" class="walk-turn-btn" data-j-idx="${idx}">${ex.label}</button>`).join('');
+        jBar.querySelectorAll('[data-j-idx]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const ex = junction.exits[Number(btn.dataset.jIdx)];
+            if (ex) state.farm3d?.moveWalkCameraSmooth(ex.x, ex.z, ex.yaw, -0.02, ex.name);
+          });
+        });
       },
     }
   );

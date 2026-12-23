@@ -540,16 +540,16 @@ html, body {
   gap: 4px;
   background: rgba(8, 22, 17, 0.85);
   backdrop-filter: blur(8px);
-  padding: 5px;
+  padding: 4px;
   border-radius: 10px;
   border: 1px solid var(--border-subtle);
-  max-width: calc(100vw - var(--sidebar-width) - 70px);
+  max-width: calc(100vw - var(--sidebar-width) - 44px);
   overflow-x: auto;
   scrollbar-width: none;
 }
 
 .hud-btn {
-  padding: 5px 9px;
+  padding: 5px 8px;
   border-radius: 7px;
   white-space: nowrap;
   flex-shrink: 0;
@@ -2016,7 +2016,51 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.walk-junction-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex-wrap: wrap;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+}
+
+.walk-junction-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #fde68a;
+  white-space: nowrap;
+}
+
+[data-theme="light"] .walk-junction-label {
+  color: #92400e;
+}
+
+.walk-turn-btn {
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  background: rgba(245, 158, 11, 0.28);
+  color: #fef3c7;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.walk-turn-btn:hover {
+  background: #f59e0b;
+  color: #0f172a;
+}
+
+[data-theme="light"] .walk-turn-btn {
+  background: #fef3c7;
+  color: #78350f;
 }
 
 .walk-5d-badge {
@@ -2038,7 +2082,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   flex: 1 1 auto;
   font-size: 11.5px;
   color: var(--text-dim);
-  min-width: 140px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .walk-exit-btn {

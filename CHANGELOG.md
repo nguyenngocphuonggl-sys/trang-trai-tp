@@ -4,6 +4,15 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.0.3] - 2026-12-23 (`2027_01`)
+### Sửa Lỗi Kẹt Tại Ngã 3 Ao 1 & Ngã 3 Khu Cà Trung Trong Street View 5D
+- **Vòng chỉ hướng vàng & mũi tên rẽ đa hướng tại 2 ngã ba chính ([farm3d.js](static/js/farm3d.js)):** `Ngã 3 Ao 1 & Hàng cau (-24.5, -14.5)` và `Ngã 3 Khu cà trung (13.5, -23.5)` giờ có vòng vàng nổi bật kèm mũi tên rẽ rõ theo từng nhánh đường (loại bỏ hoàn toàn tình trạng mũi tên chồng đè).
+- **Thanh nút rẽ nhanh tự động (`#walk-junction-bar`):** Khi đi đến gần ngã 3, tự hiện nút rẽ 1 chạm (**`↪ Rẽ phải qua Ao 1 & Ao 2`**, **`↩ Quay về Hàng cau / Kho`**, **`⬆️ Rẽ trái lên Khu cà trung`**, **`➡️ Đi thẳng nhánh Đông`**, **`⬅️ Quay lại Ao 1 & Ao 2`**).
+- **Tự động xoay góc nhìn theo nhánh đường mới** (`shortestAngleDelta` không bị quay vòng 350°), tăng mật độ mũi tên đường (`9.5m`), nâng tầm mắt Street View lên **`+4.8m`** tránh vướng mô dốc/bờ ao và thêm phím xoay **`Q` / `E`**.
+- Tinh gọn thanh `.hud-toolbar` (không cắt nút `🏷️ Nhãn lô`) và giữ nút **`✕ Thoát 5D`** luôn gọn trên 1 dòng.
+
+---
+
 ## [v6.0.0] - 2026-12-23 (`2027_01`)
 ### Nâng Cấp Bản Đồ Lên 5D (Địa Hình Google Maps • Street View Dọc Đường • Đi Tới Từng Hàng Cây)
 - **Lớp `🗺️ Địa hình Google` (mặc định bật, [farm3d.js](static/js/farm3d.js)):** Tạo texture đất đỏ Bazan Đắk Nông có rãnh luống theo đúng hướng hàng cây, sườn đồi cây xanh có độ cao thực tế và đường sỏi/đất nện (chuyển đổi 1 chạm về lớp màu trạng thái khu đất; giải phóng sạch `dynamicTextures` chống rò rỉ VRAM).

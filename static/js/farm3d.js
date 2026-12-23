@@ -184,6 +184,8 @@ export class Farm3DEngine {
     this.dynamicTextures = [];
     this.onWalkMeta = callbacks.onWalkMeta || (() => {});
     this.onModeChange = callbacks.onModeChange || (() => {});
+    this.onJunctionChange = callbacks.onJunctionChange || (() => {});
+    this._lastJunctionKey = '';
     this._dirVec = new THREE.Vector3();
 
     this.raycaster = new THREE.Raycaster();
@@ -1320,11 +1322,15 @@ export class Farm3DEngine {
       if (pts.length < 2) return;
       const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)));
       const totalLen = curve.getLength();
-      const steps = Math.max(2, Math.floor(totalLen / 13.5));
+      const steps = Math.max(3, Math.floor(totalLen / 9.5));
 
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
         const p = curve.getPoint(t);
+        // Tránh chồng đè mũi tên tại đúng điểm giao ngã 3
+        if (this.walkWaypoints.some(existing => Math.hypot(existing.x - p.x, existing.z - p.z) < 4.5)) {
+          continue;
+        }
         const tangent = curve.getTangent(t).normalize();
         const yaw = Math.atan2(-tangent.x, -tangent.z);
         const gy = this.getTerrainHeight(p.x, p.z) + 1.05;
@@ -1348,7 +1354,7 @@ export class Farm3DEngine {
         arrow.scale.set(1.25, 1, 1.25);
         arrow.position.y = 0.12;
         const hitMesh = new THREE.Mesh(
-          new THREE.CylinderGeometry(2.3, 2.3, 1.0, 12),
+          new THREE.CylinderGeometry(2.6, 2.6, 1.8, 12),
           new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false })
         );
         hitMesh.userData = { type: 'WALK_WP', wp };
@@ -1357,6 +1363,75 @@ export class Farm3DEngine {
         g.add(disc, arrow, hitMesh);
         this.walkWaypointsGroup.add(g);
       }
+    });
+
+    // Vòng chỉ hướng màu vàng nổi bật tại 2 NGÃ BA chính (rẽ tự do không bị kẹt tường!)
+    this.junctionDefs = [
+      {
+        key: 'J_AO1',
+        name: 'Ngã 3 Ao 1 & Hàng cau',
+        x: -24.5,
+        z: -14.5,
+        exits: [
+          { label: '↪ Rẽ phải qua Ao 1 & Ao 2', x: -11.5, z: -17.6, yaw: Math.atan2(-(13.5 - (-24.5)), -(-23.5 - (-14.5))), name: 'Đường ngang qua Ao 1 & Ao 2' },
+          { label: '↩ Quay về Hàng cau / Kho', x: -19.5, z: -2.5, yaw: Math.atan2(-(-9.5 - (-24.5)), -(25.0 - (-14.5))), name: 'Lối đi chính (dọc hàng cau)' },
+        ],
+      },
+      {
+        key: 'J_TRUNG',
+        name: 'Ngã 3 Khu cà trung',
+        x: 13.5,
+        z: -23.5,
+        exits: [
+          { label: '⬆️ Rẽ trái lên Khu cà trung', x: 7.5, z: -36.0, yaw: Math.atan2(-(4.0 - 13.5), -(-43.0 - (-23.5))), name: 'Đường đi dọc Khu cà trung' },
+          { label: '➡️ Đi thẳng nhánh Đông', x: 25.0, z: -25.8, yaw: Math.atan2(-(42.5 - 13.5), -(-29.0 - (-23.5))), name: 'Lối ngang phía Đông Khu cà nhỏ' },
+          { label: '⬅️ Quay lại Ao 1 & Ao 2', x: 1.0, z: -20.5, yaw: Math.atan2(-(-24.5 - 13.5), -(-14.5 - (-23.5))), name: 'Đường ngang về Ngã 3 Ao 1' },
+        ],
+      },
+    ];
+
+    this.junctionDefs.forEach(j => {
+      const gy = this.getTerrainHeight(j.x, j.z) + 1.15;
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(2.2, 2.95, 28),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.96, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(j.x, gy, j.z);
+      this.walkWaypointsGroup.add(ring);
+
+      j.exits.forEach(ex => {
+        const dx = ex.x - j.x;
+        const dz = ex.z - j.z;
+        const len = Math.hypot(dx, dz) || 1;
+        const ax = j.x + (dx / len) * 5.2;
+        const az = j.z + (dz / len) * 5.2;
+        const ay = this.getTerrainHeight(ax, az) + 1.2;
+        const ag = new THREE.Group();
+        ag.position.set(ax, ay, az);
+        ag.rotation.y = ex.yaw;
+
+        const aDisc = new THREE.Mesh(
+          discGeo,
+          new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
+        );
+        aDisc.scale.set(1.3, 1, 1.3);
+        const aTip = new THREE.Mesh(
+          arrowGeo,
+          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1.0, side: THREE.DoubleSide })
+        );
+        aTip.scale.set(1.35, 1, 1.35);
+        aTip.position.y = 0.14;
+        const hitMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.9, 2.9, 2.0, 12),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false })
+        );
+        hitMesh.userData = { type: 'WALK_WP', wp: { x: ex.x, z: ex.z, yaw: ex.yaw, pathName: ex.name } };
+        this.walkWaypointMeshes.push(hitMesh);
+
+        ag.add(aDisc, aTip, hitMesh);
+        this.walkWaypointsGroup.add(ag);
+      });
     });
 
     this.walkWaypointsGroup.visible = this.walkMode;
@@ -1559,11 +1634,11 @@ export class Farm3DEngine {
 
   jumpToWalkSpot(spotKey = 'GATE') {
     const spots = {
-      GATE:  { x: 6.5,   z: 78.0,  yaw: 0.38,  pitch: 0.04, name: 'Cổng chính dẫn lên Nhà kho' },
-      ARECA: { x: -12.0, z: 18.0,  yaw: 0.36,  pitch: 0.04, name: 'Lối đi chính dọc hàng cau' },
-      PONDS: { x: -11.0, z: -17.5, yaw: 0.12,  pitch: -0.05, name: 'Ngã ba nhìn Ao 1 & Ao 2' },
-      TRUNG: { x: 6.0,   z: -39.0, yaw: 0.56,  pitch: 0.05, name: 'Đường lên Khu cà trung (<10 năm)' },
-      NHO:   { x: 24.0,  z: -25.0, yaw: -2.4,  pitch: -0.05, name: 'Lối ngang nhìn sang Khu cà nhỏ (19 hàng)' },
+      GATE:  { x: 6.5,   z: 78.0,  yaw: 0.36,  pitch: 0.02, name: 'Cổng chính dẫn lên Nhà kho' },
+      ARECA: { x: -14.5, z: 11.0,  yaw: 0.36,  pitch: 0.02, name: 'Lối đi chính dọc hàng cau (hướng lên Ngã 3 Ao 1)' },
+      PONDS: { x: -24.5, z: -14.5, yaw: Math.atan2(-(13.5 - (-24.5)), -(-23.5 - (-14.5))), pitch: -0.02, name: 'Ngã 3 Ao 1 (đã rẽ phải hướng qua Ao 1 & Ao 2)' },
+      TRUNG: { x: 13.5,  z: -23.5, yaw: Math.atan2(-(4.0 - 13.5), -(-43.0 - (-23.5))),     pitch: 0.04,  name: 'Ngã 3 rẽ lên Khu cà trung (<10 năm)' },
+      NHO:   { x: 24.0,  z: -25.6, yaw: -2.4,  pitch: -0.04, name: 'Lối ngang nhìn sang Khu cà nhỏ (19 hàng)' },
     };
     const sp = spots[spotKey] || spots.GATE;
     if (!this.walkMode) {
@@ -1576,10 +1651,41 @@ export class Farm3DEngine {
     this.moveWalkCameraSmooth(sp.x, sp.z, sp.yaw, sp.pitch, sp.name);
   }
 
+  checkNearbyJunction(x, z) {
+    if (!this.walkMode || !this.junctionDefs?.length) {
+      if (this._lastJunctionKey) {
+        this._lastJunctionKey = '';
+        this.onJunctionChange(null);
+      }
+      return;
+    }
+    let nearest = null;
+    let bestD = 13.5;
+    for (const j of this.junctionDefs) {
+      const d = Math.hypot(x - j.x, z - j.z);
+      if (d < bestD) {
+        bestD = d;
+        nearest = j;
+      }
+    }
+    const key = nearest ? nearest.key : '';
+    if (key !== this._lastJunctionKey) {
+      this._lastJunctionKey = key;
+      this.onJunctionChange(nearest);
+    }
+  }
+
+  shortestAngleDelta(from, to) {
+    let diff = (to - from) % (Math.PI * 2);
+    if (diff > Math.PI) diff -= Math.PI * 2;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return diff;
+  }
+
   moveWalkCameraSmooth(x, z, yaw = null, pitch = null, label = '') {
     const gy = this.getTerrainHeight(x, z);
-    const targetPos = new THREE.Vector3(x, gy + 3.8, z);
-    const targetYaw = yaw !== null ? yaw : this.walkYaw;
+    const targetPos = new THREE.Vector3(x, gy + 4.8, z);
+    const targetYaw = yaw !== null ? this.walkYaw + this.shortestAngleDelta(this.walkYaw, yaw) : this.walkYaw;
     const targetPitch = pitch !== null ? pitch : this.walkPitch;
     this.walkAnim = {
       startPos: this.walkPos.clone(),
@@ -1592,6 +1698,7 @@ export class Farm3DEngine {
       label,
     };
     this.updateWalkMetaDisplay(x, z, label);
+    this.checkNearbyJunction(x, z);
   }
 
   stepWalk(dir = 'forward', distance = 6.5) {
@@ -1609,8 +1716,9 @@ export class Farm3DEngine {
     nx = Math.max(-135, Math.min(125, nx));
     nz = Math.max(-135, Math.min(125, nz));
     this.walkAnim = null;
-    this.walkPos.set(nx, this.getTerrainHeight(nx, nz) + 3.8, nz);
+    this.walkPos.set(nx, this.getTerrainHeight(nx, nz) + 4.8, nz);
     this.updateWalkMetaDisplay(nx, nz, 'Đang di chuyển trên sườn đồi');
+    this.checkNearbyJunction(nx, nz);
   }
 
   updateWalkMetaDisplay(x, z, label = '') {
@@ -1877,7 +1985,8 @@ export class Farm3DEngine {
         const wpHits = this.raycaster.intersectObjects(this.walkWaypointMeshes, false);
         if (wpHits.length > 0) {
           const wp = wpHits[0].object.userData.wp;
-          this.moveWalkCameraSmooth(wp.x, wp.z, this.walkYaw, this.walkPitch, wp.pathName);
+          // Tự động xoay mượt theo hướng nhánh đường mới khi bấm mũi tên (không bị kẹt nhìn vào bờ ao/cây!)
+          this.moveWalkCameraSmooth(wp.x, wp.z, wp.yaw, this.walkPitch, wp.pathName);
           return;
         }
       }
@@ -1893,7 +2002,7 @@ export class Farm3DEngine {
       const tag = (e.target?.tagName || '').toUpperCase();
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const k = e.key.toLowerCase();
-      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+      if (['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         this.walkKeys[k] = true;
       }
     });
@@ -2264,11 +2373,14 @@ export class Farm3DEngine {
         if (this.walkKeys.s || this.walkKeys.arrowdown) { this.walkPos.x -= fwdX * moveSpd; this.walkPos.z -= fwdZ * moveSpd; moved = true; }
         if (this.walkKeys.a || this.walkKeys.arrowleft) { this.walkPos.x -= rightX * moveSpd; this.walkPos.z -= rightZ * moveSpd; moved = true; }
         if (this.walkKeys.d || this.walkKeys.arrowright) { this.walkPos.x += rightX * moveSpd; this.walkPos.z += rightZ * moveSpd; moved = true; }
+        if (this.walkKeys.q) { this.walkAnim = null; this.walkYaw += 0.035; }
+        if (this.walkKeys.e) { this.walkAnim = null; this.walkYaw -= 0.035; }
         if (moved) {
           this.walkAnim = null;
           this.walkPos.x = Math.max(-135, Math.min(125, this.walkPos.x));
           this.walkPos.z = Math.max(-135, Math.min(125, this.walkPos.z));
-          this.walkPos.y = this.getTerrainHeight(this.walkPos.x, this.walkPos.z) + 3.8;
+          this.walkPos.y = this.getTerrainHeight(this.walkPos.x, this.walkPos.z) + 4.8;
+          this.checkNearbyJunction(this.walkPos.x, this.walkPos.z);
           if (Math.floor(elapsed * 8) !== this._lastMetaTick) {
             this._lastMetaTick = Math.floor(elapsed * 8);
             this.updateWalkMetaDisplay(this.walkPos.x, this.walkPos.z, '');
