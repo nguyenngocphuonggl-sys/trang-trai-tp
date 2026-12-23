@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=5.8';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=5.9';
 
 const CURATED_ICONS = [
   '💧', '⚡', '🧪', '🌱', '🌿', '🍃', '🌾', '🚜',

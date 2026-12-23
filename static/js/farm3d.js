@@ -684,6 +684,40 @@ export class Farm3DEngine {
     // Trục Đông (+X) - Tây (-X)
     const ewPts = [new THREE.Vector3(-10.5, 0.05, 0), new THREE.Vector3(10.5, 0.05, 0)];
     roseGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ewPts), new THREE.LineBasicMaterial({ color: 0x34d399 })));
+
+    // Nhãn chữ BẮC - NAM - ĐÔNG - TÂY gắn trực tiếp quanh hoa gió 3D (luôn nằm trong scene WebGL)
+    const makeCompassSprite = (label, color, bg) => {
+      const cv = document.createElement('canvas');
+      cv.width = 160;
+      cv.height = 64;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = bg;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(6, 6, 148, 52, 22);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 30px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 80, 33);
+      const tex = new THREE.CanvasTexture(cv);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+      sp.scale.set(16, 6.4, 1);
+      return sp;
+    };
+    const spN = makeCompassSprite('BẮC', '#ef4444', 'rgba(127, 29, 29, 0.92)');
+    spN.position.set(0, 3.5, -18.5);
+    const spS = makeCompassSprite('NAM', '#94a3b8', 'rgba(30, 41, 59, 0.9)');
+    spS.position.set(0, 3.5, 17.5);
+    const spE = makeCompassSprite('ĐÔNG', '#34d399', 'rgba(6, 78, 59, 0.92)');
+    spE.position.set(19.5, 3.5, 0);
+    const spW = makeCompassSprite('TÂY', '#34d399', 'rgba(6, 78, 59, 0.92)');
+    spW.position.set(-19.5, 3.5, 0);
+    roseGroup.add(spN, spS, spE, spW);
+
     this.farmRoot.add(roseGroup);
   }
 
@@ -1237,8 +1271,8 @@ export class Farm3DEngine {
       this.farmRoot.traverse(obj => {
         if (obj.geometry) obj.geometry.dispose();
         if (obj.material) {
-          if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
-          else obj.material.dispose();
+          if (Array.isArray(obj.material)) obj.material.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
+          else { if (obj.material.map) obj.material.map.dispose(); obj.material.dispose(); }
         }
       });
       this.scene.remove(this.farmRoot);

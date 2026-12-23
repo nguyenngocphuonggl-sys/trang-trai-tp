@@ -110,7 +110,13 @@ async def pin_auth_middleware(request: Request, call_next):
         expected = make_session_token(pin)
         if not token or not hmac.compare_digest(token, expected):
             return JSONResponse(status_code=401, content={"detail": "Vui lòng nhập mã PIN để truy cập."})
-    return await call_next(request)
+    response = await call_next(request)
+    # Ngăn trình duyệt giữ bản cũ index.html / js / css khi mở lại bằng F5 hoặc shortcut Desktop
+    if path == "/" or (path.startswith("/static/") and not path.startswith("/static/vendor/") and not path.startswith("/static/assets/")):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
 
 
 class PinLoginRequest(BaseModel):

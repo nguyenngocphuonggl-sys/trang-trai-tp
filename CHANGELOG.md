@@ -4,6 +4,13 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v5.6.1] - 2026-12-23 (`2027_01`)
+### Chống Cache Trình Duyệt (`no-store`) & Gắn Chữ `BẮC • NAM • ĐÔNG • TÂY` Trực Tiếp Lên Hoa Gió 3D
+- **Chống kẹt bản cũ trên trình duyệt ([app.py](app.py)):** Bổ sung header `Cache-Control: no-store, no-cache, must-revalidate, max-age=0` cho `/` và `/static/*.{html,js,css}` *(giữ cache riêng cho `vendor/` và `assets/` để tải nhanh)* — nhấn `F5` hoặc mở lại shortcut Desktop luôn nhận ngay phiên bản mới nhất.
+- **Gắn 4 nhãn chữ Sprite (`BẮC`, `NAM`, `ĐÔNG`, `TÂY`) trực tiếp quanh hoa gió 3D ([farm3d.js](static/js/farm3d.js)):** Nằm ngay trong cảnh WebGL cùng 4 nhãn bao quanh ranh và la bàn xoay `#hud-compass` (giải phóng sạch `material.map.dispose()` tránh rò rỉ VRAM).
+
+---
+
 ## [v5.6.0] - 2026-12-23 (`2027_01`)
 ### Bổ Sung Hướng Đông • Tây • Nam • Bắc & La Bàn Xoay Đồng Bộ Trên Mô Hình 3D
 - **4 nhãn định hướng trên mô hình 3D (`▲ BẮC`, `▼ NAM`, `► ĐÔNG`, `◄ TÂY`):** Đặt bao quanh ranh trang trại (hướng Bắc `-Z` nổi bật màu đỏ), **luôn hiển thị** kể cả khi bạn tắt **`Nhãn lô đất`**.
