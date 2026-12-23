@@ -35,20 +35,66 @@ if not defined PY_EXE (
 
 echo [1/4] Da san sang Python: %PY_EXE%
 "%PY_EXE%" --version
-echo.
-
-echo [2/4] Dang kiem tra va cai dat thu vien (fastapi, uvicorn, pydantic)...
-"%PY_EXE%" -m pip install --upgrade pip --quiet >nul 2>nul
-"%PY_EXE%" -m pip install -r "%~dp0requirements.txt"
 if errorlevel 1 (
     echo.
-    echo [LOI] Cai dat thu vien that bai. Vui long kiem tra ket noi Internet va thu lai!
+    echo [LOI] Khong chay duoc python.exe!
+    echo       Neu Windows hien hop thoai "Ung dung nay vua bi chan de bao ve ban",
+    echo       vui long lien he quan tri vien may tinh hoac kiem tra Windows Security / Smart App Control.
     pause
     exit /b 1
 )
 echo.
 
-echo [3/4] Tao nut tat (Shortcut) "Trang trai T&P" ngoai Desktop & trong thu muc...
+echo [2/4] Kiem tra va cai dat thu vien: fastapi, uvicorn, pydantic...
+"%PY_EXE%" -c "import fastapi, uvicorn, pydantic" >nul 2>nul
+if %errorlevel%==0 (
+    echo       Thu vien da co san, khong can cai lai!
+    goto :SKIP_PIP
+)
+
+REM Kiem tra pip co bi loi/hong khong (KHONG tu y chay "pip install --upgrade pip" ngam de tranh hong pip!)
+"%PY_EXE%" -m pip --version >nul 2>nul
+if errorlevel 1 (
+    echo       [PHAT HIEN] Cong cu pip tren may nay dang bi loi - vi du thieu BuildBackendWarning.
+    echo       Dang tu dong sua chua pip...
+    "%PY_EXE%" -m ensurepip --upgrade --default-pip >nul 2>nul
+    "%PY_EXE%" -m pip --version >nul 2>nul
+    if errorlevel 1 (
+        echo       Dang tai bo sua pip chinh thuc get-pip.py...
+        powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $gp=Join-Path $env:TEMP 'get-pip.py'; Invoke-WebRequest -Uri 'https://bootstrap.pypa.io/get-pip.py' -OutFile $gp -UseBasicParsing; & '%PY_EXE%' $gp --force-reinstall --no-warn-script-location; Remove-Item $gp -Force -ErrorAction SilentlyContinue"
+    )
+    "%PY_EXE%" -m pip --version >nul 2>nul
+    if errorlevel 1 (
+        echo.
+        echo [LOI] Khong sua duoc pip tren ban Python hien tai!
+        echo       Giai phap nhanh: Go cai dat Python cu trong Settings -^> Apps,
+        echo       sau do cai lai Python 3.12 tu https://www.python.org/downloads/
+        echo       - Nho tick "Add Python to PATH" roi chay lai file nay.
+        pause
+        exit /b 1
+    )
+    echo       [OK] Da sua chua pip thanh cong!
+)
+
+"%PY_EXE%" -m pip install --no-warn-script-location -r "%~dp0requirements.txt"
+if errorlevel 1 (
+    echo.
+    echo [THU LAI] Dang thu sua pip bang get-pip.py va cai lai thu vien...
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $gp=Join-Path $env:TEMP 'get-pip.py'; Invoke-WebRequest -Uri 'https://bootstrap.pypa.io/get-pip.py' -OutFile $gp -UseBasicParsing; & '%PY_EXE%' $gp --force-reinstall --no-warn-script-location; Remove-Item $gp -Force -ErrorAction SilentlyContinue"
+    "%PY_EXE%" -m pip install --no-warn-script-location -r "%~dp0requirements.txt"
+    if errorlevel 1 (
+        echo.
+        echo [LOI] Cai dat thu vien that bai!
+        echo       Kiem tra ket noi Internet, hoac cai lai Python 3.12 sach roi thu lai.
+        pause
+        exit /b 1
+    )
+)
+
+:SKIP_PIP
+echo.
+
+echo [3/4] Tao nut tat (Shortcut) "Trang trai T^&P" ngoai Desktop ^& trong thu muc...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0create_desktop_shortcut.ps1"
 echo.
 

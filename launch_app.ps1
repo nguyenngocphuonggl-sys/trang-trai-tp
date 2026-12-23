@@ -24,26 +24,43 @@ function Test-FarmServer {
     }
 }
 
-function Find-PythonExe {
-    $cmd = (Get-Command python -ErrorAction SilentlyContinue).Source
-    if ($cmd -and ($cmd -notmatch "WindowsApps")) { return $cmd }
+function Find-PythonCandidates {
+    $list = @()
+    $cmds = Get-Command python -All -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+    foreach ($c in $cmds) {
+        if ($c -and ($c -notmatch "WindowsApps") -and (Test-Path $c) -and ($list -notcontains $c)) {
+            $list += $c
+        }
+    }
     $pyLauncher = (Get-Command py -ErrorAction SilentlyContinue).Source
     if ($pyLauncher) {
         $resolved = (& $pyLauncher -3 -c "import sys; print(sys.executable)" 2>$null)
-        if ($resolved -and (Test-Path $resolved)) { return $resolved.Trim() }
+        if ($resolved) {
+            $r = $resolved.Trim()
+            if ((Test-Path $r) -and ($list -notcontains $r)) { $list += $r }
+        }
     }
-    $localPy = Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python*\python.exe" -ErrorAction SilentlyContinue |
-        Sort-Object FullName -Descending | Select-Object -First 1
-    if ($localPy) { return $localPy.FullName }
-    return $null
+    $localPys = Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python*\python.exe" -ErrorAction SilentlyContinue |
+        Sort-Object FullName -Descending | Select-Object -ExpandProperty FullName
+    foreach ($lp in $localPys) {
+        if ($lp -and ($list -notcontains $lp)) { $list += $lp }
+    }
+    return $list
 }
 
 if (-not (Test-FarmServer)) {
-    $pythonCmd = Find-PythonExe
+    $candidates = Find-PythonCandidates
+    $pythonCmd = $null
     $depsOk = $false
-    if ($pythonCmd) {
-        & $pythonCmd -c "import fastapi, uvicorn, pydantic" 2>$null | Out-Null
-        $depsOk = ($LASTEXITCODE -eq 0)
+
+    foreach ($cand in $candidates) {
+        & $cand -c "import fastapi, uvicorn, pydantic" 2>$null | Out-Null
+        if ($LASTEXITCODE -eq 0) {
+            $pythonCmd = $cand
+            $depsOk = $true
+            break
+        }
+        if (-not $pythonCmd) { $pythonCmd = $cand }
     }
 
     if (-not $pythonCmd -or -not $depsOk) {
@@ -63,18 +80,46 @@ if (-not (Test-FarmServer)) {
     }
 
     $appScript = Join-Path $ProjectDir "app.py"
-    Start-Process -FilePath $pythonCmd `
-        -ArgumentList "`"$appScript`"" `
-        -WorkingDirectory $ProjectDir `
-        -WindowStyle Hidden `
-        -RedirectStandardOutput $LogFile `
-        -RedirectStandardError $ErrFile
+    try {
+        Start-Process -FilePath $pythonCmd `
+            -ArgumentList "`"$appScript`"" `
+            -WorkingDirectory $ProjectDir `
+            -WindowStyle Hidden `
+            -RedirectStandardOutput $LogFile `
+            -RedirectStandardError $ErrFile -ErrorAction Stop
+    } catch {
+        Add-Type -AssemblyName System.Windows.Forms | Out-Null
+        [System.Windows.Forms.MessageBox]::Show(
+            "Không thể khởi chạy Python ($pythonCmd). Nếu Windows báo chặn ứng dụng, vui lòng kiểm tra quyền quản trị hoặc Windows Security.",
+            "Trang trại T&P",
+            [System.Windows.Forms.MessageBoxButtons]::OK,
+            [System.Windows.Forms.MessageBoxIcon]::Error
+        ) | Out-Null
+        exit 1
+    }
 
+    $started = $false
     for ($i = 0; $i -lt 25; $i++) {
         Start-Sleep -Milliseconds 400
         if (Test-FarmServer) {
+            $started = $true
             break
         }
+    }
+
+    if (-not $started) {
+        $errHint = ""
+        if (Test-Path $ErrFile) {
+            $errHint = (Get-Content -Path $ErrFile -Tail 6 -ErrorAction SilentlyContinue) -join "`n"
+        }
+        Add-Type -AssemblyName System.Windows.Forms | Out-Null
+        [System.Windows.Forms.MessageBox]::Show(
+            "Máy chủ Trang trại T&P chưa khởi động được trên cổng $Port.`n`n$errHint",
+            "Trang trại T&P",
+            [System.Windows.Forms.MessageBoxButtons]::OK,
+            [System.Windows.Forms.MessageBoxIcon]::Warning
+        ) | Out-Null
+        exit 1
     }
 }
 

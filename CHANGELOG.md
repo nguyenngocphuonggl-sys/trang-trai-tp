@@ -4,6 +4,18 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v5.5.3] - 2026-12-23 (`2027_01`)
+### Sửa Lỗi Cài Đặt Máy Mới (`BuildBackendWarning` / Hỏng `pip`) & Cải Tiến Bộ Script `.bat`
+- **Khắc phục triệt để lỗi `pip` bị hỏng trên máy mới ([cai_dat_lan_dau.bat](cai_dat_lan_dau.bat)):**
+  - Gỡ bỏ lệnh `pip install --upgrade pip --quiet >nul 2>nul` (nguyên nhân chính gây hỏng giữa chừng thiếu `BuildBackendWarning` trong `pip._vendor.pyproject_hooks`).
+  - Tự bỏ qua cài đặt nếu `fastapi`, `uvicorn`, `pydantic` đã có sẵn.
+  - Tự động phát hiện và sửa chữa `pip` bị hỏng bằng `ensurepip` và fallback `get-pip.py --force-reinstall`.
+- **Cải tiến [launch_app.ps1](launch_app.ps1):** Tự duyệt tất cả bản Python tìm thấy trên máy (ưu tiên bản đã có đủ thư viện), hiện thông báo lỗi cụ thể nếu Windows chặn `python.exe` hoặc máy chủ không khởi động được.
+- **Sửa escape `T^&P` trong các file `.bat`** (`cai_dat_lan_dau.bat`, `dong_goi_chuyen_may.bat`, `tao_nut_tat_desktop.bat`) và thêm ghi chú rõ ở đầu `dong_goi_chuyen_may.bat` để tránh bấm nhầm khi muốn mở ứng dụng.
+- **Cập nhật [README.md](README.md)** bổ sung mục xử lý nhanh lỗi `BuildBackendWarning` và cảnh báo Windows chặn `python.exe`.
+
+---
+
 ## [v5.5.2] - 2026-12-22 (`2027_01`)
 ### Bổ Sung Nút Tắt Biểu Tượng Xanh (`Trang trại T&P`) & `tao_nut_tat_desktop.bat`
 - **Thêm [tao_nut_tat_desktop.bat](tao_nut_tat_desktop.bat):** Bấm đúp 1 chạm để tạo ngay nút tắt biểu tượng xanh **`Trang trại T&P`** ngoài màn hình Desktop **và** **`Mở Trang trại T&P`** ngay trong thư mục dự án.

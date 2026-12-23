@@ -26,6 +26,13 @@
 
 ---
 
+## 4. Xử lý nhanh lỗi thường gặp trên máy mới
+- **Lỗi `ImportError: cannot import name 'BuildBackendWarning' from 'pip._vendor.pyproject_hooks'`:** Đây là lỗi `pip` trên máy đó bị hỏng. Bản `cai_dat_lan_dau.bat` mới (`v5.5.3`) sẽ **tự sửa chữa `pip`** bằng `ensurepip` / `get-pip.py`. Nếu vẫn lỗi, gỡ Python cũ trong *Settings → Apps* rồi cài lại Python 3.12 sạch từ https://www.python.org/downloads/ *(tick **Add Python to PATH**)*.
+- **Thông báo Windows *"Ứng dụng này vừa bị chặn để bảo vệ bạn — python.exe"*:** Đây là chính sách bảo mật của Windows / quản trị viên máy tính chặn file `python.exe` chưa ký số (ảnh hưởng cả `pydoc` / tài liệu Python). Nếu là máy cơ quan, nhờ quản trị viên cho phép chạy Python hoặc cài Python từ Microsoft Store; sau đó chạy lại `cai_dat_lan_dau.bat`.
+- **Tránh nhầm file:** Mở app hàng ngày bấm **`khoi_dong.bat`** hoặc nút xanh **`Mở Trang trại T&P`**. Chỉ bấm **`dong_goi_chuyen_may.bat`** khi muốn nén dữ liệu gửi sang máy khác.
+
+---
+
 ## Cấu trúc thư mục chính
 - `app.py`, `seed_data.py`: Backend FastAPI + SQLite + Snapshot + bảo mật mã PIN.
 - `data/farm_management.db`: **Dữ liệu trang trại thực tế** (bắt buộc giữ lại khi sao lưu/chuyển máy).

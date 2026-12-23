@@ -5,13 +5,15 @@ cd /d "%~dp0"
 echo ============================================================
 echo   TRANG TRAI T^&P - DONG GOI SACH DE CHUYEN SANG MAY KHAC
 echo ============================================================
+echo   (LUU Y: Neu ban muon MO UNG DUNG, hay bam "khoi_dong.bat"
+echo           hoac bieu tuong xanh "Mo Trang trai T^&P"!)
 echo.
 
 echo [1/3] Tam tat server cong 8686 (neu dang chay) de chot an toan co so du lieu...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$conns = Get-NetTCPConnection -LocalPort 8686 -State Listen -ErrorAction SilentlyContinue; foreach($c in $conns){ try { Stop-Process -Id $c.OwningProcess -Force -ErrorAction SilentlyContinue } catch {} }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$conns = Get-NetTCPConnection -LocalPort 8686 -State Listen -ErrorAction SilentlyContinue; if($conns){ foreach($c in $conns){ try { Stop-Process -Id $c.OwningProcess -Force -ErrorAction SilentlyContinue } catch {} } }" >nul 2>nul
 timeout /t 1 /nobreak >nul
 
-echo [2/3] Kiem tra va sao luu ban du lieu moi nhat + dong goi ZIP...
+echo [2/3] Dang dong goi du lieu moi nhat + ma nguon thanh file ZIP...
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
 "$ErrorActionPreference='Stop'; ^
 $root = (Get-Location).Path; ^
@@ -39,8 +41,8 @@ Start-Process explorer.exe -ArgumentList \"/select,`\"$zipPath`\"\""
 echo.
 echo [3/3] XONG! Gui file .zip tren sang may khac:
 echo       - Giai nen ra thu muc bat ky
-echo       - Lan dau: bam dup "cai_dat_lan_dau.bat" (tu cai Python + thu vien + shortcut)
-echo       - Hang ngay: bam "khoi_dong.bat" (hoac shortcut ngoai Desktop)
+echo       - Lan dau: bam dup "cai_dat_lan_dau.bat"
+echo       - Hang ngay: bam "khoi_dong.bat" (hoac shortcut "Mo Trang trai T^&P")
 echo       - Mo tren dien thoai: bam "chia_se_dien_thoai.bat"
 echo       - Toan bo du lieu ban da sua (so cay, chi phi, thu hoach...) deu nam trong file .zip!
 echo.
