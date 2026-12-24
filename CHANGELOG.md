@@ -4,6 +4,16 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.8.0] - 2026-12-24 (`2027_01`)
+### Sẵn Sàng Chạy Cloud 24/7 Miễn Phí (Render Free + Turso SQLite Cloud) & Sao Lưu Kép Chống Mất Dữ Liệu
+- **Bộ kết nối kép [turso_db.py](turso_db.py) (Hrana HTTP v2, thuần Python stdlib):** Tự chuyển sang **Turso Cloud SQLite** khi đặt `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN`, hoặc giữ nguyên **`data/farm_management.db`** trên máy cá nhân khi để trống. Không cần cài trình biên dịch C trên Render Free.
+- **Bảo vệ bản sao lưu trên ổ đĩa tạm của Render Free ([app.py](app.py)):** Bổ sung bảng **`snapshot_blobs`** lưu trực tiếp nội dung JSON của mỗi bản sao lưu ngay trong SQLite/Turso — khôi phục và tải xuống vẫn hoạt động 100% kể cả sau khi Render Free khởi động lại.
+- **Cấu hình triển khai 1 chạm:** Thêm [render.yaml](render.yaml), [Dockerfile](Dockerfile), [.dockerignore](.dockerignore), cập nhật [.env.example](.env.example), [.gitignore](.gitignore) (`backups/`), và viết [HUONG_DAN_DEPLOY_FREE.md](HUONG_DAN_DEPLOY_FREE.md) (3 bước ~5 phút).
+- **Script đồng bộ & sao lưu hai chiều ([scripts/sync_db_to_turso.py](scripts/sync_db_to_turso.py)):** `--push` đẩy toàn bộ dữ liệu thật + 12 snapshot JSON lên Turso Cloud (đối chiếu từng bảng 100%); `--pull` kéo bản sao lưu an toàn từ Cloud về `backups/` không ghi đè dữ liệu máy.
+- **Đã kiểm thử:** Mock Turso HTTP server (`execute`/`executemany`/`executescript`/`Row`/`NULL`/`float`/`blob`/`commit`/`rollback`), real DB push test (khớp 100% toàn bộ 14 bảng), **`self_audit.py` đạt `100.0/100 (XUẤT SẮC)`**, restore drill **`passed: true`**.
+
+---
+
 ## [v6.7.0] - 2026-12-24 (`2027_01`)
 ### Hoàn Thiện 4 Trụ Cột: Dual-MCP, Tự Kiểm Thử & Chấm Điểm, Sao Lưu Ngoài/Khôi Phục Thử, RBAC & Mã Hóa
 1. **Dùng CẢ HAI MCP ([mcp_farm_server.py](mcp_farm_server.py), [.mcp_config_snippet.json](.mcp_config_snippet.json)):** MCP Server riêng **`tp-farm-mcp`** (CHỈ ĐỌC SQLite `mode=ro`, tương thích `mcp 1.x & 2.x`, chặn đọc `security.json`/`.env`/`*.enc`) dùng song song với **`kd-web-mcp`**. Đã ghi bắt buộc vào [AGENTS.md](AGENTS.md) và [.cursorrules](.cursorrules).
@@ -364,6 +374,7 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ## Lịch Sử Bản Sao Lưu Dữ Liệu (Farm Data Snapshots)
 <!-- SNAPSHOT_HISTORY_START -->
+- `v6.7.0.11_2026-12-24_144508` (`Kỳ 2027_01` | `2026-12-24 14:45:08`) — Sao lưu an toàn trước khi nâng cấp v6.8.0 (Render Free + Turso Cloud)
 - `v6.6.2.10_2026-12-24_132933` (`Kỳ 2027_01` | `2026-12-24 13:29:33`) — Chốt kiểm toán toàn hệ thống v6.6.2 (3 chi phí, 1 thu hoạch 16t tươi = 320tr, 24 danh mục, khấu hao TSCĐ & dự trù g/kg)
 - `v6.4.1.9_2026-12-24_085513` (`Kỳ 2027_01` | `2026-12-24 08:55:13`) — Chốt mốc v6.4.1 hoàn chỉnh (bản đồ 5D, 6 cây ghim, khoảng cách cây, Dự trù vật tư, khấu hao TSCĐ)
 - `v6.2.8_2026-12-23_150657` (`Kỳ 2027_01` | `2026-12-23 15:06:57`) — Sao lưu v6.2 sau khi sửa lỗi Backup/Restore (bảo toàn 6 cây ghim & 23 danh mục)

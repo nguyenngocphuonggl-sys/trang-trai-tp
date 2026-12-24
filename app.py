@@ -65,9 +65,29 @@ SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(
-    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.7.0 — Mùa vụ 2027)",
-    version="6.7.0",
+    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.8.0 — Cloud & Local)",
+    version="6.8.0",
 )
+
+# Nạp biến môi trường từ .env (nếu có) — không bao giờ lưu mật khẩu cứng trong mã nguồn
+_dotenv_path = BASE_DIR / ".env"
+if _dotenv_path.exists():
+    try:
+        for _ln in _dotenv_path.read_text(encoding="utf-8").splitlines():
+            _ln = _ln.strip()
+            if _ln and not _ln.startswith("#") and "=" in _ln:
+                _k, _v = _ln.split("=", 1)
+                os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
+    except Exception:
+        pass
+
+TURSO_DATABASE_URL = (os.environ.get("TURSO_DATABASE_URL") or "").strip()
+TURSO_AUTH_TOKEN = (os.environ.get("TURSO_AUTH_TOKEN") or "").strip()
+USE_TURSO = bool(TURSO_DATABASE_URL and TURSO_AUTH_TOKEN)
+if USE_TURSO:
+    from turso_db import connect_turso as _connect_turso
+else:
+    _connect_turso = None
 
 DEFAULT_ESTIMATION_NORMS: Dict[str, Any] = {
     "lateral_m_per_row_m": 1.0,
@@ -322,7 +342,8 @@ def log_audit_event(
     summary: str = "",
 ) -> None:
     try:
-        with sqlite3.connect(str(DB_PATH)) as conn:
+        conn = _connect_turso(TURSO_DATABASE_URL, TURSO_AUTH_TOKEN) if USE_TURSO else sqlite3.connect(str(DB_PATH))
+        try:
             conn.execute(
                 """
                 INSERT INTO audit_log (created_at, actor_role, actor_label, method, path, status_code, client_ip, summary)
@@ -340,6 +361,8 @@ def log_audit_event(
                 ),
             )
             conn.commit()
+        finally:
+            conn.close()
     except Exception:
         pass
 
@@ -393,7 +416,7 @@ async def pin_auth_middleware(request: Request, call_next):
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["Referrer-Policy"] = "same-origin"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6", "6.6.1", "6.6.2", "6.7"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6", "6.6.1", "6.6.2", "6.7", "6.8"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -456,8 +479,11 @@ def api_auth_logout():
 
 @contextmanager
 def get_db():
-    conn = sqlite3.connect(str(DB_PATH))
-    conn.row_factory = sqlite3.Row
+    if USE_TURSO:
+        conn = _connect_turso(TURSO_DATABASE_URL, TURSO_AUTH_TOKEN)
+    else:
+        conn = sqlite3.connect(str(DB_PATH))
+        conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
     try:
         yield conn
@@ -680,6 +706,13 @@ def init_database() -> None:
                 status_code INTEGER NOT NULL DEFAULT 200,
                 client_ip TEXT DEFAULT '',
                 summary TEXT DEFAULT ''
+            );
+
+            CREATE TABLE IF NOT EXISTS snapshot_blobs (
+                snapshot_id TEXT PRIMARY KEY,
+                filename TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                created_at TEXT NOT NULL
             );
             """
         )
@@ -1034,7 +1067,11 @@ def export_snapshot_internal(
         },
         "data": dump_data,
     }
-    filepath.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    payload_str = json.dumps(payload, ensure_ascii=False, indent=2)
+    try:
+        filepath.write_text(payload_str, encoding="utf-8")
+    except Exception:
+        pass
 
     snap_id = f"SNAP-{datetime.now().strftime('%Y%m%d%H%M%S')}-{safe_tag}"
     conn.execute(
@@ -1043,6 +1080,11 @@ def export_snapshot_internal(
         VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
         (snap_id, version_tag, period_code, now_str, note, filename, json.dumps(summary, ensure_ascii=False)),
+    )
+    # Lưu kèm nội dung snapshot trực tiếp trong DB (bền vững 100% trên Render Free / Turso Cloud)
+    conn.execute(
+        "INSERT OR REPLACE INTO snapshot_blobs (snapshot_id, filename, payload_json, created_at) VALUES (?, ?, ?, ?)",
+        (snap_id, filename, payload_str, now_str),
     )
     if update_changelog:
         append_snapshot_to_changelog(version_tag, period_code, note, now_str)
@@ -1199,7 +1241,8 @@ def api_health():
     return {
         "status": "ok",
         "app": "Hệ Thống Quản Lý Trang Trại Thông Minh 3D",
-        "version": "6.7.0",
+        "version": "6.8.0",
+        "db_mode": "turso_cloud" if USE_TURSO else "local_sqlite",
         "map_version": MAP_VERSION,
         "port": 8686,
         "plots_count": plots_cnt,
@@ -2113,7 +2156,7 @@ def api_create_snapshot(payload: SnapshotCreate):
     now = datetime.now()
     with get_db() as conn:
         cnt = conn.execute("SELECT COUNT(*) AS c FROM snapshots").fetchone()["c"]
-        version_tag = f"v6.7.0.{cnt}_{now.strftime('%Y-%m-%d_%H%M%S')}"
+        version_tag = f"v6.8.0.{cnt}_{now.strftime('%Y-%m-%d_%H%M%S')}"
         period_code = payload.custom_period or "2027_01"
         snap = export_snapshot_internal(conn, version_tag=version_tag, period_code=period_code, note=payload.note or "Bản sao lưu nhanh", update_changelog=True)
     return {"status": "ok", "snapshot": snap, "message": f"Đã lưu phiên bản {version_tag}."}
@@ -2126,9 +2169,13 @@ def api_restore_snapshot(snapshot_id: str):
         if not snap:
             raise HTTPException(status_code=404, detail="Không tìm thấy bản sao lưu.")
         filepath = SNAPSHOT_DIR / snap["filename"]
-        if not filepath.exists():
-            raise HTTPException(status_code=404, detail="File JSON không tồn tại.")
-        raw_json = json.loads(filepath.read_text(encoding="utf-8"))
+        if filepath.exists():
+            raw_json = json.loads(filepath.read_text(encoding="utf-8"))
+        else:
+            blob = conn.execute("SELECT payload_json FROM snapshot_blobs WHERE snapshot_id = ?", (snapshot_id,)).fetchone()
+            if not blob:
+                raise HTTPException(status_code=404, detail="File JSON và bản lưu Cloud không tồn tại.")
+            raw_json = json.loads(blob["payload_json"])
         data = raw_json.get("data", {})
 
         for tbl in ["plot_rows", "soil_history", "care_logs", "expenses", "harvests", "pest_reports", "supplies", "plots"]:
@@ -2314,9 +2361,16 @@ def api_download_snapshot(snapshot_id: str):
         if not snap:
             raise HTTPException(status_code=404, detail="Không tìm thấy bản sao lưu.")
         filepath = SNAPSHOT_DIR / snap["filename"]
-        if not filepath.exists():
-            raise HTTPException(status_code=404, detail="Không tìm thấy file.")
-    return FileResponse(path=str(filepath), filename=snap["filename"], media_type="application/json")
+        if filepath.exists():
+            return FileResponse(path=str(filepath), filename=snap["filename"], media_type="application/json")
+        blob = conn.execute("SELECT payload_json FROM snapshot_blobs WHERE snapshot_id = ?", (snapshot_id,)).fetchone()
+        if blob:
+            return Response(
+                content=blob["payload_json"].encode("utf-8"),
+                media_type="application/json",
+                headers={"Content-Disposition": f'attachment; filename="{snap["filename"]}"'},
+            )
+    raise HTTPException(status_code=404, detail="Không tìm thấy file.")
 
 
 # ---------- GHIM CÂY TỰ DO LÊN VỊ TRÍ CHỌN TRÊN BẢN ĐỒ 3D/5D ----------

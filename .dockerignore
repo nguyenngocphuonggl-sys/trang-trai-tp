@@ -1,0 +1,17 @@
+.git
+.gitignore
+__pycache__
+*.pyc
+*.pyo
+*.log
+*.lnk
+*.enc
+*.key
+*.pem
+.env
+data/security.json
+data/farm_management.db
+exports
+backups
+.venv
+venv
