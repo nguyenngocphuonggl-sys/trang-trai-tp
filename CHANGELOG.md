@@ -16,6 +16,7 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
    - Bảng **`audit_log`** ghi tự động mọi thao tác `POST/PUT/DELETE`, đăng nhập & các lệnh bị chặn `403`, hiển thị trực tiếp trong tab Phiên bản (`#tab-snapshots`).
    - Hỗ trợ **HTTPS/TLS** (`TP_SSL_CERTFILE`/`TP_SSL_KEYFILE`) và **sao lưu mã hóa Fernet + PBKDF2-SHA256** (`POST /api/snapshots/encrypted` + nút **`🔐 Sao lưu mã hóa`**).
    - **AI chỉ đọc theo mặc định:** header `X-TP-AI-Mode: read-only` chặn mọi thao tác ghi/xóa (`HTTP 403`).
+- **Vá đóng gói di động:** Thêm `cryptography>=42.0.0` vào [requirements.txt](requirements.txt) (để nút **`🔐 Sao lưu mã hóa`** chạy sẵn trên máy mới) và chặn đóng gói nhầm `.env`, `security.json`, `*.key`, `*.pem`, `*.enc` trong [dong_goi_chuyen_may.bat](dong_goi_chuyen_may.bat).
 
 ---
 
