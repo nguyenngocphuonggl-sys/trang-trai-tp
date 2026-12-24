@@ -2550,19 +2550,25 @@ export class Farm3DEngine {
         let hiddenByOverlap = false;
         if (collides(cx, topY)) {
           let resolved = false;
-          const step = Math.max(18, Math.min(28, h + 3));
-          for (let tries = 1; tries <= 4; tries++) {
-            const upY = topY - step * tries;
-            if (upY >= topSafe && !collides(cx, upY)) {
-              topY = upY;
-              resolved = true;
-              break;
-            }
-            const downY = topY + step * tries;
-            if (downY + h <= height - 8 && !collides(cx, downY)) {
-              topY = downY;
-              resolved = true;
-              break;
+          const stepY = Math.max(18, Math.min(28, h + 4));
+          const xOffsets = isNarrow ? [0] : [0, -(halfW + 18), (halfW + 18)];
+          outer: for (let tries = 1; tries <= 6; tries++) {
+            for (const dx of xOffsets) {
+              const tryX = Math.max(halfW + padX, Math.min(width - halfW - padX, cx + dx));
+              const upY = topY - stepY * tries;
+              if (upY >= topSafe && !collides(tryX, upY)) {
+                cx = tryX;
+                topY = upY;
+                resolved = true;
+                break outer;
+              }
+              const downY = topY + stepY * tries;
+              if (downY + h <= height - 8 && !collides(tryX, downY)) {
+                cx = tryX;
+                topY = downY;
+                resolved = true;
+                break outer;
+              }
             }
           }
           if (!resolved && isNarrow && item.el.classList.contains('label-3d-infra') && !item.el.textContent.includes('CỔNG')) {

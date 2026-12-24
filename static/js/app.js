@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.6';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.6.2';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -431,7 +431,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.6.1' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.6.2' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -558,7 +558,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = 'v6.6.1';
+  if (verLabel) verLabel.textContent = 'v6.6.2';
   if (verSub) verSub.textContent = `${snapshots.length} bản lưu`;
   const catBadge = document.getElementById('badge-categories-count');
   if (catBadge) catBadge.textContent = String((categories || []).length);
@@ -588,8 +588,15 @@ function renderKpisAndBadges() {
     `${fmtNum(kpis.main_trees)} cà phê • ${kpis.total_pepper} tiêu • ${kpis.total_durian} sầu riêng • ${kpis.total_areca} cau`;
 
   document.getElementById('kpi-revenue').textContent = fmtVnd(kpis.season_revenue_vnd);
+  const fmtCropYield = (dry, fresh) => {
+    const d = Number(dry || 0);
+    const f = Number(fresh || 0);
+    if (d > 0) return `${d}t nhân`;
+    if (f > 0) return `${f}t tươi`;
+    return '0t';
+  };
   document.getElementById('kpi-yield-sub').textContent =
-    `CF ${kpis.coffee_dry_tons}t • Tiêu ${kpis.pepper_dry_tons}t • SR ${kpis.durian_tons}t`;
+    `CF ${fmtCropYield(kpis.coffee_dry_tons, kpis.coffee_fresh_tons)} • Tiêu ${fmtCropYield(kpis.pepper_dry_tons, kpis.pepper_fresh_tons)} • SR ${kpis.durian_tons || 0}t`;
 
   document.getElementById('kpi-cost').textContent = fmtVnd(kpis.season_cost_vnd);
   document.getElementById('kpi-cost-sub').textContent =
@@ -627,7 +634,7 @@ function populateFormSelects() {
   const revCats = state.data.revenue_categories || [];
   const expCats = state.data.expense_categories || [];
 
-  const plotOpts = plots.map(p => `<option value="${p.id}">${p.code} — ${p.name}</option>`).join('');
+  const plotOpts = plots.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.code)} — ${escapeHtml(p.name)}</option>`).join('');
   ['care-plot-select', 'harvest-plot-select', 'pest-plot-select'].forEach(id => {
     const el = document.getElementById(id);
     if (el) { el.innerHTML = plotOpts; if (state.selectedPlotId) el.value = state.selectedPlotId; }
@@ -650,7 +657,7 @@ function populateFormSelects() {
   }
 
   // Phạm vi chi phí: BỎ chữ "Riêng cho", chỉ để gọn tên loại cây + Dùng chung toàn trang trại!
-  const scopeOptsHtml = revCats.map(c => `<option value="${c.code}">${c.icon || '🌱'} ${c.name}</option>`).join('') +
+  const scopeOptsHtml = revCats.map(c => `<option value="${escapeHtml(c.code)}">${c.icon || '🌱'} ${escapeHtml(c.name)}</option>`).join('') +
     `<option value="WHOLE_FARM">🌐 Dùng chung toàn trang trại</option>`;
   const estCropEl = document.getElementById('est-filter-crop');
   if (estCropEl) {
@@ -684,13 +691,13 @@ function populateFormSelects() {
   // Loại chi phí động từ Danh mục Chi phí
   const expCatSel = document.getElementById('expense-category-select');
   if (expCatSel) {
-    expCatSel.innerHTML = expCats.map(c => `<option value="${c.code}">${c.icon || '🧾'} ${c.name}</option>`).join('');
+    expCatSel.innerHTML = expCats.map(c => `<option value="${escapeHtml(c.code)}">${c.icon || '🧾'} ${escapeHtml(c.name)}</option>`).join('');
   }
 
   // Loại cây thu hoạch động từ Danh mục Doanh thu (không kèm chữ Tươi/Nhân!)
   const harvCatSel = document.getElementById('harv-crop-category');
   if (harvCatSel) {
-    harvCatSel.innerHTML = revCats.map(c => `<option value="${c.code}">${c.icon || '🌱'} ${c.name}</option>`).join('');
+    harvCatSel.innerHTML = revCats.map(c => `<option value="${escapeHtml(c.code)}">${c.icon || '🌱'} ${escapeHtml(c.name)}</option>`).join('');
   }
 
   // Đơn vị tính động từ Danh mục Đơn vị tính (UNIT)
@@ -705,7 +712,7 @@ function populateFormSelects() {
   const supEl = document.getElementById('care-supply-select');
   if (supEl) {
     supEl.innerHTML = `<option value="">-- Không dùng vật tư kho --</option>` +
-      supplies.map(s => `<option value="${s.id}">${s.name} (Tồn: ${fmtNum(s.stock_quantity)} ${s.unit})</option>`).join('');
+      supplies.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} (Tồn: ${fmtNum(s.stock_quantity)} ${escapeHtml(s.unit)})</option>`).join('');
   }
 
   // Bộ chọn Khu & Hàng cây cho bản đồ 5D Street View
@@ -796,8 +803,8 @@ function renderPlotsTab() {
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
           <div>
             <div style="font-size:11.5px;color:var(--emerald-400);font-weight:700;">${CROP_TYPE_LABELS[p.crop_type] || p.crop_type}</div>
-            <h3 style="font-size:16px;margin-top:2px;">${p.name}</h3>
-            <div style="font-size:12px;color:var(--text-dim);">${p.variety}</div>
+            <h3 style="font-size:16px;margin-top:2px;">${escapeHtml(p.name)}</h3>
+            <div style="font-size:12px;color:var(--text-dim);">${escapeHtml(p.variety)}</div>
           </div>
           <span class="badge ${p.status}">${STATUS_LABELS[p.status] || p.status}</span>
         </div>
@@ -845,7 +852,7 @@ function renderRowsEditorModalContent(plotId) {
   const tbody = document.getElementById('rows-editor-tbody');
   tbody.innerHTML = (plot.plot_rows || []).map(rw => `
     <tr data-row-id="${rw.id}">
-      <td style="white-space:nowrap;"><strong>${rw.row_label}</strong></td>
+      <td style="white-space:nowrap;"><strong>${escapeHtml(rw.row_label)}</strong></td>
       <td>${makeQtyControl('coffee_count', rw.coffee_count, rw.id)}</td>
       <td>${makeQtyControl('pepper_count', rw.pepper_count, rw.id)}</td>
       <td>${makeQtyControl('durian_count', rw.durian_count, rw.id)}</td>
@@ -1049,7 +1056,7 @@ function renderCostTab() {
             <button class="btn btn-danger btn-sm" data-del-supply="${s.id}" data-del-name="${s.name.replace(/"/g, '&quot;')}" title="Xóa vật tư này khỏi kho">✕</button>
           </div>
         </div>
-        <div style="font-size:12.5px;margin-top:6px;">Tồn kho hiện tại: <strong style="color:${s.is_low_stock ? '#ef4444' : 'var(--emerald-400)'};">${fmtNum(s.stock_quantity)} ${s.unit}</strong></div>
+        <div style="font-size:12.5px;margin-top:6px;">Tồn kho hiện tại: <strong style="color:${s.is_low_stock ? '#ef4444' : 'var(--emerald-400)'};">${fmtNum(s.stock_quantity)} ${escapeHtml(s.unit)}</strong></div>
         <div class="stock-bar-bg"><div class="stock-bar-fill ${s.is_low_stock ? 'low' : ''}" style="width:${Math.max(6, ratio)}%;"></div></div>
       </div>`;
     }).join('') || `<div style="color:var(--text-dim);font-size:13px;">Chưa có vật tư nào trong kho.</div>`;
@@ -1118,22 +1125,27 @@ function renderHarvestAndPnlTab() {
 
   const tbody = document.getElementById('harvest-tbody');
   if (tbody) {
-    tbody.innerHTML = (state.data.harvests || []).map(h => `
+    tbody.innerHTML = (state.data.harvests || []).map(h => {
+      const pState = String(h.product_state || 'Nhân').trim();
+      const pForm = String(h.product_form || '').trim();
+      const extraForm = (pForm && pForm.toLowerCase() !== pState.toLowerCase()) ? ` <span style="color:var(--text-dim);font-size:11.5px;">${escapeHtml(pForm)}</span>` : '';
+      return `
       <tr>
-        <td>${h.harvest_date}</td>
-        <td><span class="badge HEALTHY">${getCatLabel(h.crop_category, 'REVENUE')}</span></td>
-        <td><strong>${h.plot_code}</strong></td>
-        <td><span class="badge HARVESTING">${h.product_state || 'Nhân'}</span> ${h.product_form || ''}</td>
+        <td>${escapeHtml(h.harvest_date)}</td>
+        <td><span class="badge HEALTHY">${escapeHtml(getCatLabel(h.crop_category, 'REVENUE'))}</span></td>
+        <td><strong>${escapeHtml(h.plot_code)}</strong></td>
+        <td><span class="badge HARVESTING">${escapeHtml(pState)}</span>${extraForm}</td>
         <td>${fmtTons((h.fresh_weight_kg || 0) / 1000)}</td>
-        <td><strong>${h.quantity > 0 ? `${fmtNum(h.quantity)} ${h.unit}` : fmtTons((h.dry_weight_kg || 0) / 1000)}</strong></td>
+        <td><strong>${h.quantity > 0 ? `${fmtNum(h.quantity)} ${escapeHtml(h.unit)}` : fmtTons((h.dry_weight_kg || 0) / 1000)}</strong></td>
         <td>${fmtVnd(h.unit_price_vnd)}/kg</td>
         <td><strong style="color:var(--emerald-400);">${fmtVnd(h.revenue_vnd)}</strong></td>
         <td style="white-space:nowrap;">
-          <button class="btn btn-amber btn-sm" data-edit-harv="${h.id}" title="Sửa bản ghi thu hoạch / doanh thu này">✏️</button>
-          <button class="btn btn-danger btn-sm" data-del-harv="${h.id}" title="Xóa bản ghi thu hoạch này">✕</button>
+          <button class="btn btn-amber btn-sm" data-edit-harv="${escapeHtml(h.id)}" title="Sửa bản ghi thu hoạch / doanh thu này">✏️</button>
+          <button class="btn btn-danger btn-sm" data-del-harv="${escapeHtml(h.id)}" title="Xóa bản ghi thu hoạch này">✕</button>
         </td>
       </tr>
-    `).join('') || `<tr><td colspan="9" style="text-align:center;color:var(--text-dim);padding:24px;">Chưa có dữ liệu thu hoạch nào. Bấm <strong>"+ Ghi nhận thu hoạch"</strong> để nhập!</td></tr>`;
+    `;
+    }).join('') || `<tr><td colspan="9" style="text-align:center;color:var(--text-dim);padding:24px;">Chưa có dữ liệu thu hoạch nào. Bấm <strong>"+ Ghi nhận thu hoạch"</strong> để nhập!</td></tr>`;
 
     tbody.querySelectorAll('[data-edit-harv]').forEach(btn => btn.addEventListener('click', () => openEditHarvestModal(btn.dataset.editHarv)));
     tbody.querySelectorAll('[data-del-harv]').forEach(btn => btn.addEventListener('click', async () => {
@@ -1200,7 +1212,7 @@ function renderCategoryTable(tbodyId, items, btnWidth = 96) {
       <td style="text-align:center;width:60px;">
         <button type="button" class="icon-cell-btn" data-change-icon-code="${c.code}" data-change-icon-name="${(c.name || '').replace(/"/g, '&quot;')}" title="Bấm để đổi icon">${c.icon || '📌'}</button>
       </td>
-      <td><strong>${c.name}</strong></td>
+      <td><strong>${escapeHtml(c.name)}</strong></td>
       <td style="width:${btnWidth}px;white-space:nowrap;"><button class="btn btn-danger btn-sm" style="white-space:nowrap;" data-del-cat="${c.code}">✕ Xóa</button></td>
     </tr>
   `).join('');
@@ -1557,8 +1569,8 @@ function renderMaterialEstimateTab() {
   const totFertKg = sum('totalFertKg');
   const totFertCost = sum('fertCost');
 
-  const totPestL = Math.round(sum('pestL') * 10) / 10;
-  const totLabor = Math.ceil(sum('laborDays'));
+  const totPestL = sum('pestL');
+  const totLabor = sum('laborDays');
   const totOpsCost = sum('opsCost');
   const totCost = Math.round(sum('cost'));
   const extraPinned = (state.data.custom_trees || []).filter(t => String(t.id || '').startsWith('CT-')).length;
@@ -1736,11 +1748,11 @@ function renderMaterialEstimateTab() {
   const miniOpsEl = document.getElementById('est-mini-ops');
   if (miniOpsEl) {
     const a = calcMiniPlots(opsPlot);
-    const pL = Math.round(a.areaHa * n.pesticide_liter_per_ha_round * n.pesticide_rounds_per_year * 10) / 10;
-    const lD = Math.ceil(a.areaHa * n.labor_days_per_ha);
+    const pL = a.areaHa * n.pesticide_liter_per_ha_round * n.pesticide_rounds_per_year;
+    const lD = a.areaHa * n.labor_days_per_ha;
     const cOps = pL * n.pesticide_price_vnd + lD * n.labor_price_vnd;
     miniOpsEl.innerHTML = `📌 <strong>${escapeHtml(getScopeShort(opsScope))} • ${escapeHtml(getPlotShort(opsPlot))}:</strong> ` +
-      `${pL} lít BVTV + ${lD} công → <strong style="color:#fbbf24;">${fmtVnd(cOps)}</strong>`;
+      `${pL.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} lít BVTV + ${lD.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} công → <strong style="color:#fbbf24;">${fmtVnd(cOps)}</strong>`;
   }
 
   const arecaCatObj = (state.data?.revenue_categories || []).find(c => String(c.code || '').includes('CAU') || String(c.name || '').toLowerCase().includes('cau'));
@@ -1758,8 +1770,8 @@ function renderMaterialEstimateTab() {
     { name: 'Phân bón Sầu riêng', basis: `${fmtNum(totDurian)} cây × ${fmtDoseLabel(n.durian_fert_dose, n.durian_fert_unit)}`, qty: totDurF < 1 ? Math.round(totDurF * 1000) : Math.round(totDurF * 10) / 10, unit: totDurF < 1 ? 'g' : 'kg', conv: totDurF > 0 ? `${fmtWeightSmart(totDurF)} • ${Math.ceil(totDurF / 50)} bao 50kg` : '—', price: totDurF < 1 ? n.durian_fert_price_vnd / 1000 : n.durian_fert_price_vnd, total: totDurF * n.durian_fert_price_vnd, scope: othScope === 'WHOLE_FARM' ? 'DURIAN' : othScope, plotId: othPlot, cat: 'FERTILIZER', cropKey: 'DURIAN' },
     { name: 'Phân bón Cau', basis: `${fmtNum(totAreca)} cây × ${fmtDoseLabel(n.areca_fert_dose, n.areca_fert_unit)}`, qty: totAreF < 1 ? Math.round(totAreF * 1000) : Math.round(totAreF * 10) / 10, unit: totAreF < 1 ? 'g' : 'kg', conv: totAreF > 0 ? `${fmtWeightSmart(totAreF)} • ${Math.ceil(totAreF / 50)} bao 50kg` : '—', price: totAreF < 1 ? n.areca_fert_price_vnd / 1000 : n.areca_fert_price_vnd, total: totAreF * n.areca_fert_price_vnd, scope: othScope === 'WHOLE_FARM' ? arecaScopeCode : othScope, plotId: othPlot, cat: 'FERTILIZER', cropKey: arecaScopeCode },
     { name: 'Phân bón Cam / Ổi / Khác', basis: `${fmtNum(totOther)} cây × ${fmtDoseLabel(n.other_fert_dose, n.other_fert_unit)}`, qty: totOthF < 1 ? Math.round(totOthF * 1000) : Math.round(totOthF * 10) / 10, unit: totOthF < 1 ? 'g' : 'kg', conv: totOthF > 0 ? `${fmtWeightSmart(totOthF)} • ${Math.ceil(totOthF / 50)} bao 50kg` : '—', price: totOthF < 1 ? n.other_fert_price_vnd / 1000 : n.other_fert_price_vnd, total: totOthF * n.other_fert_price_vnd, scope: othScope === 'WHOLE_FARM' ? 'FRUIT_OTHER' : othScope, plotId: othPlot, cat: 'FERTILIZER', cropKey: 'FRUIT_OTHER' },
-    { name: 'Thuốc BVTV / Chế phẩm sinh học', basis: `${totAreaHa.toFixed(2)} ha × ${n.pesticide_liter_per_ha_round} lít × ${n.pesticide_rounds_per_year} đợt`, qty: totPestL, unit: 'lít', conv: `${Math.ceil(totPestL)} chai/lít`, price: n.pesticide_price_vnd, total: totPestL * n.pesticide_price_vnd, scope: opsScope, plotId: opsPlot, cat: 'PESTICIDE' },
-    { name: 'Nhân công dự trù cả năm', basis: `${totAreaHa.toFixed(2)} ha × ${n.labor_days_per_ha} công/ha`, qty: totLabor, unit: 'công', conv: `~${Math.ceil(totLabor / 12)} công/tháng`, price: n.labor_price_vnd, total: totLabor * n.labor_price_vnd, scope: opsScope, plotId: opsPlot, cat: 'LABOR' },
+    { name: 'Thuốc BVTV / Chế phẩm sinh học', basis: `${totAreaHa.toFixed(2)} ha × ${n.pesticide_liter_per_ha_round} lít × ${n.pesticide_rounds_per_year} đợt`, qty: Math.round(totPestL * 100) / 100, unit: 'lít', conv: `~${Math.ceil(totPestL)} chai/lít`, price: n.pesticide_price_vnd, total: totPestL * n.pesticide_price_vnd, scope: opsScope, plotId: opsPlot, cat: 'PESTICIDE' },
+    { name: 'Nhân công dự trù cả năm', basis: `${totAreaHa.toFixed(2)} ha × ${n.labor_days_per_ha} công/ha`, qty: Math.round(totLabor * 100) / 100, unit: 'công', conv: `~${Math.ceil(totLabor)} công (~${Math.ceil(totLabor / 12)}/tháng)`, price: n.labor_price_vnd, total: totLabor * n.labor_price_vnd, scope: opsScope, plotId: opsPlot, cat: 'LABOR' },
   ];
 
   // Lọc bảng Tổng hợp theo dropdown #est-filter-crop ở đầu trang (nếu chọn 1 loại cây cụ thể)
@@ -2496,6 +2508,14 @@ function bindUiEvents() {
   document.getElementById('btn-sidebar-version')?.addEventListener('click', () => switchTab('tab-snapshots'));
   document.getElementById('btn-theme-toggle')?.addEventListener('click', cycleThemePreference);
   document.getElementById('btn-mobile-menu')?.addEventListener('click', openMobileSidebar);
+  document.getElementById('btn-mobile-kpi-toggle')?.addEventListener('click', (e) => {
+    const strip = document.getElementById('kpi-strip');
+    if (!strip) return;
+    const collapsed = strip.classList.toggle('mobile-collapsed');
+    e.currentTarget.setAttribute('aria-expanded', String(!collapsed));
+    e.currentTarget.textContent = collapsed ? '📊 Hiện thẻ thống kê nhanh' : '📊 Ẩn thẻ thống kê nhanh';
+    if (state.activeTab === 'tab-overview' && state.farm3d) setTimeout(() => state.farm3d.handleResize(), 40);
+  });
   document.getElementById('btn-sidebar-close')?.addEventListener('click', closeMobileSidebar);
   document.getElementById('sidebar-backdrop')?.addEventListener('click', closeMobileSidebar);
 

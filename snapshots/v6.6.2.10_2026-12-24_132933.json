@@ -1,0 +1,1910 @@
+{
+  "snapshot_meta": {
+    "version_tag": "v6.6.2.10_2026-12-24_132933",
+    "period_code": "2027_01",
+    "created_at": "2026-12-24 13:29:33",
+    "note": "Chốt kiểm toán toàn hệ thống v6.6.2 (3 chi phí, 1 thu hoạch 16t tươi = 320tr, 24 danh mục, khấu hao TSCĐ & dự trù g/kg)",
+    "summary": {
+      "plots_count": 3,
+      "rows_count": 66,
+      "custom_trees_count": 6,
+      "categories_count": 24,
+      "expenses_count": 3,
+      "care_logs_count": 0,
+      "harvests_count": 1,
+      "total_revenue_vnd": 320000000.0,
+      "total_cost_vnd": 33000000.0
+    }
+  },
+  "data": {
+    "map_version": "v4.0_tp_clean",
+    "farm_meta": {
+      "name": "Trang trại T&P",
+      "owner": "Trang trại T&P",
+      "location": "Gần Cổng Trời View, Đắk Nông (Tây Nguyên)",
+      "lat": 12.439884329148,
+      "lng": 107.830174863338,
+      "total_area_m2": 31200,
+      "active_area_m2": 28700,
+      "sold_area_m2": 2500,
+      "perimeter_m": 706.1,
+      "elevation_base_m": 684,
+      "elevation_peak_m": 711,
+      "avg_slope_percent": 11.8,
+      "soil_type": "Đất đỏ Bazan sườn đồi thoát nước tốt",
+      "default_season": "2027",
+      "available_seasons": [
+        "2027",
+        "2028",
+        "2029"
+      ],
+      "map_version": "v4.0_tp_clean"
+    },
+    "terrain_config": {
+      "base_elevation_m": 684.0,
+      "max_rel_height": 27.0,
+      "north_slope_factor": 0.118,
+      "west_slope_factor": 0.024,
+      "undulation_amp": 1.15,
+      "contour_step_m": 3.0
+    },
+    "boundary_vertices_27": [
+      {
+        "id": 1,
+        "x": -16.5,
+        "z": 55.0,
+        "edge_m": 60.12,
+        "note": "Gần khu Cổng chính phía Nam"
+      },
+      {
+        "id": 2,
+        "x": -54.0,
+        "z": 102.0,
+        "edge_m": 17.38,
+        "note": "Góc Tây Nam (vùng đất trống đã bán)"
+      },
+      {
+        "id": 3,
+        "x": -63.5,
+        "z": 87.4,
+        "edge_m": 22.86,
+        "note": "Mặt đường Tây (vùng đã bán)"
+      },
+      {
+        "id": 4,
+        "x": -76.5,
+        "z": 68.6,
+        "edge_m": 22.51,
+        "note": "Điểm ranh đỏ cắt ngang (giáp đất đã bán)"
+      },
+      {
+        "id": 5,
+        "x": -89.5,
+        "z": 50.2,
+        "edge_m": 24.9,
+        "note": "Mặt đường phía Tây (Khu cà già)"
+      },
+      {
+        "id": 6,
+        "x": -101.5,
+        "z": 28.4,
+        "edge_m": 18.45,
+        "note": "Gần điểm Cổng Trời View"
+      },
+      {
+        "id": 7,
+        "x": -100.0,
+        "z": 10.0,
+        "edge_m": 26.87,
+        "note": "Ranh Tây trung tâm (Khu cà già)"
+      },
+      {
+        "id": 8,
+        "x": -95.0,
+        "z": -16.4,
+        "edge_m": 27.61,
+        "note": "Ranh Tây (Khu cà già)"
+      },
+      {
+        "id": 9,
+        "x": -89.5,
+        "z": -43.5,
+        "edge_m": 33.34,
+        "note": "Ranh Tây Bắc (Khu cà già)"
+      },
+      {
+        "id": 10,
+        "x": -82.5,
+        "z": -76.1,
+        "edge_m": 22.18,
+        "note": "Điểm chia Khu cà già / Khu cà trung"
+      },
+      {
+        "id": 11,
+        "x": -75.5,
+        "z": -97.1,
+        "edge_m": 17.48,
+        "note": "Sườn đỉnh đồi phía Bắc"
+      },
+      {
+        "id": 12,
+        "x": -66.5,
+        "z": -112.1,
+        "edge_m": 7.3,
+        "note": "Đỉnh đồi cực Bắc (Tây)"
+      },
+      {
+        "id": 13,
+        "x": -60.2,
+        "z": -115.8,
+        "edge_m": 7.35,
+        "note": "Đỉnh đồi cực Bắc (Giữa)"
+      },
+      {
+        "id": 14,
+        "x": -53.0,
+        "z": -117.2,
+        "edge_m": 19.92,
+        "note": "Đỉnh đồi cực Bắc (Đông)"
+      },
+      {
+        "id": 15,
+        "x": -36.5,
+        "z": -106.0,
+        "edge_m": 19.33,
+        "note": "Ranh Đông Bắc (Khu cà trung)"
+      },
+      {
+        "id": 16,
+        "x": -20.2,
+        "z": -95.6,
+        "edge_m": 22.32,
+        "note": "Ranh Đông Bắc"
+      },
+      {
+        "id": 17,
+        "x": -1.8,
+        "z": -83.0,
+        "edge_m": 25.23,
+        "note": "Ranh Đông Bắc"
+      },
+      {
+        "id": 18,
+        "x": 19.0,
+        "z": -68.7,
+        "edge_m": 29.18,
+        "note": "Ranh Đông Bắc"
+      },
+      {
+        "id": 19,
+        "x": 31.5,
+        "z": -42.3,
+        "edge_m": 24.36,
+        "note": "Ranh Đông giáp lối đi ngang Ao 1"
+      },
+      {
+        "id": 20,
+        "x": 44.2,
+        "z": -21.5,
+        "edge_m": 7.22,
+        "note": "Đầu lối đi ngang phía Đông"
+      },
+      {
+        "id": 21,
+        "x": 42.5,
+        "z": -14.5,
+        "edge_m": 68.71,
+        "note": "Cạnh dài sườn Đông (Khu cà nhỏ)"
+      },
+      {
+        "id": 22,
+        "x": 75.5,
+        "z": 45.8,
+        "edge_m": 33.87,
+        "note": "Ranh Đông Nam (Khu cà nhỏ)"
+      },
+      {
+        "id": 23,
+        "x": 92.5,
+        "z": 75.1,
+        "edge_m": 10.5,
+        "note": "Góc Đông Nam"
+      },
+      {
+        "id": 24,
+        "x": 96.2,
+        "z": 84.9,
+        "edge_m": 34.24,
+        "note": "Mặt đường phía Nam (Khu cà nhỏ)"
+      },
+      {
+        "id": 25,
+        "x": 62.4,
+        "z": 90.3,
+        "edge_m": 43.91,
+        "note": "Mặt đường phía Nam"
+      },
+      {
+        "id": 26,
+        "x": 19.1,
+        "z": 97.2,
+        "edge_m": 1.65,
+        "note": "Lối vào Cổng chính"
+      },
+      {
+        "id": 27,
+        "x": 17.5,
+        "z": 97.44,
+        "edge_m": 54.46,
+        "note": "Chân dốc phía Nam (Mép trái lối vào CỔNG)"
+      }
+    ],
+    "active_boundary_xz": [
+      [
+        -76.5,
+        68.6
+      ],
+      [
+        -89.5,
+        50.2
+      ],
+      [
+        -101.5,
+        28.4
+      ],
+      [
+        -100.0,
+        10.0
+      ],
+      [
+        -95.0,
+        -16.4
+      ],
+      [
+        -89.5,
+        -43.5
+      ],
+      [
+        -82.5,
+        -76.1
+      ],
+      [
+        -75.5,
+        -97.1
+      ],
+      [
+        -66.5,
+        -112.1
+      ],
+      [
+        -60.2,
+        -115.8
+      ],
+      [
+        -53.0,
+        -117.2
+      ],
+      [
+        -36.5,
+        -106.0
+      ],
+      [
+        -20.2,
+        -95.6
+      ],
+      [
+        -1.8,
+        -83.0
+      ],
+      [
+        19.0,
+        -68.7
+      ],
+      [
+        31.5,
+        -42.3
+      ],
+      [
+        44.2,
+        -21.5
+      ],
+      [
+        42.5,
+        -14.5
+      ],
+      [
+        75.5,
+        45.8
+      ],
+      [
+        92.5,
+        75.1
+      ],
+      [
+        96.2,
+        84.9
+      ],
+      [
+        62.4,
+        90.3
+      ],
+      [
+        19.1,
+        97.2
+      ],
+      [
+        12.5,
+        97.8
+      ],
+      [
+        -4.5,
+        63.0
+      ],
+      [
+        -14.5,
+        46.5
+      ]
+    ],
+    "excluded_sold_zone": {
+      "id": "ZONE-SOLD",
+      "name": "Đất trống đã múc bỏ, đã bán",
+      "area_m2": 2500,
+      "polygon_xz": [
+        [
+          -76.5,
+          68.6
+        ],
+        [
+          -14.5,
+          46.5
+        ],
+        [
+          -4.5,
+          63.0
+        ],
+        [
+          12.5,
+          97.8
+        ],
+        [
+          -18.0,
+          106.0
+        ],
+        [
+          -54.0,
+          102.0
+        ],
+        [
+          -63.5,
+          87.4
+        ]
+      ]
+    },
+    "infrastructure_3d": {
+      "pond_1": {
+        "id": "INFRA-POND-1",
+        "name": "Ao 1 (Ao nằm ngang)",
+        "center": {
+          "x": -23.5,
+          "z": -29.0
+        },
+        "size": {
+          "width": 14.5,
+          "depth": 8.2
+        },
+        "rot_y": 0.23,
+        "capacity_m3": 1150,
+        "water_level_percent": 84,
+        "description": "Ao chứa nước tưới chính nằm ngang phía Bắc lối đi ngang (tách hoàn toàn khỏi mặt đường)."
+      },
+      "pond_2": {
+        "id": "INFRA-POND-2",
+        "name": "Ao 2 (Ao nằm dọc)",
+        "center": {
+          "x": -9.2,
+          "z": -35.2
+        },
+        "size": {
+          "width": 7.4,
+          "depth": 13.8
+        },
+        "rot_y": 0.23,
+        "capacity_m3": 1020,
+        "water_level_percent": 78,
+        "description": "Ao chứa nước bậc trên nằm dọc ngay sát bên phải Ao 1, thẳng góc song song (không sát đường đi, giữa Ao 2 và đường có trồng cà phê)."
+      },
+      "warehouse": {
+        "id": "INFRA-WAREHOUSE",
+        "name": "Kho",
+        "center": {
+          "x": 2.5,
+          "z": 28.5
+        },
+        "size": {
+          "width": 12.0,
+          "depth": 11.5
+        },
+        "area_m2": 220,
+        "description": "Nhà kho vật tư, máy bơm & sân phơi nằm bên phải trục đường cổng chính."
+      },
+      "main_gate": {
+        "id": "INFRA-GATE",
+        "name": "CỔNG",
+        "center": {
+          "x": -1.0,
+          "z": 62.0
+        },
+        "rot_y": 0.42,
+        "description": "Cổng chính dẫn thẳng từ mặt đường phía Nam lên Kho và trục lối đi giữa vườn."
+      }
+    },
+    "internal_paths": [
+      {
+        "id": "PATH-GATE",
+        "name": "Lối đi cổng chính",
+        "color": "#22c55e",
+        "width": 4.2,
+        "points_xz": [
+          [
+            15.0,
+            97.0
+          ],
+          [
+            6.5,
+            78.5
+          ],
+          [
+            -1.0,
+            62.0
+          ],
+          [
+            -6.5,
+            45.0
+          ],
+          [
+            -8.5,
+            31.0
+          ]
+        ]
+      },
+      {
+        "id": "PATH-CENTRAL-ARECA",
+        "name": "Lối đi chính (dọc hàng cau)",
+        "color": "#3b82f6",
+        "border_color": "#ef4444",
+        "width": 4.0,
+        "points_xz": [
+          [
+            -8.5,
+            31.0
+          ],
+          [
+            -9.5,
+            25.0
+          ],
+          [
+            -14.5,
+            11.0
+          ],
+          [
+            -19.5,
+            -2.5
+          ],
+          [
+            -24.5,
+            -14.5
+          ]
+        ]
+      },
+      {
+        "id": "PATH-POND-HORIZONTAL",
+        "name": "Lối đi ngang qua Ao 1",
+        "color": "#3b82f6",
+        "width": 3.8,
+        "points_xz": [
+          [
+            -24.5,
+            -14.5
+          ],
+          [
+            -7.0,
+            -18.5
+          ],
+          [
+            13.5,
+            -23.5
+          ],
+          [
+            42.5,
+            -29.0
+          ]
+        ]
+      },
+      {
+        "id": "PATH-NORTH-RIDGE",
+        "name": "Đường đi dọc Khu cà trung",
+        "color": "#3b82f6",
+        "width": 3.8,
+        "points_xz": [
+          [
+            13.5,
+            -23.5
+          ],
+          [
+            4.0,
+            -43.0
+          ],
+          [
+            -14.5,
+            -68.5
+          ],
+          [
+            -34.0,
+            -93.5
+          ],
+          [
+            -52.0,
+            -114.5
+          ]
+        ]
+      },
+      {
+        "id": "PATH-NW-BORDER",
+        "name": "Lối đi ranh Tây Bắc (giữa cà già & cà trung)",
+        "color": "#3b82f6",
+        "border_color": "#ef4444",
+        "width": 3.4,
+        "points_xz": [
+          [
+            -24.5,
+            -14.5
+          ],
+          [
+            -34.6,
+            -21.0
+          ],
+          [
+            -41.8,
+            -32.2
+          ],
+          [
+            -49.5,
+            -42.5
+          ],
+          [
+            -56.5,
+            -51.5
+          ]
+        ]
+      }
+    ],
+    "areca_row": {
+      "id": "ARECA-ROW-01",
+      "name": "Trồng cau (bên trái lối đi chính)",
+      "count": 12,
+      "start_xz": [
+        -16.2,
+        22.0
+      ],
+      "end_xz": [
+        -30.0,
+        -12.0
+      ]
+    },
+    "areca_east_strip": {
+      "id": "ARECA-ROW-02",
+      "name": "Trồng cau cà phê (bên phải trên Kho)",
+      "count": 7,
+      "start_xz": [
+        -3.0,
+        17.5
+      ],
+      "end_xz": [
+        -12.0,
+        -9.5
+      ]
+    },
+    "special_trees": [
+      {
+        "id": "CT-202612231454230677",
+        "type": "MANGO",
+        "name": "Cây xoài",
+        "x": -50.72,
+        "z": -51.8,
+        "note": "Cây xoài",
+        "created_at": "2026-12-23 14:54:23"
+      },
+      {
+        "id": "CT-202612231453420648",
+        "type": "GUAVA",
+        "name": "Cây ổi",
+        "x": 19.19,
+        "z": 15.4,
+        "note": "Cây ổi",
+        "created_at": "2026-12-23 14:53:42"
+      },
+      {
+        "id": "CT-202612231453212246",
+        "type": "ORANGE",
+        "name": "Cây cam",
+        "x": 8.61,
+        "z": 14.57,
+        "note": "Cây cam",
+        "created_at": "2026-12-23 14:53:21"
+      },
+      {
+        "id": "CT-202612231452477014",
+        "type": "DURIAN",
+        "name": "Cây sầu riêng",
+        "x": -54.67,
+        "z": 50.9,
+        "note": "Cây sầu riêng hạt",
+        "created_at": "2026-12-23 14:52:47"
+      },
+      {
+        "id": "SP-ORANGE",
+        "type": "ORANGE",
+        "name": "Cây cam",
+        "x": -5.8,
+        "z": -22.6,
+        "note": "Cây cam đánh dấu (*) nằm ngay dưới Ao 2 (giữa Ao 2 và lối đi ngang)",
+        "created_at": "2026-12-23 13:25:06"
+      },
+      {
+        "id": "SP-GUAVA",
+        "type": "GUAVA",
+        "name": "Cây ổi",
+        "x": 11.8,
+        "z": -36.5,
+        "note": "Cây ổi đánh dấu (*) sát bên phải đường đi lên Khu cà trung, ngang với Ao 2",
+        "created_at": "2026-12-23 13:25:06"
+      }
+    ],
+    "custom_trees": [
+      {
+        "id": "CT-202612231454230677",
+        "type": "MANGO",
+        "name": "Cây xoài",
+        "x": -50.72,
+        "z": -51.8,
+        "note": "Cây xoài",
+        "created_at": "2026-12-23 14:54:23"
+      },
+      {
+        "id": "CT-202612231453420648",
+        "type": "GUAVA",
+        "name": "Cây ổi",
+        "x": 19.19,
+        "z": 15.4,
+        "note": "Cây ổi",
+        "created_at": "2026-12-23 14:53:42"
+      },
+      {
+        "id": "CT-202612231453212246",
+        "type": "ORANGE",
+        "name": "Cây cam",
+        "x": 8.61,
+        "z": 14.57,
+        "note": "Cây cam",
+        "created_at": "2026-12-23 14:53:21"
+      },
+      {
+        "id": "CT-202612231452477014",
+        "type": "DURIAN",
+        "name": "Cây sầu riêng",
+        "x": -54.67,
+        "z": 50.9,
+        "note": "Cây sầu riêng hạt",
+        "created_at": "2026-12-23 14:52:47"
+      },
+      {
+        "id": "SP-ORANGE",
+        "type": "ORANGE",
+        "name": "Cây cam",
+        "x": -5.8,
+        "z": -22.6,
+        "note": "Cây cam đánh dấu (*) nằm ngay dưới Ao 2 (giữa Ao 2 và lối đi ngang)",
+        "created_at": "2026-12-23 13:25:06"
+      },
+      {
+        "id": "SP-GUAVA",
+        "type": "GUAVA",
+        "name": "Cây ổi",
+        "x": 11.8,
+        "z": -36.5,
+        "note": "Cây ổi đánh dấu (*) sát bên phải đường đi lên Khu cà trung, ngang với Ao 2",
+        "created_at": "2026-12-23 13:25:06"
+      }
+    ],
+    "categories": [
+      {
+        "code": "FERTILIZER",
+        "type": "EXPENSE",
+        "name": "Phân bón",
+        "icon": "🌱",
+        "sort_order": 1
+      },
+      {
+        "code": "LABOR",
+        "type": "EXPENSE",
+        "name": "Thuê nhân công",
+        "icon": "👷",
+        "sort_order": 3
+      },
+      {
+        "code": "OTHER",
+        "type": "EXPENSE",
+        "name": "Chi phí khác",
+        "icon": "💳",
+        "sort_order": 6
+      },
+      {
+        "code": "EXP_NC_150734",
+        "type": "EXPENSE",
+        "name": "Nước",
+        "icon": "💧",
+        "sort_order": 99
+      },
+      {
+        "code": "EXP_THUC_TR_SU_150723",
+        "type": "EXPENSE",
+        "name": "Thuốc trừ sâu",
+        "icon": "🧪",
+        "sort_order": 99
+      },
+      {
+        "code": "EXP_IN_150730",
+        "type": "EXPENSE",
+        "name": "Điện",
+        "icon": "⚡",
+        "sort_order": 99
+      },
+      {
+        "code": "EXP_NG_TI_TIU_105057",
+        "type": "EXPENSE",
+        "name": "Ống tưới tiêu",
+        "icon": "➰",
+        "sort_order": 99
+      },
+      {
+        "code": "COFFEE",
+        "type": "REVENUE",
+        "name": "Cà phê",
+        "icon": "☕",
+        "sort_order": 1
+      },
+      {
+        "code": "PEPPER",
+        "type": "REVENUE",
+        "name": "Hồ tiêu",
+        "icon": "🌶️",
+        "sort_order": 2
+      },
+      {
+        "code": "DURIAN",
+        "type": "REVENUE",
+        "name": "Sầu riêng",
+        "icon": "🌳",
+        "sort_order": 3
+      },
+      {
+        "code": "FRUIT_OTHER",
+        "type": "REVENUE",
+        "name": "Cam / Ổi / Khác",
+        "icon": "🍊",
+        "sort_order": 4
+      },
+      {
+        "code": "REV_CAU_150753",
+        "type": "REVENUE",
+        "name": "Cau",
+        "icon": "🌴",
+        "sort_order": 99
+      },
+      {
+        "code": "UNIT_KG",
+        "type": "UNIT",
+        "name": "kg",
+        "icon": "⚖️",
+        "sort_order": 1
+      },
+      {
+        "code": "UNIT_YEN",
+        "type": "UNIT",
+        "name": "yến",
+        "icon": "⚖️",
+        "sort_order": 2
+      },
+      {
+        "code": "UNIT_TA",
+        "type": "UNIT",
+        "name": "tạ",
+        "icon": "⚖️",
+        "sort_order": 3
+      },
+      {
+        "code": "UNIT_TAN",
+        "type": "UNIT",
+        "name": "tấn",
+        "icon": "⚖️",
+        "sort_order": 4
+      },
+      {
+        "code": "UNIT_BAO",
+        "type": "UNIT",
+        "name": "bao",
+        "icon": "📦",
+        "sort_order": 5
+      },
+      {
+        "code": "UNIT_LIT",
+        "type": "UNIT",
+        "name": "lít",
+        "icon": "💧",
+        "sort_order": 6
+      },
+      {
+        "code": "UNIT_CHAI",
+        "type": "UNIT",
+        "name": "chai",
+        "icon": "🧴",
+        "sort_order": 7
+      },
+      {
+        "code": "UNIT_GOI",
+        "type": "UNIT",
+        "name": "gói",
+        "icon": "📦",
+        "sort_order": 8
+      },
+      {
+        "code": "UNIT_CONG",
+        "type": "UNIT",
+        "name": "công",
+        "icon": "👷",
+        "sort_order": 9
+      },
+      {
+        "code": "UNIT_GIO",
+        "type": "UNIT",
+        "name": "giờ",
+        "icon": "⏱️",
+        "sort_order": 10
+      },
+      {
+        "code": "UNIT_MET",
+        "type": "UNIT",
+        "name": "mét",
+        "icon": "📏",
+        "sort_order": 11
+      },
+      {
+        "code": "UNIT_CAY",
+        "type": "UNIT",
+        "name": "cây",
+        "icon": "🌱",
+        "sort_order": 12
+      }
+    ],
+    "estimation_norms": {
+      "lateral_m_per_row_m": 1.0,
+      "main_m_per_100m_lateral": 10.0,
+      "pipe_slack_pct": 10.0,
+      "main_feed_per_plot_m": 0.0,
+      "emitters_per_tree": 1.0,
+      "coil_length_m": 200.0,
+      "lateral_pipe_price_vnd": 3500.0,
+      "main_pipe_price_vnd": 18000.0,
+      "emitter_price_vnd": 8500.0,
+      "coffee_npk_dose": 1.2,
+      "coffee_npk_unit": "kg",
+      "npk_price_vnd": 16500.0,
+      "coffee_org_dose": 3.0,
+      "coffee_org_unit": "kg",
+      "organic_price_vnd": 5200.0,
+      "coffee_kali_dose": 0.4,
+      "coffee_kali_unit": "kg",
+      "kali_price_vnd": 19500.0,
+      "coffee_lime_dose": 0.5,
+      "coffee_lime_unit": "kg",
+      "lime_price_vnd": 2500.0,
+      "pepper_fert_dose": 1.5,
+      "pepper_fert_unit": "kg",
+      "pepper_fert_price_vnd": 16500.0,
+      "durian_fert_dose": 4.0,
+      "durian_fert_unit": "kg",
+      "durian_fert_price_vnd": 18500.0,
+      "areca_fert_dose": 1.0,
+      "areca_fert_unit": "kg",
+      "areca_fert_price_vnd": 15000.0,
+      "other_fert_dose": 2.0,
+      "other_fert_unit": "kg",
+      "other_fert_price_vnd": 16500.0,
+      "npk_kg_per_coffee": 1.2,
+      "organic_kg_per_coffee": 3.0,
+      "kali_kg_per_coffee": 0.4,
+      "lime_kg_per_coffee": 0.5,
+      "intercrop_fert_kg_per_tree": 2.5,
+      "intercrop_fert_price_vnd": 16500.0,
+      "pesticide_liter_per_ha_round": 4.0,
+      "pesticide_rounds_per_year": 3.0,
+      "pesticide_price_vnd": 220000.0,
+      "labor_days_per_ha": 35.0,
+      "labor_price_vnd": 280000.0,
+      "irr_scope": "WHOLE_FARM",
+      "irr_plot": "ALL",
+      "coffee_fert_scope": "COFFEE",
+      "coffee_fert_plot": "ALL",
+      "other_fert_scope": "WHOLE_FARM",
+      "other_fert_plot": "ALL",
+      "ops_scope": "WHOLE_FARM",
+      "ops_plot": "ALL"
+    },
+    "landmarks": [
+      {
+        "id": "LM-1",
+        "name": "Cổng Trời View",
+        "x": -114.0,
+        "z": 26.0,
+        "color": "#10b981"
+      },
+      {
+        "id": "LM-2",
+        "name": "Cổng trời",
+        "x": -96.0,
+        "z": 72.0,
+        "color": "#94a3b8"
+      }
+    ],
+    "plots": [
+      {
+        "id": "LOT-CF-GIA",
+        "code": "CF-GIA",
+        "name": "Khu cà già (31 hàng cà phê)",
+        "crop_type": "COFFEE_OLD",
+        "variety": "Cà phê Robusta già (trồng lâu năm)",
+        "intercrop_variety": "Cây sầu riêng, Cau dọc lối đi & Tiêu xen",
+        "area_m2": 10500.0,
+        "planted_year": 2012,
+        "tree_count": 1085,
+        "intercrop_count": 22,
+        "status": "HARVESTING",
+        "moisture_percent": 65.0,
+        "soil_ph": 5.7,
+        "irrigation_mode": "Tưới béc phun mưa gốc từ Ao 1",
+        "notes": "Bên trái lối đi chính theo bản phác thảo gồm đúng 31 hàng cà phê chạy ngang, có hàng cau bên trái đường và cây sầu riêng (*).",
+        "polygon_xz_json": "[[-75.5, 65.5], [-87.5, 49.0], [-98.5, 28.0], [-97.0, 10.0], [-92.0, -16.0], [-86.5, -42.5], [-79.5, -72.0], [-61.5, -54.0], [-49.5, -43.5], [-36.5, -26.5], [-30.5, -14.0], [-16.8, 22.0], [-17.8, 45.0]]",
+        "elevation_m": 697.0,
+        "slope_percent": 11.5,
+        "row_count": 31,
+        "row_orientation": "HORIZONTAL",
+        "row_spacing_m": 3.0,
+        "tree_spacing_m": 3.0
+      },
+      {
+        "id": "LOT-CF-NHO",
+        "code": "CF-NHO",
+        "name": "Khu cà nhỏ (19 hàng cà)",
+        "crop_type": "COFFEE_YOUNG",
+        "variety": "Cà phê Robusta TRS1 (trồng dưới 6 năm)",
+        "intercrop_variety": "Trồng cau cà phê dải trên Kho",
+        "area_m2": 9400.0,
+        "planted_year": 2022,
+        "tree_count": 760,
+        "intercrop_count": 7,
+        "status": "NEEDS_CARE",
+        "moisture_percent": 52.0,
+        "soil_ph": 5.8,
+        "irrigation_mode": "Tưới phun mưa tầm thấp tự chảy từ Ao 1 & Ao 2",
+        "notes": "Bên phải Kho và đường đi ngang gồm đúng 19 hàng cà chạy dọc từ trên xuống đường phía Nam.",
+        "polygon_xz_json": "[[-11.5, -11.5], [40.0, -24.0], [41.5, -13.5], [73.5, 45.5], [89.5, 74.0], [92.5, 82.8], [61.5, 87.8], [18.5, 94.0], [5.0, 62.0], [13.5, 31.0], [-3.0, 18.0]]",
+        "elevation_m": 690.0,
+        "slope_percent": 9.8,
+        "row_count": 19,
+        "row_orientation": "VERTICAL",
+        "row_spacing_m": 3.0,
+        "tree_spacing_m": 3.0
+      },
+      {
+        "id": "LOT-CF-TRUNG",
+        "code": "CF-TRUNG",
+        "name": "Khu cà trung (dưới 10 năm)",
+        "crop_type": "COFFEE_MID",
+        "variety": "Cà phê Robusta TR4 (trồng dưới 10 năm)",
+        "intercrop_variety": "Cây ổi & Cây cam góc Ao 2",
+        "area_m2": 8800.0,
+        "planted_year": 2018,
+        "tree_count": 880,
+        "intercrop_count": 2,
+        "status": "HEALTHY",
+        "moisture_percent": 69.0,
+        "soil_ph": 5.9,
+        "irrigation_mode": "Tưới nhỏ giọt theo đường đồng mức từ Ao 2",
+        "notes": "Khu đỉnh đồi phía Bắc, có đường đi chạy dọc giữa lô xuống sát Ao 2 nằm dọc, góc phải có cây cam (*) và cây ổi (*).",
+        "polygon_xz_json": "[[-79.5, -75.0], [-73.0, -95.0], [-65.0, -110.0], [-59.5, -113.5], [-53.0, -114.5], [-36.5, -103.5], [-20.5, -93.0], [-2.5, -80.5], [17.0, -67.0], [29.5, -42.5], [39.0, -30.5], [16.5, -26.5], [11.5, -23.0], [-2.5, -21.5], [-7.5, -44.5], [-16.0, -46.5], [-32.0, -32.5], [-43.0, -42.0], [-49.5, -43.5], [-61.5, -54.0], [-79.5, -72.0]]",
+        "elevation_m": 706.0,
+        "slope_percent": 14.0,
+        "row_count": 16,
+        "row_orientation": "VERTICAL",
+        "row_spacing_m": 3.0,
+        "tree_spacing_m": 3.0
+      }
+    ],
+    "plot_rows": [
+      {
+        "id": 67,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 1,
+        "row_label": "Hàng 1",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Có cau dọc đường"
+      },
+      {
+        "id": 68,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 2,
+        "row_label": "Hàng 2",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Có cau dọc đường"
+      },
+      {
+        "id": 69,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 3,
+        "row_label": "Hàng 3",
+        "coffee_count": 35,
+        "pepper_count": 2,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Có cau dọc đường"
+      },
+      {
+        "id": 70,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 4,
+        "row_label": "Hàng 4",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Có cau dọc đường"
+      },
+      {
+        "id": 71,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 5,
+        "row_label": "Hàng 5",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Có cau dọc đường"
+      },
+      {
+        "id": 72,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 6,
+        "row_label": "Hàng 6",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Có cau dọc đường"
+      },
+      {
+        "id": 73,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 7,
+        "row_label": "Hàng 7",
+        "coffee_count": 35,
+        "pepper_count": 2,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Có cau dọc đường"
+      },
+      {
+        "id": 74,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 8,
+        "row_label": "Hàng 8",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Có cau dọc đường"
+      },
+      {
+        "id": 75,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 9,
+        "row_label": "Hàng 9",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Có cau dọc đường"
+      },
+      {
+        "id": 76,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 10,
+        "row_label": "Hàng 10",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Có cau dọc đường"
+      },
+      {
+        "id": 77,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 11,
+        "row_label": "Hàng 11",
+        "coffee_count": 35,
+        "pepper_count": 2,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Có cau dọc đường"
+      },
+      {
+        "id": 78,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 12,
+        "row_label": "Hàng 12",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Có cau dọc đường"
+      },
+      {
+        "id": 79,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 13,
+        "row_label": "Hàng 13",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Có cau dọc đường"
+      },
+      {
+        "id": 80,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 14,
+        "row_label": "Hàng 14",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 1,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Có cây sầu riêng (*)"
+      },
+      {
+        "id": 81,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 15,
+        "row_label": "Hàng 15",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 82,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 16,
+        "row_label": "Hàng 16",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 83,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 17,
+        "row_label": "Hàng 17",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 84,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 18,
+        "row_label": "Hàng 18",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 1,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 85,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 19,
+        "row_label": "Hàng 19",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 86,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 20,
+        "row_label": "Hàng 20",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 87,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 21,
+        "row_label": "Hàng 21",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 88,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 22,
+        "row_label": "Hàng 22",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 89,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 23,
+        "row_label": "Hàng 23",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 90,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 24,
+        "row_label": "Hàng 24",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 91,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 25,
+        "row_label": "Hàng 25",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 92,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 26,
+        "row_label": "Hàng 26",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 93,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 27,
+        "row_label": "Hàng 27",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 94,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 28,
+        "row_label": "Hàng 28",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 95,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 29,
+        "row_label": "Hàng 29",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 96,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 30,
+        "row_label": "Hàng 30",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 97,
+        "plot_id": "LOT-CF-GIA",
+        "row_number": 31,
+        "row_label": "Hàng 31",
+        "coffee_count": 35,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 114,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 1,
+        "row_label": "Hàng 1",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Dải đầu trên Kho: trồng cau cà phê"
+      },
+      {
+        "id": 115,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 2,
+        "row_label": "Hàng 2",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Dải đầu trên Kho: trồng cau cà phê"
+      },
+      {
+        "id": 116,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 3,
+        "row_label": "Hàng 3",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Dải đầu trên Kho: trồng cau cà phê"
+      },
+      {
+        "id": 117,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 4,
+        "row_label": "Hàng 4",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Dải đầu trên Kho: trồng cau cà phê"
+      },
+      {
+        "id": 118,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 5,
+        "row_label": "Hàng 5",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Dải đầu trên Kho: trồng cau cà phê"
+      },
+      {
+        "id": 119,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 6,
+        "row_label": "Hàng 6",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Dải đầu trên Kho: trồng cau cà phê"
+      },
+      {
+        "id": 120,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 7,
+        "row_label": "Hàng 7",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 1,
+        "other_fruit_count": 0,
+        "note": "Dải đầu trên Kho: trồng cau cà phê"
+      },
+      {
+        "id": 121,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 8,
+        "row_label": "Hàng 8",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 122,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 9,
+        "row_label": "Hàng 9",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 123,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 10,
+        "row_label": "Hàng 10",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 124,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 11,
+        "row_label": "Hàng 11",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 125,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 12,
+        "row_label": "Hàng 12",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 126,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 13,
+        "row_label": "Hàng 13",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 127,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 14,
+        "row_label": "Hàng 14",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 128,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 15,
+        "row_label": "Hàng 15",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 129,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 16,
+        "row_label": "Hàng 16",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 130,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 17,
+        "row_label": "Hàng 17",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 131,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 18,
+        "row_label": "Hàng 18",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 132,
+        "plot_id": "LOT-CF-NHO",
+        "row_number": 19,
+        "row_label": "Hàng 19",
+        "coffee_count": 40,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 98,
+        "plot_id": "LOT-CF-TRUNG",
+        "row_number": 1,
+        "row_label": "Hàng 1",
+        "coffee_count": 55,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 99,
+        "plot_id": "LOT-CF-TRUNG",
+        "row_number": 2,
+        "row_label": "Hàng 2",
+        "coffee_count": 55,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 1,
+        "note": "Gần góc * cây cam"
+      },
+      {
+        "id": 100,
+        "plot_id": "LOT-CF-TRUNG",
+        "row_number": 3,
+        "row_label": "Hàng 3",
+        "coffee_count": 55,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 101,
+        "plot_id": "LOT-CF-TRUNG",
+        "row_number": 4,
+        "row_label": "Hàng 4",
+        "coffee_count": 55,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 102,
+        "plot_id": "LOT-CF-TRUNG",
+        "row_number": 5,
+        "row_label": "Hàng 5",
+        "coffee_count": 55,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 103,
+        "plot_id": "LOT-CF-TRUNG",
+        "row_number": 6,
+        "row_label": "Hàng 6",
+        "coffee_count": 55,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 104,
+        "plot_id": "LOT-CF-TRUNG",
+        "row_number": 7,
+        "row_label": "Hàng 7",
+        "coffee_count": 55,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 105,
+        "plot_id": "LOT-CF-TRUNG",
+        "row_number": 8,
+        "row_label": "Hàng 8",
+        "coffee_count": 55,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 1,
+        "note": "Gần * cây ổi cạnh đường đi"
+      },
+      {
+        "id": 106,
+        "plot_id": "LOT-CF-TRUNG",
+        "row_number": 9,
+        "row_label": "Hàng 9",
+        "coffee_count": 55,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 107,
+        "plot_id": "LOT-CF-TRUNG",
+        "row_number": 10,
+        "row_label": "Hàng 10",
+        "coffee_count": 55,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 108,
+        "plot_id": "LOT-CF-TRUNG",
+        "row_number": 11,
+        "row_label": "Hàng 11",
+        "coffee_count": 55,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 109,
+        "plot_id": "LOT-CF-TRUNG",
+        "row_number": 12,
+        "row_label": "Hàng 12",
+        "coffee_count": 55,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 110,
+        "plot_id": "LOT-CF-TRUNG",
+        "row_number": 13,
+        "row_label": "Hàng 13",
+        "coffee_count": 55,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 111,
+        "plot_id": "LOT-CF-TRUNG",
+        "row_number": 14,
+        "row_label": "Hàng 14",
+        "coffee_count": 55,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 112,
+        "plot_id": "LOT-CF-TRUNG",
+        "row_number": 15,
+        "row_label": "Hàng 15",
+        "coffee_count": 55,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      },
+      {
+        "id": 113,
+        "plot_id": "LOT-CF-TRUNG",
+        "row_number": 16,
+        "row_label": "Hàng 16",
+        "coffee_count": 55,
+        "pepper_count": 0,
+        "durian_count": 0,
+        "areca_count": 0,
+        "other_fruit_count": 0,
+        "note": ""
+      }
+    ],
+    "soil_history": [],
+    "supplies": [],
+    "expenses": [
+      {
+        "id": "EXP-202612241048190692-1595",
+        "season": "2027",
+        "expense_date": "2027-12-24",
+        "target_scope": "COFFEE",
+        "plot_id": null,
+        "category": "OTHER",
+        "item_name": "mua ống nước",
+        "quantity": 100.0,
+        "unit": "mét",
+        "unit_price_vnd": 30000.0,
+        "total_amount_vnd": 3000000.0,
+        "note": "",
+        "is_fixed_asset": 1,
+        "useful_life_years": 5,
+        "salvage_value_vnd": 0.0,
+        "depreciation_start_year": 2027,
+        "price_unit": "mét"
+      },
+      {
+        "id": "EXP-202612241036533578-f0f6",
+        "season": "2027",
+        "expense_date": "2027-12-24",
+        "target_scope": "COFFEE",
+        "plot_id": null,
+        "category": "FERTILIZER",
+        "item_name": "thuốc trừ sâu",
+        "quantity": 100.0,
+        "unit": "chai",
+        "unit_price_vnd": 200000.0,
+        "total_amount_vnd": 20000000.0,
+        "note": "",
+        "is_fixed_asset": 0,
+        "useful_life_years": 1,
+        "salvage_value_vnd": 0.0,
+        "depreciation_start_year": 2027,
+        "price_unit": "chai"
+      },
+      {
+        "id": "EXP-202612241028049182-b70d",
+        "season": "2027",
+        "expense_date": "2027-12-24",
+        "target_scope": "COFFEE",
+        "plot_id": null,
+        "category": "FERTILIZER",
+        "item_name": "phân bón",
+        "quantity": 1000.0,
+        "unit": "kg",
+        "unit_price_vnd": 10000.0,
+        "total_amount_vnd": 10000000.0,
+        "note": "",
+        "is_fixed_asset": 0,
+        "useful_life_years": 1,
+        "salvage_value_vnd": 0.0,
+        "depreciation_start_year": 2027,
+        "price_unit": "kg"
+      }
+    ],
+    "care_logs": [],
+    "harvests": [
+      {
+        "id": "HARV-202612241049023723-1229",
+        "plot_id": "LOT-CF-GIA",
+        "season": "2027",
+        "harvest_date": "2027-12-24",
+        "crop_category": "COFFEE",
+        "product_form": "Tươi",
+        "fresh_weight_kg": 16000.0,
+        "dry_weight_kg": 0.0,
+        "unit_price_vnd": 20000.0,
+        "revenue_vnd": 320000000.0,
+        "quality_note": "",
+        "product_state": "Tươi",
+        "quantity": 16.0,
+        "unit": "tấn",
+        "price_unit": "kg"
+      }
+    ],
+    "pest_reports": []
+  }
+}

@@ -4,6 +4,19 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.6.2] - 2026-12-24 (`2027_01`)
+### Xử Lý Trọn Bộ 10 Điểm Kiểm Toán Toàn Hệ Thống (Desktop `1440×900` & Mobile `390×844`)
+- **KPI & Sổ Thu Hoạch ([app.py](app.py), [app.js](static/js/app.js)):** Bổ sung `coffee_fresh_tons` / `pepper_fresh_tons` để KPI hiển thị chính xác **`CF 16t tươi • Tiêu 0t • SR 0t`**; sửa lỗi lặp chữ **`Tươi Tươi`** ở cột `Quy cách`.
+- **Nhãn 3D không chồng đè ([farm3d.js](static/js/farm3d.js)):** Nâng thuật toán né va chạm 2D (thử dịch cả dọc & ngang 6 bước) — đạt **`0` cặp nhãn đè / `18` nhãn** trên `1440×900`.
+- **Khớp dự trù `0 ₫` ([app.js](static/js/app.js)):** Đồng nhất tính số thực `BVTV + Công` (`35.702.800 ₫`) giữa Bảng 1, Bảng 2 và `#est-mini-ops` → tổng **`227.474.050 ₫` khớp tuyệt đối `0 ₫` chênh lệch** *(vẫn ghi chú `~101 công` gợi ý mua thực tế)*.
+- **Tinh gọn giao diện ([index.html](static/index.html), [styles.css](static/css/styles.css)):**
+  - Bảng **Chi phí mua vào** vừa khít `935 px` (không cuộn ngang ở `1440×900`).
+  - **5 thẻ Thu hoạch theo loại cây** xếp gọn trên **1 hàng cân đối** (`repeat(5, minmax(0, 1fr))`).
+  - Thêm nút **`📊 Ẩn / Hiện thẻ thống kê nhanh`** trên **Mobile `390×844`** để thấy trọn bản đồ 3D & la bàn `#hud-compass` ngay trong màn hình đầu (`641–738 px ≤ 844 px`).
+- **Bảo mật, đồng bộ & sao lưu:** Bọc `escapeHtml()` các trường template còn sót, đồng bộ **`v6.6.2`** trên [app.py](app.py), [index.html](static/index.html), [app.js](static/js/app.js), [launch_app.ps1](launch_app.ps1), [README.md](README.md), và chốt Snapshot JSON mới nhất **`v6.6.2.10_2026-12-24_132933.json`** (`11` bản lưu).
+
+---
+
 ## [v6.6.1] - 2026-12-24 (`2027_01`)
 ### Nút Chọn `Loại cây / Phạm vi` & `Khu cà` Trên Cả 4 Thẻ Dự Trù Chi Phí
 - **2 dropdown chọn `Loại cây / Phạm vi` & `Khu cà` ngay dưới tiêu đề từng thẻ** trong `⚙️ Định Mức & Đơn Giá Dự Kiến` ([index.html](static/index.html), [styles.css](static/css/styles.css), [app.js](static/js/app.js)):
@@ -335,6 +348,7 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ## Lịch Sử Bản Sao Lưu Dữ Liệu (Farm Data Snapshots)
 <!-- SNAPSHOT_HISTORY_START -->
+- `v6.6.2.10_2026-12-24_132933` (`Kỳ 2027_01` | `2026-12-24 13:29:33`) — Chốt kiểm toán toàn hệ thống v6.6.2 (3 chi phí, 1 thu hoạch 16t tươi = 320tr, 24 danh mục, khấu hao TSCĐ & dự trù g/kg)
 - `v6.4.1.9_2026-12-24_085513` (`Kỳ 2027_01` | `2026-12-24 08:55:13`) — Chốt mốc v6.4.1 hoàn chỉnh (bản đồ 5D, 6 cây ghim, khoảng cách cây, Dự trù vật tư, khấu hao TSCĐ)
 - `v6.2.8_2026-12-23_150657` (`Kỳ 2027_01` | `2026-12-23 15:06:57`) — Sao lưu v6.2 sau khi sửa lỗi Backup/Restore (bảo toàn 6 cây ghim & 23 danh mục)
 - `v4.0_tp_clean_start` (`Kỳ 2027_01` | `2026-12-22 14:56:10`) — Khởi tạo Trang trại T&P (bản sạch 0₫ doanh thu/chi phí, thêm Danh mục động, đơn vị kg/yến/tạ/tấn, tách Tươi/Nhân)
