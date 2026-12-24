@@ -64,9 +64,49 @@ SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(
-    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.2.1 — Mùa vụ 2027)",
-    version="6.2.1",
+    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.3.0 — Mùa vụ 2027)",
+    version="6.3.0",
 )
+
+DEFAULT_ESTIMATION_NORMS: Dict[str, Any] = {
+    "pipe_slack_pct": 10.0,
+    "main_feed_per_plot_m": 35.0,
+    "emitters_per_tree": 1.0,
+    "coil_length_m": 200.0,
+    "lateral_pipe_price_vnd": 3500.0,
+    "main_pipe_price_vnd": 18000.0,
+    "emitter_price_vnd": 8500.0,
+    "npk_kg_per_coffee": 1.2,
+    "npk_price_vnd": 16500.0,
+    "organic_kg_per_coffee": 3.0,
+    "organic_price_vnd": 5200.0,
+    "kali_kg_per_coffee": 0.4,
+    "kali_price_vnd": 19500.0,
+    "lime_kg_per_coffee": 0.5,
+    "lime_price_vnd": 2500.0,
+    "intercrop_fert_kg_per_tree": 2.5,
+    "intercrop_fert_price_vnd": 16500.0,
+    "pesticide_liter_per_ha_round": 4.0,
+    "pesticide_rounds_per_year": 3.0,
+    "pesticide_price_vnd": 220000.0,
+    "labor_days_per_ha": 35.0,
+    "labor_price_vnd": 280000.0,
+}
+
+
+def get_estimation_norms(conn: sqlite3.Connection) -> Dict[str, Any]:
+    norms = dict(DEFAULT_ESTIMATION_NORMS)
+    row = conn.execute("SELECT value FROM meta WHERE key = 'estimation_norms_json'").fetchone()
+    if row and row["value"]:
+        try:
+            saved = json.loads(row["value"])
+            if isinstance(saved, dict):
+                for k in norms:
+                    if k in saved and saved[k] is not None:
+                        norms[k] = float(saved[k])
+        except Exception:
+            pass
+    return norms
 
 
 def make_unique_id(prefix: str) -> str:
@@ -121,7 +161,7 @@ async def pin_auth_middleware(request: Request, call_next):
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -246,6 +286,8 @@ def init_database() -> None:
                 intercrop_count INTEGER DEFAULT 0,
                 row_count INTEGER DEFAULT 0,
                 row_orientation TEXT DEFAULT 'HORIZONTAL',
+                row_spacing_m REAL DEFAULT 3.0,
+                tree_spacing_m REAL DEFAULT 3.0,
                 status TEXT NOT NULL DEFAULT 'HEALTHY',
                 moisture_percent REAL DEFAULT 65.0,
                 soil_ph REAL DEFAULT 5.8,
@@ -394,6 +436,8 @@ def init_database() -> None:
             ("slope_percent", "ALTER TABLE plots ADD COLUMN slope_percent REAL DEFAULT 11.0;"),
             ("row_count", "ALTER TABLE plots ADD COLUMN row_count INTEGER DEFAULT 0;"),
             ("row_orientation", "ALTER TABLE plots ADD COLUMN row_orientation TEXT DEFAULT 'HORIZONTAL';"),
+            ("row_spacing_m", "ALTER TABLE plots ADD COLUMN row_spacing_m REAL DEFAULT 3.0;"),
+            ("tree_spacing_m", "ALTER TABLE plots ADD COLUMN tree_spacing_m REAL DEFAULT 3.0;"),
         ]:
             if col not in plot_cols:
                 conn.execute(ddl)
@@ -475,9 +519,10 @@ def seed_initial_data(
             INSERT INTO plots (
                 id, code, name, crop_type, variety, intercrop_variety,
                 area_m2, planted_year, tree_count, intercrop_count, row_count, row_orientation,
+                row_spacing_m, tree_spacing_m,
                 status, moisture_percent, soil_ph, elevation_m, slope_percent,
                 irrigation_mode, notes, polygon_xz_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 p["id"],
@@ -492,6 +537,8 @@ def seed_initial_data(
                 p.get("intercrop_count", 0),
                 p.get("row_count", 0),
                 p.get("row_orientation", "HORIZONTAL"),
+                float(p.get("row_spacing_m", 3.0)),
+                float(p.get("tree_spacing_m", 3.0)),
                 p["status"],
                 p["moisture_percent"],
                 p["soil_ph"],
@@ -647,6 +694,7 @@ def build_raw_dump(conn: sqlite3.Connection) -> Dict[str, Any]:
         "special_trees": custom_trees_list,
         "custom_trees": custom_trees_list,
         "categories": categories_list,
+        "estimation_norms": get_estimation_norms(conn),
         "landmarks": LANDMARKS,
         "plots": [row_to_dict(r) for r in conn.execute("SELECT * FROM plots ORDER BY id").fetchall()],
         "plot_rows": [row_to_dict(r) for r in conn.execute("SELECT * FROM plot_rows ORDER BY plot_id, row_number").fetchall()],
@@ -749,6 +797,9 @@ class PlotUpdateModel(BaseModel):
     soil_ph: float = Field(ge=3.0, le=9.0)
     elevation_m: Optional[float] = 695.0
     slope_percent: Optional[float] = 11.0
+    row_orientation: Optional[str] = "HORIZONTAL"
+    row_spacing_m: Optional[float] = Field(default=3.0, gt=0.2, le=20.0)
+    tree_spacing_m: Optional[float] = Field(default=3.0, gt=0.2, le=20.0)
     irrigation_mode: Optional[str] = ""
     notes: Optional[str] = ""
 
@@ -866,7 +917,7 @@ def api_health():
     return {
         "status": "ok",
         "app": "Hệ Thống Quản Lý Trang Trại Thông Minh 3D",
-        "version": "6.2.1",
+        "version": "6.3.0",
         "map_version": MAP_VERSION,
         "port": 8686,
         "plots_count": plots_cnt,
@@ -953,6 +1004,7 @@ def api_bootstrap(
         snapshots_raw = [row_to_dict(r) for r in conn.execute("SELECT * FROM snapshots ORDER BY created_at DESC, id DESC").fetchall()]
         categories = [row_to_dict(r) for r in conn.execute("SELECT * FROM categories ORDER BY type, sort_order, name").fetchall()]
         custom_trees_list = [row_to_dict(r) for r in conn.execute("SELECT id, tree_type AS type, name, x, z, note, created_at FROM custom_trees ORDER BY created_at DESC").fetchall()]
+        estimation_norms = get_estimation_norms(conn)
 
     for s in supplies:
         s["is_low_stock"] = float(s["stock_quantity"]) <= float(s["min_threshold"])
@@ -976,6 +1028,11 @@ def api_bootstrap(
         }
         total_plants = int(p["tree_count"]) + int(p.get("intercrop_count") or 0)
         p["density_per_ha"] = int(round(total_plants / area_ha)) if area_ha > 0 else 0
+        rs = float(p.get("row_spacing_m") or 3.0)
+        ts = float(p.get("tree_spacing_m") or 3.0)
+        p["row_spacing_m"] = rs
+        p["tree_spacing_m"] = ts
+        p["theoretical_density_per_ha"] = int(round(10000.0 / (rs * ts))) if rs > 0 and ts > 0 else 0
 
         p_soil = [sh for sh in soil_rows if sh["plot_id"] == pid]
         p_logs = [cl for cl in care_logs if cl["plot_id"] == pid]
@@ -1128,6 +1185,7 @@ def api_bootstrap(
         "areca_east_strip": ARECA_EAST_STRIP,
         "special_trees": custom_trees_list,
         "custom_trees": custom_trees_list,
+        "estimation_norms": estimation_norms,
         "landmarks": LANDMARKS,
         "filters": {"season": season, "month": month},
         "kpis": kpis,
@@ -1320,6 +1378,7 @@ def api_update_plot(plot_id: str, payload: PlotUpdateModel):
                 planted_year = ?, tree_count = ?, intercrop_count = ?,
                 status = ?, moisture_percent = ?, soil_ph = ?,
                 elevation_m = ?, slope_percent = ?,
+                row_orientation = ?, row_spacing_m = ?, tree_spacing_m = ?,
                 irrigation_mode = ?, notes = ?
             WHERE id = ?
             """,
@@ -1328,6 +1387,9 @@ def api_update_plot(plot_id: str, payload: PlotUpdateModel):
                 payload.area_m2, payload.planted_year, payload.tree_count, payload.intercrop_count,
                 payload.status, payload.moisture_percent, payload.soil_ph,
                 payload.elevation_m or 695.0, payload.slope_percent or 11.0,
+                (payload.row_orientation or "HORIZONTAL").upper(),
+                float(payload.row_spacing_m or 3.0),
+                float(payload.tree_spacing_m or 3.0),
                 payload.irrigation_mode or "", payload.notes or "", plot_id,
             ),
         )
@@ -1581,20 +1643,28 @@ def api_restore_snapshot(snapshot_id: str):
                     (tr_id, tr_type, tr.get("name", "Cây"), float(tr.get("x", 0)), float(tr.get("z", 0)), tr.get("note", ""), tr.get("created_at") or now_fallback),
                 )
 
+        if data.get("estimation_norms"):
+            conn.execute(
+                "INSERT OR REPLACE INTO meta (key, value) VALUES ('estimation_norms_json', ?)",
+                (json.dumps(data["estimation_norms"], ensure_ascii=False),),
+            )
+
         for p in data.get("plots", []):
             conn.execute(
                 """
                 INSERT INTO plots (
                     id, code, name, crop_type, variety, intercrop_variety,
                     area_m2, planted_year, tree_count, intercrop_count, row_count, row_orientation,
+                    row_spacing_m, tree_spacing_m,
                     status, moisture_percent, soil_ph, elevation_m, slope_percent,
                     irrigation_mode, notes, polygon_xz_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     p["id"], p["code"], p["name"], p["crop_type"], p["variety"], p.get("intercrop_variety", ""),
                     p["area_m2"], p["planted_year"], p["tree_count"], p.get("intercrop_count", 0),
                     p.get("row_count", 0), p.get("row_orientation", "HORIZONTAL"),
+                    float(p.get("row_spacing_m", 3.0) or 3.0), float(p.get("tree_spacing_m", 3.0) or 3.0),
                     p["status"], p["moisture_percent"], p["soil_ph"], p.get("elevation_m", 695.0),
                     p.get("slope_percent", 11.0), p.get("irrigation_mode", ""), p.get("notes", ""), p["polygon_xz_json"],
                 ),
@@ -1662,6 +1732,32 @@ class CustomTreeCreate(BaseModel):
     x: float
     z: float
     note: str = ""
+
+
+@app.get("/api/estimation-norms")
+def api_get_estimation_norms():
+    with get_db() as conn:
+        return {"norms": get_estimation_norms(conn), "defaults": DEFAULT_ESTIMATION_NORMS}
+
+
+@app.put("/api/estimation-norms")
+def api_save_estimation_norms(payload: Dict[str, Any]):
+    cleaned: Dict[str, float] = {}
+    for k, default_v in DEFAULT_ESTIMATION_NORMS.items():
+        raw_v = payload.get(k, default_v)
+        try:
+            val = float(raw_v)
+            if val < 0:
+                val = 0.0
+        except Exception:
+            val = float(default_v)
+        cleaned[k] = round(val, 4)
+    with get_db() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO meta (key, value) VALUES ('estimation_norms_json', ?)",
+            (json.dumps(cleaned, ensure_ascii=False),),
+        )
+    return {"status": "ok", "norms": cleaned, "message": "Đã lưu định mức dự trù vật tư!"}
 
 
 @app.get("/api/custom-trees")

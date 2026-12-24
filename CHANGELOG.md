@@ -4,6 +4,18 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.3.0] - 2026-12-24 (`2027_01`)
+### Khoảng Cách Cây (Hàng Dọc / Ngang) & Tab `🧮 Dự Trù Vật Tư` Trong Menu `Chi Phí`
+- **Quản lý khoảng cách hàng & cây ([app.py](app.py), [seed_data.py](seed_data.py), [index.html](static/index.html), [app.js](static/js/app.js)):**
+  - Bổ sung cột `row_spacing_m` & `tree_spacing_m` vào bảng SQLite `plots` *(nâng cấp không phá dữ liệu, bảo toàn 100% `6` cây ghim, `23` danh mục, `9` bản sao lưu)* và đồng bộ sao lưu/khôi phục Snapshot.
+  - Hiển thị ngay **`📏 Khoảng cách (Hàng ngang/dọc)`** và **`Mật độ lý thuyết (~cây/ha)`** trong **Drawer chi tiết khu đất**, tab **`Khu Cà & Hàng Cây`**, và chỉnh sửa trực tiếp trong **`✏️ Sửa khu đất`** kèm xem trước mật độ live.
+- **Tab mới `🧮 Dự trù vật tư` trong menu `Chi phí` ([index.html](static/index.html), [styles.css](static/css/styles.css), [app.js](static/js/app.js), [app.py](app.py)):**
+  - Tự tính live theo số cây thực tế (`plot_rows`) & khoảng cách từng khu: **dây ống nhánh PE (`m` & số cuộn)**, **ống chính PVC/HDPE (`m` & ống 4m)**, **béc phun + khởi thủy/bịt cuối**, **phân bón (`kg`, `tấn`, `bao 50kg`)** tách riêng NPK, Hữu cơ vi sinh, Kali, Vôi bột, Phân cây xen, **thuốc BVTV (`lít`)** và **công lao động**.
+  - Lưu định mức & đơn giá dự kiến vào SQLite qua API **`GET/PUT /api/estimation-norms`** (tự đi kèm Snapshot & file ZIP chuyển máy).
+  - Nút **`+ Ghi chi`** trên từng dòng dự trù tự mở form **`💸 Nhập chi phí mua vào`** và điền sẵn tên vật tư, số lượng, đơn vị, đơn giá và thành tiền.
+
+---
+
 ## [v6.2.1] - 2026-12-23 (`2027_01`)
 ### Gia Cố Độ Bền & Đồng Bộ Đóng Gói Chuyển Máy Mới
 - **Chống trùng mã ID khi lưu nhanh ([app.py](app.py)):** Bổ sung `make_unique_id(prefix)` (microsecond + hex ngẫu nhiên) cho chi phí (`EXP`), nhật ký (`LOG`), thu hoạch (`HARV`) và cảnh báo sâu bệnh (`PEST`).

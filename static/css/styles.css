@@ -2272,3 +2272,89 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ==========================================================================
+   V6.3 — TAB DỰ TRÙ VẬT TƯ (ỐNG TƯỚI, BÉC, PHÂN BÓN, BVTV, NHÂN CÔNG)
+   ========================================================================== */
+
+.est-kpi-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 10px;
+}
+
+.est-formula-note {
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px dashed var(--border-strong);
+  border-radius: 9px;
+  padding: 8px 12px;
+  line-height: 1.5;
+}
+
+.est-norms-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.est-norm-card {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.est-norm-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--emerald-400);
+}
+
+.est-norm-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.est-norm-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-dim);
+  min-width: 0;
+}
+
+.est-norm-fields .form-control {
+  padding: 6px 8px;
+  font-size: 12.5px;
+}
+
+.est-total-row td {
+  background: rgba(16, 185, 129, 0.14);
+  border-top: 2px solid var(--emerald-400);
+  font-weight: 800;
+  font-size: 13.5px;
+}
+
+@media (max-width: 1200px) {
+  .est-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .est-norms-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .est-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .est-norm-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+}

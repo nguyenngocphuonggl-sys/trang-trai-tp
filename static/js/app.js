@@ -114,6 +114,31 @@ const TAB_TITLES = {
   'tab-snapshots': 'Trang trại T&P — Lịch Sử Phiên Bản & Sao Lưu',
 };
 
+const DEFAULT_EST_NORMS = {
+  pipe_slack_pct: 10,
+  main_feed_per_plot_m: 35,
+  coil_length_m: 200,
+  emitters_per_tree: 1,
+  lateral_pipe_price_vnd: 3500,
+  main_pipe_price_vnd: 18000,
+  emitter_price_vnd: 8500,
+  npk_kg_per_coffee: 1.2,
+  npk_price_vnd: 16500,
+  organic_kg_per_coffee: 3.0,
+  organic_price_vnd: 5200,
+  kali_kg_per_coffee: 0.4,
+  kali_price_vnd: 19500,
+  lime_kg_per_coffee: 0.5,
+  lime_price_vnd: 2500,
+  intercrop_fert_kg_per_tree: 2.5,
+  intercrop_fert_price_vnd: 16500,
+  pesticide_liter_per_ha_round: 4.0,
+  pesticide_rounds_per_year: 3,
+  pesticide_price_vnd: 220000,
+  labor_days_per_ha: 35,
+  labor_price_vnd: 280000,
+};
+
 const state = {
   season: '2027',
   month: 'ALL',
@@ -121,6 +146,9 @@ const state = {
   costSubTab: 'sub-expenses',
   expenseScopeFilter: 'ALL',
   carePlotFilter: 'ALL',
+  estPlotFilter: 'ALL',
+  estNorms: { ...DEFAULT_EST_NORMS },
+  estNormsLoaded: false,
   selectedPlotId: null,
   activeRowsPlotId: null,
   data: null,
@@ -163,7 +191,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.2.1' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.3' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -228,13 +256,14 @@ function switchTab(tabId) {
 
 function switchCostSubTab(subId) {
   state.costSubTab = subId;
-  ['sub-expenses', 'sub-carelogs', 'sub-supplies'].forEach(id => {
+  ['sub-expenses', 'sub-carelogs', 'sub-supplies', 'sub-estimate'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = id === subId ? '' : 'none';
   });
   document.querySelectorAll('[data-cost-subtab]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.costSubtab === subId);
   });
+  if (subId === 'sub-estimate' && state.data) renderMaterialEstimateTab();
 }
 
 async function loadBootstrapData(preserveSelection = true) {
@@ -242,12 +271,18 @@ async function loadBootstrapData(preserveSelection = true) {
     const url = `/api/bootstrap?season=${encodeURIComponent(state.season)}&month=${encodeURIComponent(state.month)}`;
     const data = await apiCall(url);
     state.data = data;
+    if (data.estimation_norms && !state.estNormsLoaded) {
+      state.estNorms = { ...DEFAULT_EST_NORMS, ...data.estimation_norms };
+      state.estNormsLoaded = true;
+      syncEstNormInputs();
+    }
 
     renderKpisAndBadges();
     populateFormSelects();
     renderHudPlotPills();
     renderPlotsTab();
     renderCostTab();
+    renderMaterialEstimateTab();
     renderHarvestAndPnlTab();
     renderPestsTab();
     renderCategoriesTab();
@@ -283,7 +318,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = 'v6.2.1 (5D)';
+  if (verLabel) verLabel.textContent = 'v6.3 (5D)';
   if (verSub) verSub.textContent = `${snapshots.length} bản lưu`;
   const catBadge = document.getElementById('badge-categories-count');
   if (catBadge) catBadge.textContent = String((categories || []).length);
@@ -363,6 +398,13 @@ function populateFormSelects() {
   if (filterPlotEl) {
     filterPlotEl.innerHTML = `<option value="ALL">Tất cả khu cà</option>` + plotOpts;
     filterPlotEl.value = state.carePlotFilter;
+  }
+
+  const estPlotEl = document.getElementById('est-filter-plot');
+  if (estPlotEl) {
+    const totalHa = state.data.kpis?.farm_total_area_ha || 2.87;
+    estPlotEl.innerHTML = `<option value="ALL">Tất cả khu cà (${totalHa} ha)</option>` + plotOpts;
+    estPlotEl.value = state.estPlotFilter;
   }
 
   // Phạm vi chi phí: BỎ chữ "Riêng cho", chỉ để gọn tên loại cây + Dùng chung toàn trang trại!
@@ -455,6 +497,10 @@ function renderPlotInspectorDrawer(plot) {
   state.selectedPlotId = plot.id;
   renderHudPlotPills();
   const rt = plot.row_totals || {};
+  const rs = Number(plot.row_spacing_m || 3.0);
+  const ts = Number(plot.tree_spacing_m || 3.0);
+  const orientLbl = (plot.row_orientation || 'HORIZONTAL') === 'HORIZONTAL' ? 'Hàng ngang' : 'Hàng dọc';
+  const theoDensity = (rs > 0 && ts > 0) ? Math.round(10000 / (rs * ts)) : 0;
 
   document.getElementById('drawer-plot-badge').innerHTML =
     `<span class="badge ${plot.status}"><span class="status-dot ${plot.status}"></span>${STATUS_LABELS[plot.status] || plot.status}</span>`;
@@ -465,6 +511,8 @@ function renderPlotInspectorDrawer(plot) {
     <div class="drawer-metrics-grid">
       <div class="metric-mini"><span>Số hàng / Diện tích</span><strong>${rt.rows || plot.row_count} hàng • ${plot.area_ha} ha</strong></div>
       <div class="metric-mini"><span>Cao độ / Độ dốc</span><strong>${Math.round(plot.elevation_m || 695)} m • Dốc ${plot.slope_percent || 11.5}%</strong></div>
+      <div class="metric-mini"><span>📏 Khoảng cách (${orientLbl})</span><strong>${rs.toFixed(1)}m hàng × ${ts.toFixed(1)}m cây</strong></div>
+      <div class="metric-mini"><span>Mật độ lý thuyết</span><strong>~${fmtNum(theoDensity)} cây/ha</strong></div>
       <div class="metric-mini"><span>☕ Cây cà phê</span><strong>${fmtNum(rt.coffee ?? plot.tree_count)} cây</strong></div>
       <div class="metric-mini"><span>Cây xen (Tiêu/SR/Cau)</span><strong>${rt.pepper || 0} tiêu • ${rt.durian || 0} SR • ${rt.areca || 0} cau</strong></div>
       <div class="metric-mini"><span>Độ ẩm / pH đất</span><strong>${plot.moisture_percent}% • pH ${plot.soil_ph}</strong></div>
@@ -499,7 +547,7 @@ function renderPlotsTab() {
           <div class="metric-mini"><span>🌴 Cau / 🍊 Khác</span><strong>${rt.areca || 0} / ${rt.other_fruit || 0}</strong></div>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid rgba(16,185,129,0.12);flex-wrap:wrap;gap:6px;">
-          <span style="font-size:12px;color:var(--text-dim);">Diện tích ${p.area_ha} ha • Cao độ ${Math.round(p.elevation_m || 695)}m (dốc ${p.slope_percent || 11}%)</span>
+          <span style="font-size:12px;color:var(--text-dim);">Diện tích ${p.area_ha} ha • 📏 <strong>${Number(p.row_spacing_m || 3).toFixed(1)}m × ${Number(p.tree_spacing_m || 3).toFixed(1)}m</strong> (${(p.row_orientation || 'HORIZONTAL') === 'HORIZONTAL' ? 'ngang' : 'dọc'}) • ${Math.round(p.elevation_m || 695)}m (dốc ${p.slope_percent || 11}%)</span>
           <div style="display:flex;gap:6px;">
             <button class="btn btn-primary btn-sm" data-open-rows="${p.id}">🌿 Thêm / Bớt cây từng hàng</button>
             <button class="btn btn-secondary btn-sm" data-focus-3d="${p.id}">🗺️ Xem 3D</button>
@@ -915,6 +963,225 @@ function renderSnapshotsTab() {
   if (ag) ag.textContent = state.data.agents_md || '';
 }
 
+function syncEstNormInputs() {
+  document.querySelectorAll('[data-est-norm]').forEach(inp => {
+    const key = inp.dataset.estNorm;
+    if (key in state.estNorms) inp.value = String(state.estNorms[key]);
+  });
+}
+
+function fmtTonsFixed(kg) {
+  return (Number(kg || 0) / 1000).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' tấn';
+}
+
+function openPrefilledExpense(item) {
+  openExpenseModal();
+  const nameEl = document.querySelector('#form-expense input[name="item_name"]');
+  const qtyEl = document.getElementById('exp-qty');
+  const unitEl = document.getElementById('exp-unit-select');
+  const priceEl = document.getElementById('exp-unit-price');
+  const totalEl = document.getElementById('exp-total');
+  const scopeEl = document.getElementById('expense-scope-select');
+  const catEl = document.getElementById('expense-category-select');
+  const noteEl = document.querySelector('#form-expense input[name="note"]');
+
+  if (nameEl) nameEl.value = item.name;
+  if (qtyEl) qtyEl.value = String(item.qty);
+  if (unitEl) {
+    if (![...unitEl.options].some(o => o.value === item.unit)) {
+      const opt = document.createElement('option');
+      opt.value = item.unit;
+      opt.textContent = item.unit;
+      unitEl.appendChild(opt);
+    }
+    unitEl.value = item.unit;
+  }
+  if (priceEl) priceEl.value = String(Math.round(item.price));
+  if (totalEl) totalEl.value = String(Math.round(item.total));
+  if (scopeEl && [...scopeEl.options].some(o => o.value === item.scope)) scopeEl.value = item.scope;
+  if (catEl && item.cat && [...catEl.options].some(o => o.value === item.cat)) catEl.value = item.cat;
+  if (noteEl) noteEl.value = `Lập từ bảng Dự trù vật tư (${item.basis})`;
+}
+
+function renderMaterialEstimateTab() {
+  if (!state.data) return;
+  const n = state.estNorms;
+  const allPlots = state.data.plots || [];
+  const plots = state.estPlotFilter === 'ALL'
+    ? allPlots
+    : allPlots.filter(p => p.id === state.estPlotFilter);
+
+  const slackFactor = 1 + Math.max(0, Number(n.pipe_slack_pct || 0)) / 100;
+  const coilLen = Math.max(10, Number(n.coil_length_m || 200));
+
+  const rowsCalc = plots.map(p => {
+    const rt = p.row_totals || {};
+    const rowCnt = Number(rt.rows || p.row_count || 0);
+    const coffee = Number(rt.coffee ?? p.tree_count ?? 0);
+    const intercrop = Number(rt.pepper || 0) + Number(rt.durian || 0) + Number(rt.areca || 0) + Number(rt.other_fruit || 0);
+    const totalTrees = coffee + intercrop;
+    const areaHa = Number(p.area_m2 || 0) / 10000;
+    const rs = Number(p.row_spacing_m || 3.0);
+    const ts = Number(p.tree_spacing_m || 3.0);
+
+    // Dây ống nhánh dọc theo từng hàng: khoảng giữa các cây trong hàng + 2m dư đầu/cuối mỗi hàng + dự phòng %
+    const lateralRaw = Math.max(0, coffee - rowCnt) * ts + rowCnt * 2.0;
+    const lateralM = Math.ceil(lateralRaw * slackFactor);
+    // Ống chính: gom qua các đầu hàng + đường ống dẫn từ ao tới khu
+    const headerRaw = Math.max(0, rowCnt - 1) * rs + Number(n.main_feed_per_plot_m || 0);
+    const mainM = Math.ceil(headerRaw * (1 + (Math.max(0, Number(n.pipe_slack_pct || 0)) * 0.5) / 100));
+    const emitters = Math.ceil(totalTrees * Number(n.emitters_per_tree || 1));
+
+    const npkKg = coffee * Number(n.npk_kg_per_coffee || 0);
+    const orgKg = coffee * Number(n.organic_kg_per_coffee || 0);
+    const kaliKg = coffee * Number(n.kali_kg_per_coffee || 0);
+    const limeKg = coffee * Number(n.lime_kg_per_coffee || 0);
+    const interKg = intercrop * Number(n.intercrop_fert_kg_per_tree || 0);
+    const pestL = areaHa * Number(n.pesticide_liter_per_ha_round || 0) * Number(n.pesticide_rounds_per_year || 0);
+    const laborDays = areaHa * Number(n.labor_days_per_ha || 0);
+
+    const cost =
+      lateralM * Number(n.lateral_pipe_price_vnd || 0) +
+      mainM * Number(n.main_pipe_price_vnd || 0) +
+      emitters * Number(n.emitter_price_vnd || 0) +
+      npkKg * Number(n.npk_price_vnd || 0) +
+      orgKg * Number(n.organic_price_vnd || 0) +
+      kaliKg * Number(n.kali_price_vnd || 0) +
+      limeKg * Number(n.lime_price_vnd || 0) +
+      interKg * Number(n.intercrop_fert_price_vnd || 0) +
+      pestL * Number(n.pesticide_price_vnd || 0) +
+      laborDays * Number(n.labor_price_vnd || 0);
+
+    return { p, rowCnt, coffee, intercrop, totalTrees, areaHa, rs, ts, lateralM, mainM, emitters, npkKg, orgKg, kaliKg, limeKg, interKg, pestL, laborDays, cost };
+  });
+
+  const sum = (f) => rowsCalc.reduce((acc, r) => acc + r[f], 0);
+  const totCoffee = sum('coffee');
+  const totInter = sum('intercrop');
+  const totRows = sum('rowCnt');
+  const totLateral = sum('lateralM');
+  const totMain = sum('mainM');
+  const totPipe = totLateral + totMain;
+  const totEmitters = sum('emitters');
+  const totNpk = sum('npkKg');
+  const totOrg = sum('orgKg');
+  const totKali = sum('kaliKg');
+  const totLime = sum('limeKg');
+  const totInterFert = sum('interKg');
+  const totFertKg = totNpk + totOrg + totKali + totLime + totInterFert;
+  const totPestL = Math.round(sum('pestL') * 10) / 10;
+  const totLabor = Math.ceil(sum('laborDays'));
+  const totCost = Math.round(sum('cost'));
+  const extraPinned = (state.data.custom_trees || []).filter(t => String(t.id || '').startsWith('CT-')).length;
+
+  const kpiBox = document.getElementById('est-kpi-cards');
+  if (kpiBox) {
+    kpiBox.innerHTML = `
+      <div class="kpi-card">
+        <div class="kpi-header"><span>Tổng dây ống tưới</span><span>💧</span></div>
+        <div class="kpi-value" style="color:#38bdf8;">${fmtNum(totPipe)} m</div>
+        <div class="kpi-sub">Nhánh PE: ${fmtNum(totLateral)} m (${Math.ceil(totLateral / coilLen)} cuộn) • Chính: ${fmtNum(totMain)} m</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-header"><span>Tổng phân bón / năm</span><span>🌱</span></div>
+        <div class="kpi-value emerald">${fmtTonsFixed(totFertKg)}</div>
+        <div class="kpi-sub">~${fmtNum(Math.ceil(totFertKg / 50))} bao 50kg (NPK + Hữu cơ + Kali + Vôi + Xen)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-header"><span>Béc phun &amp; Phụ kiện</span><span>🔌</span></div>
+        <div class="kpi-value">${fmtNum(totEmitters)} bộ</div>
+        <div class="kpi-sub">${totRows} khởi thủy đầu hàng • ${totRows} bịt cuối hàng</div>
+      </div>
+      <div class="kpi-card" style="border-color:var(--amber-500);">
+        <div class="kpi-header"><span>Kinh phí dự trù</span><span>💰</span></div>
+        <div class="kpi-value amber">${fmtVnd(totCost)}</div>
+        <div class="kpi-sub">Vật tư + BVTV (${totPestL} lít) + Công (${totLabor} công)</div>
+      </div>
+    `;
+  }
+
+  const noteBox = document.getElementById('est-formula-note');
+  if (noteBox) {
+    noteBox.innerHTML = `📐 <strong>Cơ sở tính live:</strong> <strong>${plots.length}</strong> khu (${totRows} hàng • <strong>${fmtNum(totCoffee)}</strong> cà phê • ${fmtNum(totInter)} cây xen). ` +
+      `Ống nhánh = <code>[(cây − hàng) × KC cây + hàng × 2m] × (1 + ${n.pipe_slack_pct}%)</code>; ` +
+      `Ống chính = <code>[(hàng − 1) × KC hàng + ${n.main_feed_per_plot_m}m dẫn từ ao] × (1 + ${Math.round(n.pipe_slack_pct * 0.5)}%)</code>.` +
+      (extraPinned > 0 ? ` <em>(Chưa cộng ${extraPinned} cây ghim lẻ ngoài hàng.)</em>` : '');
+  }
+
+  const items = [
+    { name: 'Dây ống nhánh PE tưới theo hàng', basis: `${fmtNum(totCoffee)} cây, ${totRows} hàng (+${n.pipe_slack_pct}% dư)`, qty: totLateral, unit: 'mét', conv: `${Math.ceil(totLateral / coilLen)} cuộn (${coilLen}m/cuộn)`, price: n.lateral_pipe_price_vnd, total: totLateral * n.lateral_pipe_price_vnd, scope: 'WHOLE_FARM', cat: 'IRRIGATION' },
+    { name: 'Ống chính PVC / HDPE cấp nước', basis: `Gom ${totRows} đầu hàng + ${n.main_feed_per_plot_m}m/khu từ ao`, qty: totMain, unit: 'mét', conv: `${Math.ceil(totMain / 4)} ống 4m`, price: n.main_pipe_price_vnd, total: totMain * n.main_pipe_price_vnd, scope: 'WHOLE_FARM', cat: 'IRRIGATION' },
+    { name: 'Béc phun mưa / nhỏ giọt + khởi thủy', basis: `${fmtNum(totCoffee + totInter)} cây × ${n.emitters_per_tree} béc/cây`, qty: totEmitters, unit: 'cái', conv: `+ ${totRows} van/khởi thủy + ${totRows} bịt cuối`, price: n.emitter_price_vnd, total: totEmitters * n.emitter_price_vnd, scope: 'WHOLE_FARM', cat: 'IRRIGATION' },
+    { name: 'Phân bón NPK (cà phê)', basis: `${fmtNum(totCoffee)} cây × ${n.npk_kg_per_coffee} kg/năm`, qty: Math.round(totNpk), unit: 'kg', conv: `${fmtTonsFixed(totNpk)} (${Math.ceil(totNpk / 50)} bao 50kg)`, price: n.npk_price_vnd, total: totNpk * n.npk_price_vnd, scope: 'COFFEE', cat: 'FERTILIZER' },
+    { name: 'Phân hữu cơ vi sinh', basis: `${fmtNum(totCoffee)} cây × ${n.organic_kg_per_coffee} kg/năm`, qty: Math.round(totOrg), unit: 'kg', conv: `${fmtTonsFixed(totOrg)} (${Math.ceil(totOrg / 50)} bao 50kg)`, price: n.organic_price_vnd, total: totOrg * n.organic_price_vnd, scope: 'COFFEE', cat: 'FERTILIZER' },
+    { name: 'Phân Kali nuôi hạt', basis: `${fmtNum(totCoffee)} cây × ${n.kali_kg_per_coffee} kg/năm`, qty: Math.round(totKali), unit: 'kg', conv: `${fmtTonsFixed(totKali)} (${Math.ceil(totKali / 50)} bao 50kg)`, price: n.kali_price_vnd, total: totKali * n.kali_price_vnd, scope: 'COFFEE', cat: 'FERTILIZER' },
+    { name: 'Vôi bột cải tạo đất (nâng pH)', basis: `${fmtNum(totCoffee)} cây × ${n.lime_kg_per_coffee} kg/năm`, qty: Math.round(totLime), unit: 'kg', conv: `${fmtTonsFixed(totLime)} (${Math.ceil(totLime / 50)} bao 50kg)`, price: n.lime_price_vnd, total: totLime * n.lime_price_vnd, scope: 'COFFEE', cat: 'FERTILIZER' },
+    { name: 'Phân bón cây xen (Tiêu/SR/Cau)', basis: `${fmtNum(totInter)} cây xen × ${n.intercrop_fert_kg_per_tree} kg/năm`, qty: Math.round(totInterFert), unit: 'kg', conv: `${fmtTonsFixed(totInterFert)} (${Math.ceil(totInterFert / 50)} bao 50kg)`, price: n.intercrop_fert_price_vnd, total: totInterFert * n.intercrop_fert_price_vnd, scope: 'WHOLE_FARM', cat: 'FERTILIZER' },
+    { name: 'Thuốc BVTV / Chế phẩm sinh học', basis: `${sum('areaHa').toFixed(2)} ha × ${n.pesticide_liter_per_ha_round} lít × ${n.pesticide_rounds_per_year} đợt`, qty: totPestL, unit: 'lít', conv: `${Math.ceil(totPestL)} chai/lít`, price: n.pesticide_price_vnd, total: totPestL * n.pesticide_price_vnd, scope: 'WHOLE_FARM', cat: 'PESTICIDE' },
+    { name: 'Nhân công dự trù cả năm', basis: `${sum('areaHa').toFixed(2)} ha × ${n.labor_days_per_ha} công/ha`, qty: totLabor, unit: 'công', conv: `~${Math.ceil(totLabor / 12)} công/tháng`, price: n.labor_price_vnd, total: totLabor * n.labor_price_vnd, scope: 'WHOLE_FARM', cat: 'LABOR' },
+  ];
+
+  const sumTbody = document.getElementById('est-summary-tbody');
+  if (sumTbody) {
+    sumTbody.innerHTML = items.map((it, idx) => `
+      <tr>
+        <td><strong>${escapeHtml(it.name)}</strong></td>
+        <td style="font-size:12px;color:var(--text-dim);">${escapeHtml(it.basis)}</td>
+        <td style="white-space:nowrap;"><strong>${fmtNum(it.qty)}</strong> ${escapeHtml(it.unit)}</td>
+        <td style="white-space:nowrap;color:#a7f3d0;">${escapeHtml(it.conv)}</td>
+        <td style="white-space:nowrap;">${fmtVnd(it.price)}/${escapeHtml(it.unit)}</td>
+        <td style="white-space:nowrap;color:#fbbf24;font-weight:700;">${fmtVnd(it.total)}</td>
+        <td><button type="button" class="btn btn-secondary btn-sm" data-est-to-exp="${idx}" title="Chuyển thành khoản chi phí mua vào">+ Ghi chi</button></td>
+      </tr>
+    `).join('') + `
+      <tr class="est-total-row">
+        <td colspan="5">💰 TỔNG KINH PHÍ DỰ TRÙ CẢ NĂM (Vụ ${escapeHtml(state.season === 'ALL' ? '2027' : state.season)})</td>
+        <td colspan="2" style="color:var(--emerald-400);">${fmtVnd(totCost)}</td>
+      </tr>
+    `;
+    sumTbody.querySelectorAll('[data-est-to-exp]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const it = items[Number(btn.dataset.estToExp)];
+        if (it) openPrefilledExpense(it);
+      });
+    });
+  }
+
+  const plotTbody = document.getElementById('est-plots-tbody');
+  if (plotTbody) {
+    plotTbody.innerHTML = rowsCalc.map(r => `
+      <tr>
+        <td><strong>${escapeHtml(r.p.code)}</strong><div style="font-size:11px;color:var(--text-dim);">${escapeHtml(r.p.name)}</div></td>
+        <td style="white-space:nowrap;">${r.rowCnt} hàng • ${fmtNum(r.coffee)} CF</td>
+        <td style="white-space:nowrap;"><strong>${r.rs.toFixed(1)}m × ${r.ts.toFixed(1)}m</strong></td>
+        <td style="white-space:nowrap;color:#38bdf8;font-weight:600;">${fmtNum(r.lateralM)} m</td>
+        <td style="white-space:nowrap;color:#38bdf8;">${fmtNum(r.mainM)} m</td>
+        <td>${fmtNum(r.emitters)}</td>
+        <td>${(r.npkKg / 1000).toFixed(2)}</td>
+        <td>${(r.orgKg / 1000).toFixed(2)}</td>
+        <td>${(r.kaliKg / 1000).toFixed(2)}</td>
+        <td>${(r.limeKg / 1000).toFixed(2)}</td>
+        <td style="white-space:nowrap;color:#fbbf24;font-weight:700;">${fmtVnd(r.cost)}</td>
+      </tr>
+    `).join('');
+  }
+}
+
+function updateEditPlotDensityPreview() {
+  const rs = Number(document.getElementById('edit-plot-row-spacing')?.value || 0);
+  const ts = Number(document.getElementById('edit-plot-tree-spacing')?.value || 0);
+  const area = Number(document.getElementById('edit-plot-area')?.value || 0);
+  const el = document.getElementById('edit-plot-density-preview');
+  if (!el) return;
+  if (rs > 0 && ts > 0) {
+    const perHa = Math.round(10000 / (rs * ts));
+    const estForArea = area > 0 ? Math.round(area / (rs * ts)) : 0;
+    el.textContent = `📏 Mật độ lý thuyết: ~${fmtNum(perHa)} cây/ha • Với ${fmtNum(area)} m² ≈ ${fmtNum(estForArea)} cây (tự động đồng bộ sang tab Dự trù vật tư).`;
+  } else {
+    el.textContent = 'Nhập khoảng cách hàng & cây lớn hơn 0m để tính mật độ.';
+  }
+}
+
 function openEditPlotModal(plotId) {
   const p = (state.data?.plots || []).find(x => x.id === plotId);
   if (!p) return;
@@ -927,9 +1194,13 @@ function openEditPlotModal(plotId) {
   document.getElementById('edit-plot-year').value = p.planted_year;
   document.getElementById('edit-plot-trees').value = p.tree_count;
   document.getElementById('edit-plot-intercrop-count').value = p.intercrop_count || 0;
+  document.getElementById('edit-plot-orientation').value = p.row_orientation || 'HORIZONTAL';
+  document.getElementById('edit-plot-row-spacing').value = p.row_spacing_m ?? 3.0;
+  document.getElementById('edit-plot-tree-spacing').value = p.tree_spacing_m ?? 3.0;
   document.getElementById('edit-plot-moisture').value = p.moisture_percent;
   document.getElementById('edit-plot-ph').value = p.soil_ph;
   document.getElementById('edit-plot-notes').value = p.notes || '';
+  updateEditPlotDensityPreview();
   openModal('modal-edit-plot');
 }
 
@@ -1082,6 +1353,29 @@ function bindUiEvents() {
   document.getElementById('filter-month').addEventListener('change', (e) => { state.month = e.target.value; loadBootstrapData(); });
   document.getElementById('expense-filter-scope').addEventListener('change', (e) => { state.expenseScopeFilter = e.target.value; renderCostTab(); });
   document.getElementById('care-filter-plot').addEventListener('change', (e) => { state.carePlotFilter = e.target.value; renderCostTab(); });
+  document.getElementById('est-filter-plot')?.addEventListener('change', (e) => { state.estPlotFilter = e.target.value; renderMaterialEstimateTab(); });
+  document.querySelectorAll('[data-est-norm]').forEach(inp => {
+    inp.addEventListener('input', () => {
+      state.estNorms[inp.dataset.estNorm] = Math.max(0, Number(inp.value || 0));
+      renderMaterialEstimateTab();
+    });
+  });
+  document.getElementById('btn-est-reset')?.addEventListener('click', () => {
+    state.estNorms = { ...DEFAULT_EST_NORMS };
+    syncEstNormInputs();
+    renderMaterialEstimateTab();
+    showToast('Đã đặt lại định mức mặc định (bấm Lưu định mức để ghi vào CSDL).');
+  });
+  document.getElementById('btn-est-save')?.addEventListener('click', async () => {
+    const res = await apiCall('/api/estimation-norms', 'PUT', state.estNorms);
+    state.estNorms = { ...DEFAULT_EST_NORMS, ...res.norms };
+    syncEstNormInputs();
+    renderMaterialEstimateTab();
+    showToast(res.message);
+  });
+  ['edit-plot-row-spacing', 'edit-plot-tree-spacing', 'edit-plot-area'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', updateEditPlotDensityPreview);
+  });
 
   // 3D / 5D Toolbar
   const btnIso = document.getElementById('btn-view-iso');
@@ -1394,7 +1688,11 @@ function bindUiEvents() {
     const res = await apiCall(`/api/plots/${fd.get('plot_id')}`, 'PUT', {
       name: fd.get('name'), status: fd.get('status'), variety: fd.get('variety'), intercrop_variety: fd.get('intercrop_variety'),
       area_m2: Number(fd.get('area_m2')), planted_year: Number(fd.get('planted_year')), tree_count: Number(fd.get('tree_count')),
-      intercrop_count: Number(fd.get('intercrop_count') || 0), moisture_percent: Number(fd.get('moisture_percent')), soil_ph: Number(fd.get('soil_ph')), notes: fd.get('notes'),
+      intercrop_count: Number(fd.get('intercrop_count') || 0),
+      row_orientation: fd.get('row_orientation') || 'HORIZONTAL',
+      row_spacing_m: Number(fd.get('row_spacing_m') || 3.0),
+      tree_spacing_m: Number(fd.get('tree_spacing_m') || 3.0),
+      moisture_percent: Number(fd.get('moisture_percent')), soil_ph: Number(fd.get('soil_ph')), notes: fd.get('notes'),
     });
     showToast(res.message); closeModal('modal-edit-plot'); await loadBootstrapData();
   });
