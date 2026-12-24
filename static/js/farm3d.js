@@ -2495,7 +2495,7 @@ export class Farm3DEngine {
     const height = this.container.clientHeight;
     if (width < 50 || height < 50) return;
 
-    const projectToScreen = (pos3D, el) => {
+    const projectToScreen = (pos3D, el, collect = null) => {
       let x, y;
       if (this.webglReady && this.camera) {
         const v = pos3D.clone().project(this.camera);
@@ -2513,12 +2513,72 @@ export class Farm3DEngine {
       el.style.opacity = '1';
       el.style.left = `${x}px`;
       el.style.top = `${y}px`;
+      if (collect) collect.push({ el, x, y });
     };
 
     if (this.showPlotLabels) {
-      this.plotLabelEls.forEach(({ el, pos3D }) => projectToScreen(pos3D, el));
-      this.infraLabelEls.forEach(({ el, pos3D }) => projectToScreen(pos3D, el));
-      this.landmarkLabelEls.forEach(({ el, pos3D }) => projectToScreen(pos3D, el));
+      const placedItems = [];
+      // Ưu tiên xếp nhãn: Khu cà -> Hạ tầng & Cây ghim -> Mốc địa danh
+      this.plotLabelEls.forEach(({ el, pos3D }) => projectToScreen(pos3D, el, placedItems));
+      this.infraLabelEls.forEach(({ el, pos3D }) => projectToScreen(pos3D, el, placedItems));
+      this.landmarkLabelEls.forEach(({ el, pos3D }) => projectToScreen(pos3D, el, placedItems));
+
+      // Tránh chồng đè nhẹ & kẹp trong khung nhìn (không tốn GPU, chạy mượt cả 3D & 2.5D)
+      const isNarrow = width < 520;
+      const topSafe = isNarrow ? 50 : 48;
+      const padX = 6;
+      const acceptedBoxes = [];
+
+      for (const item of placedItems) {
+        const w = item.el.offsetWidth || 88;
+        const h = item.el.offsetHeight || 22;
+        const halfW = w * 0.5;
+        let cx = Math.max(halfW + padX, Math.min(width - halfW - padX, item.x));
+        let topY = item.y - h;
+
+        const collides = (xCenter, yTop) => {
+          const l1 = xCenter - halfW - 2;
+          const r1 = xCenter + halfW + 2;
+          const t1 = yTop - 2;
+          const b1 = yTop + h + 2;
+          for (const b of acceptedBoxes) {
+            if (l1 < b.r && r1 > b.l && t1 < b.b && b1 > b.t) return true;
+          }
+          return false;
+        };
+
+        let hiddenByOverlap = false;
+        if (collides(cx, topY)) {
+          let resolved = false;
+          const step = Math.max(18, Math.min(28, h + 3));
+          for (let tries = 1; tries <= 4; tries++) {
+            const upY = topY - step * tries;
+            if (upY >= topSafe && !collides(cx, upY)) {
+              topY = upY;
+              resolved = true;
+              break;
+            }
+            const downY = topY + step * tries;
+            if (downY + h <= height - 8 && !collides(cx, downY)) {
+              topY = downY;
+              resolved = true;
+              break;
+            }
+          }
+          if (!resolved && isNarrow && item.el.classList.contains('label-3d-infra') && !item.el.textContent.includes('CỔNG')) {
+            hiddenByOverlap = true;
+          }
+        }
+
+        if (hiddenByOverlap) {
+          item.el.style.opacity = '0';
+        } else {
+          const clampedTop = Math.max(topSafe, Math.min(height - h - 6, topY));
+          item.el.style.left = `${cx}px`;
+          item.el.style.top = `${clampedTop + h}px`;
+          acceptedBoxes.push({ l: cx - halfW, r: cx + halfW, t: clampedTop, b: clampedTop + h });
+        }
+      }
     }
     if (this.showGpsMarkers) {
       this.gpsMarkerEls.forEach(({ el, pos3D }) => projectToScreen(pos3D, el));

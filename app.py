@@ -64,8 +64,8 @@ SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(
-    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.4.0 — Mùa vụ 2027)",
-    version="6.4.0",
+    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.4.1 — Mùa vụ 2027)",
+    version="6.4.1",
 )
 
 DEFAULT_ESTIMATION_NORMS: Dict[str, Any] = {
@@ -161,7 +161,7 @@ async def pin_auth_middleware(request: Request, call_next):
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -935,7 +935,7 @@ def api_health():
     return {
         "status": "ok",
         "app": "Hệ Thống Quản Lý Trang Trại Thông Minh 3D",
-        "version": "6.4.0",
+        "version": "6.4.1",
         "map_version": MAP_VERSION,
         "port": 8686,
         "plots_count": plots_cnt,
@@ -1740,7 +1740,7 @@ def api_create_snapshot(payload: SnapshotCreate):
     now = datetime.now()
     with get_db() as conn:
         cnt = conn.execute("SELECT COUNT(*) AS c FROM snapshots").fetchone()["c"]
-        version_tag = f"v6.2.{cnt}_{now.strftime('%Y-%m-%d_%H%M%S')}"
+        version_tag = f"v6.4.1.{cnt}_{now.strftime('%Y-%m-%d_%H%M%S')}"
         period_code = payload.custom_period or "2027_01"
         snap = export_snapshot_internal(conn, version_tag=version_tag, period_code=period_code, note=payload.note or "Bản sao lưu nhanh", update_changelog=True)
     return {"status": "ok", "snapshot": snap, "message": f"Đã lưu phiên bản {version_tag}."}

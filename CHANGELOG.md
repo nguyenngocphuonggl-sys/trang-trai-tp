@@ -4,6 +4,15 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.4.1] - 2026-12-24 (`2027_01`)
+### Đánh Bóng Giao Diện & Đồng Bộ Toàn Diện Sau Kiểm Toán
+- **Khớp danh mục thông minh khi bấm `+ Ghi chi` từ `🧮 Dự trù vật tư` ([app.js](static/js/app.js)):** Tự dò theo từ khóa tiếng Việt (ống tưới/béc → **`💧 Nước`**, thuốc BVTV → **`🧪 Thuốc trừ sâu`**, phân → **`🌱 Phân bón`**, nhân công → **`👷 Thuê nhân công`**).
+- **Giữ trọn 1 dòng ở `1440×900` kể cả khi có thanh cuộn dọc ([styles.css](static/css/styles.css)):** Toàn bộ **10 nút `.hud-toolbar`** (không cắt **`🏷️ Nhãn lô`**) và **6 nút `#floating-quick-bar`** luôn nằm gọn trên 1 hàng.
+- **Thuật toán tách chồng đè & kẹp biên nhãn 3D ([farm3d.js](static/js/farm3d.js)):** Tự động tránh va chạm và giữ nhãn nằm trong khung nhìn — bản đồ trên **Mobile `390×844`** sạch gọn, không đè nhau hay tràn biên.
+- **Đồng bộ phiên bản `v6.4.1`**, chốt bản sao lưu `v6.4.1.9_2026-12-24_085513.json` (`10` bản lưu) và dọn thư mục `exports/` chỉ giữ 1 gói ZIP mới nhất.
+
+---
+
 ## [v6.4.0] - 2026-12-24 (`2027_01`)
 ### Tính Khấu Hao Đường Thẳng Nhiều Năm Cho Vật Tư / Tài Sản Cố Định (Ống Nước, Béc, Máy Bơm...)
 - **Mở rộng SQLite `expenses` & API ([app.py](app.py)):** Bổ sung 4 cột không phá dữ liệu (`is_fixed_asset`, `useful_life_years`, `salvage_value_vnd`, `depreciation_start_year`), đồng bộ **Snapshot Backup/Restore** tương thích ngược.
@@ -284,6 +293,7 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ## Lịch Sử Bản Sao Lưu Dữ Liệu (Farm Data Snapshots)
 <!-- SNAPSHOT_HISTORY_START -->
+- `v6.4.1.9_2026-12-24_085513` (`Kỳ 2027_01` | `2026-12-24 08:55:13`) — Chốt mốc v6.4.1 hoàn chỉnh (bản đồ 5D, 6 cây ghim, khoảng cách cây, Dự trù vật tư, khấu hao TSCĐ)
 - `v6.2.8_2026-12-23_150657` (`Kỳ 2027_01` | `2026-12-23 15:06:57`) — Sao lưu v6.2 sau khi sửa lỗi Backup/Restore (bảo toàn 6 cây ghim & 23 danh mục)
 - `v4.0_tp_clean_start` (`Kỳ 2027_01` | `2026-12-22 14:56:10`) — Khởi tạo Trang trại T&P (bản sạch 0₫ doanh thu/chi phí, thêm Danh mục động, đơn vị kg/yến/tạ/tấn, tách Tươi/Nhân)
 - `v3.0_2027_init` (`Kỳ 2027_01` | `2026-12-22 14:29:28`) — Nâng cấp v3.0: bản phác thảo giấy (31 hàng, 19 hàng, cau, sầu riêng, cam, ổi), mùa vụ 2027, Chi phí & Lãi/Lỗ

@@ -539,10 +539,10 @@ html, body {
 .hud-toolbar {
   display: flex;
   flex-wrap: nowrap;
-  gap: 3px;
+  gap: 2px;
   background: rgba(8, 22, 17, 0.85);
   backdrop-filter: blur(8px);
-  padding: 4px;
+  padding: 3px;
   border-radius: 10px;
   border: 1px solid var(--border-subtle);
   width: fit-content;
@@ -554,14 +554,14 @@ html, body {
 }
 
 .hud-btn {
-  padding: 4px 7px;
+  padding: 4px 6px;
   border-radius: 7px;
   white-space: nowrap;
   flex-shrink: 0;
   border: 1px solid transparent;
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 10.6px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s;
@@ -865,31 +865,31 @@ html, body {
   flex-wrap: wrap;
   justify-content: flex-start;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   background: rgba(11, 29, 22, 0.9);
   border-bottom: 1px solid var(--border-subtle);
-  padding: 8px 20px;
+  padding: 7px 16px;
 }
 
 .quick-bar-tag {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   color: var(--text-dim);
-  letter-spacing: 0.5px;
-  padding-right: 4px;
+  letter-spacing: 0.4px;
+  padding-right: 2px;
   white-space: nowrap;
 }
 
 .quick-action-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 11px;
+  gap: 4px;
+  padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid rgba(56, 189, 248, 0.35);
   background: rgba(56, 189, 248, 0.14);
   color: #e0f2fe;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;

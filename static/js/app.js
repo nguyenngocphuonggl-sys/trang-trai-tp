@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.2.1';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.4.1';
 
 function escapeHtml(val) {
   return String(val ?? '')
@@ -191,7 +191,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.4' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.4.1' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -318,7 +318,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = 'v6.4 (5D)';
+  if (verLabel) verLabel.textContent = 'v6.4.1 (5D)';
   if (verSub) verSub.textContent = `${snapshots.length} bản lưu`;
   const catBadge = document.getElementById('badge-categories-count');
   if (catBadge) catBadge.textContent = String((categories || []).length);
@@ -1041,7 +1041,25 @@ function openPrefilledExpense(item) {
   if (priceEl) priceEl.value = String(Math.round(item.price));
   if (totalEl) totalEl.value = String(Math.round(item.total));
   if (scopeEl && [...scopeEl.options].some(o => o.value === item.scope)) scopeEl.value = item.scope;
-  if (catEl && item.cat && [...catEl.options].some(o => o.value === item.cat)) catEl.value = item.cat;
+  if (catEl && item.cat) {
+    const expCats = state.data?.expense_categories || [];
+    let matchedCode = [...catEl.options].some(o => o.value === item.cat) ? item.cat : null;
+    if (!matchedCode) {
+      const kwMap = {
+        IRRIGATION: ['ống', 'tưới', 'nước', 'béc', 'irrigation', 'water'],
+        PESTICIDE: ['thuốc', 'bvtv', 'trừ sâu', 'sinh học', 'pesticide'],
+        FERTILIZER: ['phân', 'npk', 'fertilizer'],
+        LABOR: ['nhân công', 'thuê', 'công', 'labor'],
+      };
+      const kws = kwMap[item.cat] || [];
+      const found = expCats.find(c => {
+        const nm = String(c.name || '').toLowerCase();
+        return kws.some(kw => nm.includes(kw));
+      });
+      if (found) matchedCode = found.code;
+    }
+    if (matchedCode) catEl.value = matchedCode;
+  }
   if (noteEl) noteEl.value = `Lập từ bảng Dự trù vật tư (${item.basis})`;
 
   const fixedChk = document.getElementById('exp-is-fixed-asset');
