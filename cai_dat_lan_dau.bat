@@ -45,8 +45,8 @@ if errorlevel 1 (
 )
 echo.
 
-echo [2/4] Kiem tra va cai dat thu vien: fastapi, uvicorn, pydantic...
-"%PY_EXE%" -c "import fastapi, uvicorn, pydantic" >nul 2>nul
+echo [2/4] Kiem tra va cai dat thu vien: fastapi, uvicorn, pydantic, cryptography...
+"%PY_EXE%" -c "import fastapi, uvicorn, pydantic, cryptography" >nul 2>nul
 if %errorlevel%==0 (
     echo       Thu vien da co san, khong can cai lai!
     goto :SKIP_PIP
