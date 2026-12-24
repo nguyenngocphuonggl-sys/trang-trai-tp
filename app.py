@@ -64,8 +64,8 @@ SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(
-    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.4.2 — Mùa vụ 2027)",
-    version="6.4.2",
+    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.5.0 — Mùa vụ 2027)",
+    version="6.5.0",
 )
 
 DEFAULT_ESTIMATION_NORMS: Dict[str, Any] = {
@@ -161,7 +161,7 @@ async def pin_auth_middleware(request: Request, call_next):
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -938,7 +938,7 @@ def api_health():
     return {
         "status": "ok",
         "app": "Hệ Thống Quản Lý Trang Trại Thông Minh 3D",
-        "version": "6.4.2",
+        "version": "6.5.0",
         "map_version": MAP_VERSION,
         "port": 8686,
         "plots_count": plots_cnt,
@@ -1508,6 +1508,53 @@ def api_create_expense(payload: ExpenseCreate):
     return {"status": "ok", "id": exp_id, "total_amount_vnd": total, "is_fixed_asset": bool(is_fixed), "message": msg}
 
 
+@app.put("/api/expenses/{expense_id}")
+def api_update_expense(expense_id: str, payload: ExpenseCreate):
+    unit_to_kg = {"kg": 1.0, "yến": 10.0, "tạ": 100.0, "tấn": 1000.0}
+    u_clean = (payload.unit or "lần").strip()
+    p_unit = (payload.price_unit or u_clean).strip()
+    u_key = u_clean.lower()
+    p_key = p_unit.lower()
+    if u_key in unit_to_kg and p_key in unit_to_kg:
+        calc_total = round(float(payload.quantity) * (unit_to_kg[u_key] / unit_to_kg[p_key]) * float(payload.unit_price_vnd), 0)
+    else:
+        calc_total = round(float(payload.quantity) * float(payload.unit_price_vnd), 0)
+    total = (
+        float(payload.total_amount_vnd)
+        if payload.total_amount_vnd is not None and payload.total_amount_vnd > 0
+        else calc_total
+    )
+    is_fixed = 1 if (payload.is_fixed_asset and int(payload.useful_life_years or 1) >= 2) else 0
+    life_years = int(payload.useful_life_years or 1) if is_fixed else 1
+    salvage = max(0.0, min(total, float(payload.salvage_value_vnd or 0))) if is_fixed else 0.0
+    try:
+        start_yr = int(payload.depreciation_start_year or 0)
+        if start_yr < 1990:
+            start_yr = int(str(payload.expense_date or payload.season)[:4])
+    except Exception:
+        start_yr = int(payload.season) if str(payload.season).isdigit() else 2027
+    with get_db() as conn:
+        exists = conn.execute("SELECT id FROM expenses WHERE id = ?", (expense_id,)).fetchone()
+        if not exists:
+            raise HTTPException(status_code=404, detail="Không tìm thấy khoản chi phí.")
+        conn.execute(
+            """
+            UPDATE expenses
+            SET season = ?, expense_date = ?, target_scope = ?, plot_id = ?, category = ?,
+                item_name = ?, quantity = ?, unit = ?, unit_price_vnd = ?, price_unit = ?, total_amount_vnd = ?,
+                is_fixed_asset = ?, useful_life_years = ?, salvage_value_vnd = ?, depreciation_start_year = ?, note = ?
+            WHERE id = ?
+            """,
+            (
+                payload.season, payload.expense_date, payload.target_scope, payload.plot_id or None,
+                payload.category, payload.item_name, payload.quantity, u_clean,
+                payload.unit_price_vnd, p_unit, total,
+                is_fixed, life_years, salvage, start_yr, payload.note or "", expense_id,
+            ),
+        )
+    return {"status": "ok", "id": expense_id, "total_amount_vnd": total, "message": f"Đã cập nhật chi phí '{payload.item_name}'."}
+
+
 @app.delete("/api/expenses/{expense_id}")
 def api_delete_expense(expense_id: str):
     with get_db() as conn:
@@ -1705,6 +1752,56 @@ def api_create_harvest(payload: HarvestCreate):
     return {"status": "ok", "id": harv_id, "revenue_vnd": revenue_vnd, "message": "Đã ghi nhận sản lượng và doanh thu thu hoạch."}
 
 
+@app.put("/api/harvests/{harvest_id}")
+def api_update_harvest(harvest_id: str, payload: HarvestCreate):
+    unit_to_kg = {"kg": 1.0, "yến": 10.0, "tạ": 100.0, "tấn": 1000.0}
+    with get_db() as conn:
+        exists = conn.execute("SELECT id FROM harvests WHERE id = ?", (harvest_id,)).fetchone()
+        if not exists:
+            raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi thu hoạch.")
+        plot = conn.execute("SELECT * FROM plots WHERE id = ?", (payload.plot_id,)).fetchone()
+        if not plot:
+            raise HTTPException(status_code=404, detail="Không tìm thấy lô đất.")
+
+        qty = float(payload.quantity or 0)
+        u_key = (payload.unit or "kg").lower().strip()
+        p_key = (payload.price_unit or "kg").lower().strip()
+
+        if qty > 0:
+            total_kg = qty * unit_to_kg.get(u_key, 1.0)
+            price_per_kg = float(payload.unit_price_vnd) / unit_to_kg.get(p_key, 1.0)
+            if (payload.product_state or "").lower() in ("tươi", "trái tươi", "quả tươi"):
+                fresh_kg = total_kg
+                dry_kg = 0.0
+            else:
+                fresh_kg = float(payload.fresh_weight_kg or 0)
+                dry_kg = total_kg
+            revenue_vnd = round(total_kg * price_per_kg, 0)
+        else:
+            fresh_kg = float(payload.fresh_weight_kg or 0)
+            dry_kg = float(payload.dry_weight_kg or 0)
+            billable_kg = dry_kg if dry_kg > 0 else fresh_kg
+            price_per_kg = float(payload.unit_price_vnd)
+            revenue_vnd = round(billable_kg * price_per_kg, 0)
+
+        conn.execute(
+            """
+            UPDATE harvests
+            SET plot_id = ?, season = ?, harvest_date = ?, crop_category = ?,
+                product_state = ?, product_form = ?, quantity = ?, unit = ?, price_unit = ?,
+                fresh_weight_kg = ?, dry_weight_kg = ?, unit_price_vnd = ?, revenue_vnd = ?, quality_note = ?
+            WHERE id = ?
+            """,
+            (
+                payload.plot_id, payload.season, payload.harvest_date, payload.crop_category,
+                payload.product_state or "Nhân", payload.product_form or payload.product_state or "Nông sản",
+                qty, payload.unit or "kg", payload.price_unit or "kg",
+                fresh_kg, dry_kg, round(price_per_kg, 0), revenue_vnd, payload.quality_note or "", harvest_id,
+            ),
+        )
+    return {"status": "ok", "id": harvest_id, "revenue_vnd": revenue_vnd, "message": "Đã cập nhật bản ghi thu hoạch / doanh thu."}
+
+
 @app.delete("/api/harvests/{harvest_id}")
 def api_delete_harvest(harvest_id: str):
     with get_db() as conn:
@@ -1753,7 +1850,7 @@ def api_create_snapshot(payload: SnapshotCreate):
     now = datetime.now()
     with get_db() as conn:
         cnt = conn.execute("SELECT COUNT(*) AS c FROM snapshots").fetchone()["c"]
-        version_tag = f"v6.4.1.{cnt}_{now.strftime('%Y-%m-%d_%H%M%S')}"
+        version_tag = f"v6.5.{cnt}_{now.strftime('%Y-%m-%d_%H%M%S')}"
         period_code = payload.custom_period or "2027_01"
         snap = export_snapshot_internal(conn, version_tag=version_tag, period_code=period_code, note=payload.note or "Bản sao lưu nhanh", update_changelog=True)
     return {"status": "ok", "snapshot": snap, "message": f"Đã lưu phiên bản {version_tag}."}

@@ -7,7 +7,48 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.4.2';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.5';
+
+function parseMoney(val) {
+  const digits = String(val ?? '').replace(/[^\d]/g, '');
+  return digits ? Number(digits) : 0;
+}
+
+function formatMoneyDots(val) {
+  const n = Math.round(parseMoney(val));
+  return n === 0 && String(val ?? '').trim() === '' ? '' : new Intl.NumberFormat('vi-VN').format(n);
+}
+
+function setMoneyValue(el, num) {
+  if (!el) return;
+  el.value = new Intl.NumberFormat('vi-VN').format(Math.max(0, Math.round(Number(num || 0))));
+}
+
+function bindMoneyInputs() {
+  document.querySelectorAll('[data-money-input]').forEach(inp => {
+    if (inp.dataset.moneyBound) return;
+    inp.dataset.moneyBound = '1';
+    if (inp.value && inp.value.trim() !== '') {
+      inp.value = formatMoneyDots(inp.value);
+    }
+    inp.addEventListener('input', () => {
+      const raw = inp.value;
+      const selEnd = inp.selectionStart ?? raw.length;
+      const digitsBefore = raw.slice(0, selEnd).replace(/[^\d]/g, '').length;
+      const digits = raw.replace(/[^\d]/g, '');
+      const formatted = digits ? new Intl.NumberFormat('vi-VN').format(Number(digits)) : '';
+      inp.value = formatted;
+      // Giữ đúng vị trí con trỏ ngay sau chữ số người dùng vừa gõ
+      let pos = 0;
+      let count = 0;
+      while (pos < formatted.length && count < digitsBefore) {
+        if (/\d/.test(formatted[pos])) count++;
+        pos++;
+      }
+      try { inp.setSelectionRange(pos, pos); } catch (_) {}
+    });
+  });
+}
 
 function escapeHtml(val) {
   return String(val ?? '')
@@ -191,7 +232,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.4.2' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.5' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -318,7 +359,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = 'v6.4.2 (5D)';
+  if (verLabel) verLabel.textContent = 'v6.5 (5D)';
   if (verSub) verSub.textContent = `${snapshots.length} bản lưu`;
   const catBadge = document.getElementById('badge-categories-count');
   if (catBadge) catBadge.textContent = String((categories || []).length);
@@ -687,11 +728,15 @@ function renderCostTab() {
         <td style="white-space:nowrap;">${fmtNum(e.quantity)} ${escapeHtml(e.unit)} × ${fmtVnd(e.unit_price_vnd)}/${escapeHtml(e.price_unit || e.unit)}</td>
         <td style="white-space:nowrap;"><strong>${fmtVnd(e.total_amount_vnd)}</strong></td>
         <td style="white-space:nowrap;">${seasonCharge}</td>
-        <td><button class="btn btn-danger btn-sm" data-del-exp="${e.id}">✕</button></td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-amber btn-sm" data-edit-exp="${e.id}" title="Sửa khoản chi phí này">✏️</button>
+          <button class="btn btn-danger btn-sm" data-del-exp="${e.id}" title="Xóa khoản chi phí này">✕</button>
+        </td>
       </tr>
     `;
     }).join('') || `<tr><td colspan="8" style="text-align:center;color:var(--text-dim);padding:24px;">Chưa có chi phí nào. Bấm <strong>"➕ Nhập chi phí mua vào"</strong> để bắt đầu ghi chép!</td></tr>`;
 
+    expTbody.querySelectorAll('[data-edit-exp]').forEach(btn => btn.addEventListener('click', () => openEditExpenseModal(btn.dataset.editExp)));
     expTbody.querySelectorAll('[data-del-exp]').forEach(btn => btn.addEventListener('click', async () => {
       const res = await apiCall(`/api/expenses/${btn.dataset.delExp}`, 'DELETE');
       showToast(res.message);
@@ -717,9 +762,13 @@ function renderCostTab() {
         <td style="white-space:nowrap;color:#38bdf8;font-weight:700;">${fmtVnd(fa.allocated_season_vnd)}</td>
         <td style="white-space:nowrap;color:var(--text-dim);">${fmtVnd(fa.accumulated_depreciation_vnd)}</td>
         <td style="white-space:nowrap;color:var(--emerald-400);font-weight:700;">${fmtVnd(fa.remaining_value_vnd)}</td>
-        <td><button class="btn btn-danger btn-sm" data-del-dep="${fa.id}" title="Xóa tài sản cố định này">✕</button></td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-amber btn-sm" data-edit-dep="${fa.id}" title="Sửa tài sản cố định này">✏️</button>
+          <button class="btn btn-danger btn-sm" data-del-dep="${fa.id}" title="Xóa tài sản cố định này">✕</button>
+        </td>
       </tr>
     `).join('') || `<tr><td colspan="9" style="text-align:center;color:var(--text-dim);padding:18px;">Chưa có vật tư cố định nào được đánh dấu khấu hao. Khi nhập mua <strong>ống nước, béc phun, máy bơm...</strong> hãy tick chọn <strong>"Vật tư cố định dùng nhiều năm (tính khấu hao)"</strong>.</td></tr>`;
+    depTbody.querySelectorAll('[data-edit-dep]').forEach(btn => btn.addEventListener('click', () => openEditExpenseModal(btn.dataset.editDep)));
     depTbody.querySelectorAll('[data-del-dep]').forEach(btn => btn.addEventListener('click', async () => {
       if (!confirm('Xóa tài sản cố định này và lịch khấu hao đi kèm?')) return;
       const res = await apiCall(`/api/expenses/${btn.dataset.delDep}`, 'DELETE');
@@ -861,10 +910,14 @@ function renderHarvestAndPnlTab() {
         <td><strong>${h.quantity > 0 ? `${fmtNum(h.quantity)} ${h.unit}` : fmtTons((h.dry_weight_kg || 0) / 1000)}</strong></td>
         <td>${fmtVnd(h.unit_price_vnd)}/kg</td>
         <td><strong style="color:var(--emerald-400);">${fmtVnd(h.revenue_vnd)}</strong></td>
-        <td><button class="btn btn-danger btn-sm" data-del-harv="${h.id}">✕</button></td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-amber btn-sm" data-edit-harv="${h.id}" title="Sửa bản ghi thu hoạch / doanh thu này">✏️</button>
+          <button class="btn btn-danger btn-sm" data-del-harv="${h.id}" title="Xóa bản ghi thu hoạch này">✕</button>
+        </td>
       </tr>
     `).join('') || `<tr><td colspan="9" style="text-align:center;color:var(--text-dim);padding:24px;">Chưa có dữ liệu thu hoạch nào. Bấm <strong>"+ Ghi nhận thu hoạch"</strong> để nhập!</td></tr>`;
 
+    tbody.querySelectorAll('[data-edit-harv]').forEach(btn => btn.addEventListener('click', () => openEditHarvestModal(btn.dataset.editHarv)));
     tbody.querySelectorAll('[data-del-harv]').forEach(btn => btn.addEventListener('click', async () => {
       const res = await apiCall(`/api/harvests/${btn.dataset.delHarv}`, 'DELETE');
       showToast(res.message);
@@ -1008,7 +1061,10 @@ function renderSnapshotsTab() {
 function syncEstNormInputs() {
   document.querySelectorAll('[data-est-norm]').forEach(inp => {
     const key = inp.dataset.estNorm;
-    if (key in state.estNorms) inp.value = String(state.estNorms[key]);
+    if (key in state.estNorms) {
+      if (inp.dataset.moneyInput) setMoneyValue(inp, state.estNorms[key]);
+      else inp.value = String(state.estNorms[key]);
+    }
   });
 }
 
@@ -1038,9 +1094,9 @@ function openPrefilledExpense(item) {
     }
     unitEl.value = item.unit;
   }
-  if (priceEl) priceEl.value = String(Math.round(item.price));
+  if (priceEl) setMoneyValue(priceEl, item.price);
   syncExpensePriceUnitOptions(item.unit);
-  if (totalEl) totalEl.value = String(Math.round(item.total));
+  if (totalEl) setMoneyValue(totalEl, item.total);
   updateExpenseTotalPreview();
   if (scopeEl && [...scopeEl.options].some(o => o.value === item.scope)) scopeEl.value = item.scope;
   if (catEl && item.cat) {
@@ -1287,9 +1343,9 @@ function updateDepreciationPreview() {
   if (!chk || !box) return;
   box.style.display = chk.checked ? '' : 'none';
   if (!chk.checked) return;
-  const total = Number(document.getElementById('exp-total')?.value || 0);
+  const total = parseMoney(document.getElementById('exp-total')?.value);
   const life = Math.max(2, Number(document.getElementById('exp-useful-life')?.value || 5));
-  const salvage = Math.max(0, Math.min(total, Number(document.getElementById('exp-salvage-val')?.value || 0)));
+  const salvage = Math.max(0, Math.min(total, parseMoney(document.getElementById('exp-salvage-val')?.value)));
   const startYr = Number(document.getElementById('exp-dep-start-year')?.value || 2027);
   const annual = Math.round(Math.max(0, total - salvage) / life);
   const endYr = startYr + life - 1;
@@ -1317,14 +1373,24 @@ function syncExpensePriceUnitOptions(keepUnit = null) {
 
 function openExpenseModal() {
   populateFormSelects();
+  document.getElementById('edit-expense-id').value = '';
+  const titleEl = document.getElementById('modal-expense-title');
+  if (titleEl) titleEl.textContent = '💸 Nhập Chi Phí Mua Vào — Trang trại T&P';
+  const btnEl = document.getElementById('btn-submit-expense');
+  if (btnEl) btnEl.textContent = 'Lưu Chi Phí';
+
   const d = todayIn2027();
   document.getElementById('expense-date-input').value = d;
+  document.querySelector('#form-expense input[name="item_name"]').value = '';
+  document.getElementById('exp-qty').value = '1';
+  setMoneyValue(document.getElementById('exp-unit-price'), 0);
+  setMoneyValue(document.getElementById('exp-total'), 0);
+  document.querySelector('#form-expense input[name="note"]').value = '';
   const chk = document.getElementById('exp-is-fixed-asset');
   if (chk) chk.checked = false;
   const lifeEl = document.getElementById('exp-useful-life');
   if (lifeEl) lifeEl.value = '5';
-  const salvEl = document.getElementById('exp-salvage-val');
-  if (salvEl) salvEl.value = '0';
+  setMoneyValue(document.getElementById('exp-salvage-val'), 0);
   const startEl = document.getElementById('exp-dep-start-year');
   if (startEl) startEl.value = d.slice(0, 4);
   syncExpensePriceUnitOptions();
@@ -1333,16 +1399,101 @@ function openExpenseModal() {
   openModal('modal-expense');
 }
 
+function openEditExpenseModal(expenseId) {
+  const e = (state.data?.expenses || []).find(x => x.id === expenseId) ||
+    (state.data?.depreciation_summary?.items || []).find(x => x.id === expenseId);
+  if (!e) return;
+  populateFormSelects();
+  document.getElementById('edit-expense-id').value = e.id;
+  const titleEl = document.getElementById('modal-expense-title');
+  if (titleEl) titleEl.textContent = '✏️ Sửa Chi Phí Mua Vào';
+  const btnEl = document.getElementById('btn-submit-expense');
+  if (btnEl) btnEl.textContent = 'Lưu Thay Đổi';
+
+  document.getElementById('expense-scope-select').value = e.target_scope || 'WHOLE_FARM';
+  const catSel = document.getElementById('expense-category-select');
+  if (catSel && [...catSel.options].some(o => o.value === e.category)) catSel.value = e.category;
+  document.getElementById('expense-date-input').value = e.expense_date || todayIn2027();
+  document.querySelector('#form-expense select[name="season"]').value = e.season || '2027';
+  document.querySelector('#form-expense input[name="item_name"]').value = e.item_name || '';
+  document.getElementById('exp-qty').value = String(e.quantity ?? 1);
+
+  const unitSel = document.getElementById('exp-unit-select');
+  if (unitSel && e.unit) {
+    if (![...unitSel.options].some(o => o.value === e.unit)) {
+      const opt = document.createElement('option');
+      opt.value = e.unit;
+      opt.textContent = e.unit;
+      unitSel.appendChild(opt);
+    }
+    unitSel.value = e.unit;
+  }
+  syncExpensePriceUnitOptions(e.price_unit || e.unit);
+  setMoneyValue(document.getElementById('exp-unit-price'), e.unit_price_vnd || 0);
+  setMoneyValue(document.getElementById('exp-total'), e.total_amount_vnd || 0);
+  document.getElementById('expense-plot-select').value = e.plot_id || '';
+  document.querySelector('#form-expense input[name="note"]').value = e.note || '';
+
+  const isFixed = Number(e.is_fixed_asset || 0) === 1 && Number(e.useful_life_years || 1) >= 2;
+  document.getElementById('exp-is-fixed-asset').checked = isFixed;
+  document.getElementById('exp-useful-life').value = String(Math.max(2, Number(e.useful_life_years || 5)));
+  setMoneyValue(document.getElementById('exp-salvage-val'), e.salvage_value_vnd || 0);
+  document.getElementById('exp-dep-start-year').value = String(e.depreciation_start_year || String(e.expense_date || '2027').slice(0, 4));
+
+  updateExpenseTotalPreview();
+  // Bảo toàn đúng tổng thành tiền đã lưu nếu người dùng từng nhập tay
+  if (Number(e.total_amount_vnd || 0) > 0) setMoneyValue(document.getElementById('exp-total'), e.total_amount_vnd);
+  updateDepreciationPreview();
+  openModal('modal-expense');
+}
+
 function openHarvestModal() {
   populateFormSelects();
+  document.getElementById('edit-harvest-id').value = '';
+  const titleEl = document.getElementById('modal-harvest-title');
+  if (titleEl) titleEl.textContent = '⚖️ Ghi Nhận Thu Hoạch — Trang trại T&P';
+  const btnEl = document.getElementById('btn-submit-harvest');
+  if (btnEl) btnEl.textContent = 'Lưu Sản Lượng & Doanh Thu';
   document.getElementById('harvest-date-input').value = todayIn2027();
+  document.getElementById('harv-qty').value = '1';
+  setMoneyValue(document.getElementById('harv-unit-price'), 0);
+  document.querySelector('#form-harvest input[name="product_form"]').value = '';
+  updateHarvestRevenuePreview();
+  openModal('modal-harvest');
+}
+
+function openEditHarvestModal(harvestId) {
+  const h = (state.data?.harvests || []).find(x => x.id === harvestId);
+  if (!h) return;
+  populateFormSelects();
+  document.getElementById('edit-harvest-id').value = h.id;
+  const titleEl = document.getElementById('modal-harvest-title');
+  if (titleEl) titleEl.textContent = '✏️ Sửa Bản Ghi Thu Hoạch / Doanh Thu';
+  const btnEl = document.getElementById('btn-submit-harvest');
+  if (btnEl) btnEl.textContent = 'Lưu Thay Đổi';
+
+  document.getElementById('harv-crop-category').value = h.crop_category || 'COFFEE';
+  document.getElementById('harv-product-state').value = h.product_state || 'Nhân';
+  document.getElementById('harvest-plot-select').value = h.plot_id;
+  document.getElementById('harvest-date-input').value = h.harvest_date || todayIn2027();
+  document.querySelector('#form-harvest select[name="season"]').value = h.season || '2027';
+
+  const unit = h.unit || 'kg';
+  const qty = Number(h.quantity || 0) > 0 ? Number(h.quantity) : ((Number(h.dry_weight_kg || h.fresh_weight_kg || 0)) / (UNIT_TO_KG[unit] || 1));
+  document.getElementById('harv-qty').value = String(qty);
+  document.getElementById('harv-unit').value = unit;
+  const pUnit = h.price_unit || 'kg';
+  document.getElementById('harv-price-unit').value = pUnit;
+  const displayPrice = Number(h.unit_price_vnd || 0) * (UNIT_TO_KG[pUnit] || 1);
+  setMoneyValue(document.getElementById('harv-unit-price'), displayPrice);
+  document.querySelector('#form-harvest input[name="product_form"]').value = h.product_form || '';
   updateHarvestRevenuePreview();
   openModal('modal-harvest');
 }
 
 function updateExpenseTotalPreview() {
   const q = Number(document.getElementById('exp-qty')?.value || 0);
-  const p = Number(document.getElementById('exp-unit-price')?.value || 0);
+  const p = parseMoney(document.getElementById('exp-unit-price')?.value);
   const u = (document.getElementById('exp-unit-select')?.value || 'lần').trim();
   const puEl = document.getElementById('exp-price-unit');
   const pu = (puEl?.value || u).trim();
@@ -1360,7 +1511,6 @@ function updateExpenseTotalPreview() {
     computed = Math.round(totalKg * pricePerKg);
     const kgNote = uLow !== 'kg' ? ` (<strong>= ${fmtNum(totalKg)} kg</strong>)` : '';
     formulaHtml = `⚖️ <strong>${fmtNum(q)} ${escapeHtml(u)}</strong>${kgNote} × <strong>${fmtVnd(p)}/${escapeHtml(pu)}</strong> = <strong style="color:var(--emerald-400);">${fmtVnd(computed)}</strong>`;
-    // Gợi ý thông minh khi người dùng chọn tấn/tạ/yến nhưng đơn giá lại khớp mức giá theo kg!
     if (uLow !== 'kg' && puLow === uLow && p >= 1000 && pricePerKg < 1000) {
       const asPerKg = Math.round(totalKg * p);
       formulaHtml += `<div style="margin-top:4px;color:#fde68a;">💡 Đang tính theo <strong>₫/${escapeHtml(u)}</strong> (${fmtVnd(pricePerKg)}/kg). Nếu giá là <strong>${fmtVnd(p)}/kg</strong>: <button type="button" id="btn-switch-exp-per-kg" style="margin-left:4px;padding:2px 8px;border-radius:6px;border:1px solid #fbbf24;background:rgba(245,158,11,0.22);color:#fef3c7;font-size:11px;font-weight:700;cursor:pointer;">Đổi sang ₫/kg → ${fmtVnd(asPerKg)}</button></div>`;
@@ -1370,7 +1520,7 @@ function updateExpenseTotalPreview() {
     formulaHtml = `🧮 <strong>${fmtNum(q)} ${escapeHtml(u)}</strong> × <strong>${fmtVnd(p)}/${escapeHtml(u)}</strong> = <strong style="color:var(--emerald-400);">${fmtVnd(computed)}</strong>`;
   }
 
-  if (t && q > 0 && p > 0) t.value = String(computed);
+  if (t && q > 0 && p > 0) setMoneyValue(t, computed);
   if (prev) {
     prev.style.display = (q > 0 && p > 0) ? '' : 'none';
     prev.innerHTML = formulaHtml;
@@ -1388,7 +1538,7 @@ function updateExpenseTotalPreview() {
 function updateHarvestRevenuePreview() {
   const qty = Number(document.getElementById('harv-qty')?.value || 0);
   const unit = document.getElementById('harv-unit')?.value || 'kg';
-  const price = Number(document.getElementById('harv-unit-price')?.value || 0);
+  const price = parseMoney(document.getElementById('harv-unit-price')?.value);
   const priceUnit = document.getElementById('harv-price-unit')?.value || 'kg';
   const totalKg = qty * (UNIT_TO_KG[unit] || 1);
   const pricePerKg = price / (UNIT_TO_KG[priceUnit] || 1);
@@ -1509,7 +1659,8 @@ function bindUiEvents() {
   document.getElementById('est-filter-plot')?.addEventListener('change', (e) => { state.estPlotFilter = e.target.value; renderMaterialEstimateTab(); });
   document.querySelectorAll('[data-est-norm]').forEach(inp => {
     inp.addEventListener('input', () => {
-      state.estNorms[inp.dataset.estNorm] = Math.max(0, Number(inp.value || 0));
+      const val = inp.dataset.moneyInput ? parseMoney(inp.value) : Math.max(0, Number(inp.value || 0));
+      state.estNorms[inp.dataset.estNorm] = val;
       renderMaterialEstimateTab();
     });
   });
@@ -1809,35 +1960,45 @@ function bindUiEvents() {
   document.getElementById('form-expense').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const editId = (document.getElementById('edit-expense-id')?.value || '').trim();
     const isFixed = Boolean(document.getElementById('exp-is-fixed-asset')?.checked);
-    const res = await apiCall('/api/expenses', 'POST', {
+    const payload = {
       season: fd.get('season'), expense_date: fd.get('expense_date'), target_scope: fd.get('target_scope'),
       plot_id: fd.get('plot_id') || null, category: fd.get('category'), item_name: fd.get('item_name'),
       quantity: Number(fd.get('quantity') || 1), unit: fd.get('unit') || 'lần',
-      unit_price_vnd: Number(fd.get('unit_price_vnd') || 0),
+      unit_price_vnd: parseMoney(fd.get('unit_price_vnd')),
       price_unit: fd.get('price_unit') || fd.get('unit') || 'lần',
-      total_amount_vnd: Number(fd.get('total_amount_vnd') || 0),
+      total_amount_vnd: parseMoney(fd.get('total_amount_vnd')),
       is_fixed_asset: isFixed,
       useful_life_years: isFixed ? Math.max(2, Number(fd.get('useful_life_years') || 5)) : 1,
-      salvage_value_vnd: isFixed ? Math.max(0, Number(fd.get('salvage_value_vnd') || 0)) : 0,
+      salvage_value_vnd: isFixed ? Math.max(0, parseMoney(fd.get('salvage_value_vnd'))) : 0,
       depreciation_start_year: isFixed ? Number(fd.get('depreciation_start_year') || String(fd.get('expense_date') || '2027').slice(0, 4)) : 0,
       note: fd.get('note') || '',
-    });
+    };
+    const res = editId
+      ? await apiCall(`/api/expenses/${encodeURIComponent(editId)}`, 'PUT', payload)
+      : await apiCall('/api/expenses', 'POST', payload);
+    document.getElementById('edit-expense-id').value = '';
     showToast(res.message); closeModal('modal-expense'); e.target.reset(); await loadBootstrapData();
   });
 
   document.getElementById('form-harvest').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    const res = await apiCall('/api/harvests', 'POST', {
+    const editId = (document.getElementById('edit-harvest-id')?.value || '').trim();
+    const payload = {
       plot_id: fd.get('plot_id'), season: fd.get('season'), harvest_date: fd.get('harvest_date'),
       crop_category: fd.get('crop_category'), product_state: fd.get('product_state'),
       product_form: fd.get('product_form'),
       quantity: Number(document.getElementById('harv-qty').value || 0),
       unit: document.getElementById('harv-unit').value || 'kg',
       price_unit: document.getElementById('harv-price-unit').value || 'kg',
-      unit_price_vnd: Number(fd.get('unit_price_vnd') || 0),
-    });
+      unit_price_vnd: parseMoney(fd.get('unit_price_vnd')),
+    };
+    const res = editId
+      ? await apiCall(`/api/harvests/${encodeURIComponent(editId)}`, 'PUT', payload)
+      : await apiCall('/api/harvests', 'POST', payload);
+    document.getElementById('edit-harvest-id').value = '';
     showToast(res.message); closeModal('modal-harvest'); await loadBootstrapData();
   });
 
@@ -1848,7 +2009,7 @@ function bindUiEvents() {
       plot_id: fd.get('plot_id'), season: fd.get('season'), log_date: fd.get('log_date'),
       activity_type: fd.get('activity_type'), title: fd.get('title'),
       supply_id: fd.get('supply_id') || null, supply_qty: Number(fd.get('supply_qty') || 0),
-      labor_cost_vnd: Number(fd.get('labor_cost_vnd') || 0), update_plot_status: fd.get('update_plot_status') || null,
+      labor_cost_vnd: parseMoney(fd.get('labor_cost_vnd')), update_plot_status: fd.get('update_plot_status') || null,
     });
     showToast(res.message); closeModal('modal-care'); e.target.reset(); await loadBootstrapData();
   });
@@ -1884,7 +2045,7 @@ function bindUiEvents() {
     const fd = new FormData(e.target);
     const res = await apiCall('/api/supplies', 'POST', {
       name: fd.get('name'), category: fd.get('category'), unit: fd.get('unit'),
-      stock_quantity: Number(fd.get('stock_quantity')), min_threshold: Number(fd.get('min_threshold')), unit_price_vnd: Number(fd.get('unit_price_vnd')),
+      stock_quantity: Number(fd.get('stock_quantity')), min_threshold: Number(fd.get('min_threshold')), unit_price_vnd: parseMoney(fd.get('unit_price_vnd')),
     });
     showToast(res.message); closeModal('modal-supply'); e.target.reset(); await loadBootstrapData();
   });
@@ -1948,6 +2109,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   );
   applyTheme();
+  bindMoneyInputs();
   bindUiEvents();
   await loadBootstrapData(false);
 });

@@ -4,6 +4,15 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.5.0] - 2026-12-24 (`2027_01`)
+### Dấu Chấm Phân Cách Hàng Nghìn Trong Ô Nhập Tiền & Nút `✏️ Sửa` Chi Phí / Doanh Thu
+- **Tự động chèn dấu chấm (`.`) ngay khi gõ tiền ([index.html](static/index.html), [app.js](static/js/app.js)):** Áp dụng trên toàn bộ ô nhập VNĐ (`Đơn giá`, `Tổng thành tiền`, `Thanh lý`, `Đơn giá bán thu hoạch`, `Chi phí nhân công nhật ký`, `Đơn giá vật tư kho` và 10 ô đơn giá trong `🧮 Dự trù vật tư`), hiển thị rõ **`200.000`**, **`20.000.000`**, **`1.500.000`** và giữ đúng vị trí con trỏ khi gõ.
+- **Nút **`✏️` Sửa** cho Chi phí, Khấu hao TSCĐ & Doanh thu ([app.py](app.py), [app.js](static/js/app.js)):**
+  - Bổ sung API **`PUT /api/expenses/{id}`** và **`PUT /api/harvests/{id}`** (hỗ trợ sửa lại loại chi phí, đơn vị giá, khấu hao, sản lượng, đơn giá, ghi chú...).
+  - Thêm nút **`✏️`** màu vàng ngay cạnh **`✕`** ở cả 3 bảng: **`Bảng Chi Phí Mua Vào & Đầu Tư`**, **`🔄 Bảng Khấu Hao TSCĐ`**, và **`Chi Tiết Sổ Thu Hoạch`** — bấm vào mở lại form đã điền sẵn số có dấu chấm để sửa và bấm **`Lưu Thay Đổi`**.
+
+---
+
 ## [v6.4.2] - 2026-12-24 (`2027_01`)
 ### Quy Đổi Đơn Vị Đơn Giá (`₫/kg`, `₫/yến`, `₫/tạ`, `₫/tấn`) Trong Form Nhập Chi Phí
 - **Nguyên nhân:** Form **`💸 Nhập chi phí mua vào`** trước đó thiếu ô **`Đơn giá theo`**, dẫn đến khi chọn `1 tấn` và nhập `100.000` hệ thống nhân thẳng `1 × 100.000 = 100.000 ₫` mà không phân biệt được **`₫/tấn`** hay **`₫/kg`**.

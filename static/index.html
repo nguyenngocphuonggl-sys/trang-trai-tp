@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=6.4.2" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=6.5" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -76,7 +76,7 @@
 
       <div class="sidebar-footer">
         <button class="version-pill-btn" id="btn-sidebar-version" title="Xem lịch sử phiên bản & bản sao lưu">
-          <span>🔖 <strong id="sidebar-version-label">v6.4.2 (5D)</strong></span>
+          <span>🔖 <strong id="sidebar-version-label">v6.5 (5D)</strong></span>
           <span id="sidebar-version-sub" style="font-size:10.5px;opacity:0.8;">Bản mới nhất</span>
         </button>
       </div>
@@ -445,34 +445,34 @@
                     <label><span>Ống chính dẫn từ ao / khu (m)</span><input type="number" step="1" min="0" class="form-control" data-est-norm="main_feed_per_plot_m" /></label>
                     <label><span>Chiều dài 1 cuộn dây PE (m)</span><input type="number" step="10" min="10" class="form-control" data-est-norm="coil_length_m" /></label>
                     <label><span>Số béc phun / cây</span><input type="number" step="0.5" min="0" class="form-control" data-est-norm="emitters_per_tree" /></label>
-                    <label><span>Giá ống nhánh PE (₫/m)</span><input type="number" step="500" min="0" class="form-control" data-est-norm="lateral_pipe_price_vnd" /></label>
-                    <label><span>Giá ống chính PVC/HDPE (₫/m)</span><input type="number" step="1000" min="0" class="form-control" data-est-norm="main_pipe_price_vnd" /></label>
-                    <label><span>Giá béc phun + nối (₫/bộ)</span><input type="number" step="500" min="0" class="form-control" data-est-norm="emitter_price_vnd" /></label>
+                    <label><span>Giá ống nhánh PE (₫/m)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="lateral_pipe_price_vnd" /></label>
+                    <label><span>Giá ống chính PVC/HDPE (₫/m)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="main_pipe_price_vnd" /></label>
+                    <label><span>Giá béc phun + nối (₫/bộ)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="emitter_price_vnd" /></label>
                   </div>
                 </div>
                 <div class="est-norm-card">
                   <div class="est-norm-title">🌱 Phân bón cả năm (kg / cây / năm)</div>
                   <div class="est-norm-fields">
                     <label><span>NPK cà phê (kg/cây)</span><input type="number" step="0.1" min="0" class="form-control" data-est-norm="npk_kg_per_coffee" /></label>
-                    <label><span>Giá NPK (₫/kg)</span><input type="number" step="500" min="0" class="form-control" data-est-norm="npk_price_vnd" /></label>
+                    <label><span>Giá NPK (₫/kg)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="npk_price_vnd" /></label>
                     <label><span>Hữu cơ vi sinh (kg/cây)</span><input type="number" step="0.1" min="0" class="form-control" data-est-norm="organic_kg_per_coffee" /></label>
-                    <label><span>Giá Hữu cơ (₫/kg)</span><input type="number" step="500" min="0" class="form-control" data-est-norm="organic_price_vnd" /></label>
+                    <label><span>Giá Hữu cơ (₫/kg)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="organic_price_vnd" /></label>
                     <label><span>Kali nuôi hạt (kg/cây)</span><input type="number" step="0.1" min="0" class="form-control" data-est-norm="kali_kg_per_coffee" /></label>
-                    <label><span>Giá Kali (₫/kg)</span><input type="number" step="500" min="0" class="form-control" data-est-norm="kali_price_vnd" /></label>
+                    <label><span>Giá Kali (₫/kg)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="kali_price_vnd" /></label>
                     <label><span>Vôi cải tạo đất (kg/cây)</span><input type="number" step="0.1" min="0" class="form-control" data-est-norm="lime_kg_per_coffee" /></label>
-                    <label><span>Giá Vôi bột (₫/kg)</span><input type="number" step="500" min="0" class="form-control" data-est-norm="lime_price_vnd" /></label>
+                    <label><span>Giá Vôi bột (₫/kg)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="lime_price_vnd" /></label>
                   </div>
                 </div>
                 <div class="est-norm-card">
                   <div class="est-norm-title">🌳 Cây xen • BVTV • Nhân công</div>
                   <div class="est-norm-fields">
                     <label><span>Phân cây xen: Tiêu/SR/Cau (kg/cây)</span><input type="number" step="0.1" min="0" class="form-control" data-est-norm="intercrop_fert_kg_per_tree" /></label>
-                    <label><span>Giá phân cây xen (₫/kg)</span><input type="number" step="500" min="0" class="form-control" data-est-norm="intercrop_fert_price_vnd" /></label>
+                    <label><span>Giá phân cây xen (₫/kg)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="intercrop_fert_price_vnd" /></label>
                     <label><span>Thuốc BVTV (lít / ha / đợt)</span><input type="number" step="0.5" min="0" class="form-control" data-est-norm="pesticide_liter_per_ha_round" /></label>
                     <label><span>Số đợt phun / năm</span><input type="number" step="1" min="0" class="form-control" data-est-norm="pesticide_rounds_per_year" /></label>
-                    <label><span>Giá thuốc BVTV (₫/lít)</span><input type="number" step="5000" min="0" class="form-control" data-est-norm="pesticide_price_vnd" /></label>
+                    <label><span>Giá thuốc BVTV (₫/lít)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="pesticide_price_vnd" /></label>
                     <label><span>Công lao động (công / ha / năm)</span><input type="number" step="1" min="0" class="form-control" data-est-norm="labor_days_per_ha" /></label>
-                    <label><span>Đơn giá công (₫/công)</span><input type="number" step="10000" min="0" class="form-control" data-est-norm="labor_price_vnd" /></label>
+                    <label><span>Đơn giá công (₫/công)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="labor_price_vnd" /></label>
                   </div>
                 </div>
               </div>
@@ -803,10 +803,11 @@
   <div class="modal-backdrop" id="modal-expense">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>💸 Nhập Chi Phí Mua Vào — Trang trại T&amp;P</h3>
+        <h3 id="modal-expense-title">💸 Nhập Chi Phí Mua Vào — Trang trại T&amp;P</h3>
         <button class="drawer-close" data-close-modal="modal-expense">✕</button>
       </div>
       <form id="form-expense">
+        <input type="hidden" id="edit-expense-id" value="" />
         <div class="modal-body">
           <div class="form-row">
             <div class="form-group">
@@ -867,7 +868,7 @@
             </div>
             <div class="form-group">
               <label>Đơn giá (VNĐ)</label>
-              <input type="number" step="1000" min="0" name="unit_price_vnd" id="exp-unit-price" value="0" class="form-control" />
+              <input type="text" inputmode="numeric" data-money-input="1" name="unit_price_vnd" id="exp-unit-price" value="0" class="form-control" />
             </div>
             <div class="form-group">
               <label>Đơn giá theo</label>
@@ -883,7 +884,7 @@
           <div class="form-row">
             <div class="form-group">
               <label>Tổng thành tiền (VNĐ — tự tính hoặc nhập tay) *</label>
-              <input type="number" step="1000" min="0" name="total_amount_vnd" id="exp-total" value="0" class="form-control" required />
+              <input type="text" inputmode="numeric" data-money-input="1" name="total_amount_vnd" id="exp-total" value="0" class="form-control" required />
             </div>
             <div class="form-group">
               <label>Áp dụng cho khu (tùy chọn)</label>
@@ -911,7 +912,7 @@
                 </div>
                 <div class="form-group">
                   <label>Giá trị thanh lý cuối kỳ (₫)</label>
-                  <input type="number" min="0" step="100000" name="salvage_value_vnd" id="exp-salvage-val" value="0" class="form-control" />
+                  <input type="text" inputmode="numeric" data-money-input="1" name="salvage_value_vnd" id="exp-salvage-val" value="0" class="form-control" />
                 </div>
                 <div class="form-group">
                   <label>Năm bắt đầu khấu hao</label>
@@ -931,7 +932,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-close-modal="modal-expense">Hủy</button>
-          <button type="submit" class="btn btn-primary">Lưu Chi Phí</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-expense">Lưu Chi Phí</button>
         </div>
       </form>
     </div>
@@ -977,10 +978,11 @@
   <div class="modal-backdrop" id="modal-harvest">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>⚖️ Ghi Nhận Thu Hoạch — Trang trại T&amp;P</h3>
+        <h3 id="modal-harvest-title">⚖️ Ghi Nhận Thu Hoạch — Trang trại T&amp;P</h3>
         <button class="drawer-close" data-close-modal="modal-harvest">✕</button>
       </div>
       <form id="form-harvest">
+        <input type="hidden" id="edit-harvest-id" value="" />
         <div class="modal-body">
           <div class="form-row" style="grid-template-columns: 1.1fr 0.9fr 1.1fr;">
             <div class="form-group">
@@ -1037,7 +1039,7 @@
           <div class="form-row">
             <div class="form-group">
               <label>Đơn giá bán (VNĐ) *</label>
-              <input type="number" step="1000" min="0" name="unit_price_vnd" id="harv-unit-price" value="0" class="form-control" required />
+              <input type="text" inputmode="numeric" data-money-input="1" name="unit_price_vnd" id="harv-unit-price" value="0" class="form-control" required />
             </div>
             <div class="form-group">
               <label>Đơn giá tính theo *</label>
@@ -1060,7 +1062,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-close-modal="modal-harvest">Hủy</button>
-          <button type="submit" class="btn btn-primary">Lưu Sản Lượng &amp; Doanh Thu</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-harvest">Lưu Sản Lượng &amp; Doanh Thu</button>
         </div>
       </form>
     </div>
@@ -1127,7 +1129,7 @@
           <div class="form-row">
             <div class="form-group">
               <label>Chi phí nhân công (VNĐ)</label>
-              <input type="number" step="10000" min="0" name="labor_cost_vnd" value="600000" class="form-control" />
+              <input type="text" inputmode="numeric" data-money-input="1" name="labor_cost_vnd" value="600.000" class="form-control" />
             </div>
             <div class="form-group">
               <label>Cập nhật trạng thái khu</label>
@@ -1275,7 +1277,7 @@
             <div class="form-group"><label>Tồn đầu</label><input type="number" name="stock_quantity" value="500" class="form-control" required /></div>
             <div class="form-group"><label>Ngưỡng báo</label><input type="number" name="min_threshold" value="100" class="form-control" required /></div>
           </div>
-          <div class="form-group"><label>Đơn giá (VNĐ)</label><input type="number" name="unit_price_vnd" value="15000" class="form-control" required /></div>
+          <div class="form-group"><label>Đơn giá (VNĐ)</label><input type="text" inputmode="numeric" data-money-input="1" name="unit_price_vnd" value="15.000" class="form-control" required /></div>
         </div>
         <div class="modal-footer"><button type="button" class="btn btn-secondary" data-close-modal="modal-supply">Hủy</button><button type="submit" class="btn btn-primary">Lưu Vào Kho</button></div>
       </form>
@@ -1407,6 +1409,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=6.4.2"></script>
+  <script type="module" src="/static/js/app.js?v=6.5"></script>
 </body>
 </html>
