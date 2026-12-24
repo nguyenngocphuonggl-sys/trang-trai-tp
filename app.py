@@ -64,8 +64,8 @@ SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(
-    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.6.0 — Mùa vụ 2027)",
-    version="6.6.0",
+    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.6.1 — Mùa vụ 2027)",
+    version="6.6.1",
 )
 
 DEFAULT_ESTIMATION_NORMS: Dict[str, Any] = {
@@ -117,6 +117,15 @@ DEFAULT_ESTIMATION_NORMS: Dict[str, Any] = {
     "pesticide_price_vnd": 220000.0,
     "labor_days_per_ha": 35.0,
     "labor_price_vnd": 280000.0,
+    # Loại cây / Phạm vi & Khu cà cho từng thẻ định mức dự trù
+    "irr_scope": "WHOLE_FARM",
+    "irr_plot": "ALL",
+    "coffee_fert_scope": "COFFEE",
+    "coffee_fert_plot": "ALL",
+    "other_fert_scope": "WHOLE_FARM",
+    "other_fert_plot": "ALL",
+    "ops_scope": "WHOLE_FARM",
+    "ops_plot": "ALL",
 }
 
 ESTIMATION_UNIT_KEYS = {
@@ -128,6 +137,17 @@ ESTIMATION_UNIT_KEYS = {
     "durian_fert_unit",
     "areca_fert_unit",
     "other_fert_unit",
+}
+
+ESTIMATION_STR_KEYS = {
+    "irr_scope",
+    "irr_plot",
+    "coffee_fert_scope",
+    "coffee_fert_plot",
+    "other_fert_scope",
+    "other_fert_plot",
+    "ops_scope",
+    "ops_plot",
 }
 
 
@@ -143,6 +163,9 @@ def get_estimation_norms(conn: sqlite3.Connection) -> Dict[str, Any]:
                         if k in ESTIMATION_UNIT_KEYS:
                             u = str(saved[k]).strip().lower()
                             norms[k] = u if u in ("g", "kg") else norms[k]
+                        elif k in ESTIMATION_STR_KEYS:
+                            s = str(saved[k]).strip()
+                            norms[k] = s if s else norms[k]
                         else:
                             norms[k] = max(0.0, float(saved[k]))
                 # Tương thích ngược nếu bản lưu cũ chỉ có *_kg_per_coffee
@@ -212,7 +235,7 @@ async def pin_auth_middleware(request: Request, call_next):
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6", "6.6.1"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -989,7 +1012,7 @@ def api_health():
     return {
         "status": "ok",
         "app": "Hệ Thống Quản Lý Trang Trại Thông Minh 3D",
-        "version": "6.6.0",
+        "version": "6.6.1",
         "map_version": MAP_VERSION,
         "port": 8686,
         "plots_count": plots_cnt,
@@ -2066,6 +2089,9 @@ def api_save_estimation_norms(payload: Dict[str, Any]):
         if k in ESTIMATION_UNIT_KEYS:
             u = str(raw_v or default_v).strip().lower()
             cleaned[k] = u if u in ("g", "kg") else str(default_v)
+        elif k in ESTIMATION_STR_KEYS:
+            s = str(raw_v or default_v).strip()
+            cleaned[k] = s if s else str(default_v)
         else:
             try:
                 val = float(raw_v)

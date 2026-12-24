@@ -4,6 +4,17 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.6.1] - 2026-12-24 (`2027_01`)
+### Nút Chọn `Loại cây / Phạm vi` & `Khu cà` Trên Cả 4 Thẻ Dự Trù Chi Phí
+- **2 dropdown chọn `Loại cây / Phạm vi` & `Khu cà` ngay dưới tiêu đề từng thẻ** trong `⚙️ Định Mức & Đơn Giá Dự Kiến` ([index.html](static/index.html), [styles.css](static/css/styles.css), [app.js](static/js/app.js)):
+  - Đồng bộ trực tiếp với Danh mục Doanh thu (`☕ Cà phê`, `🌶️ Hồ tiêu`, `🌳 Sầu riêng`, `🍊 Cam / Ổi / Khác`, `🌴 Cau`, `🌐 Dùng chung toàn trang trại`) và danh sách Khu cà (`Tất cả khu cà`, `CF-GIA`, `CF-NHO`, `CF-TRUNG`).
+  - Mỗi thẻ hiển thị **dòng tạm tính live riêng** theo đúng `Loại cây × Khu cà` vừa chọn (`#est-mini-irr`, `#est-mini-coffee`, `#est-mini-other`, `#est-mini-ops`).
+  - Bấm **`+ Ghi chi`** từ Bảng Tổng Hợp tự động điền sẵn cả **Loại cây / Phạm vi** lẫn **Khu cà** từ thẻ tương ứng.
+- **Lưu bền vững vào SQLite ([app.py](app.py)):** Bổ sung 8 khóa `irr_scope/plot`, `coffee_fert_scope/plot`, `other_fert_scope/plot`, `ops_scope/plot` trong `GET/PUT /api/estimation-norms`.
+- **Thêm thanh lọc `#est-filter-crop` (`Tất cả loại cây`)** ngay cạnh `#est-filter-plot` ở đầu tab **`🧮 Dự trù vật tư`** (đã sửa ưu tiên lọc đúng `cropKey` tránh lẫn dòng khác).
+
+---
+
 ## [v6.6.0] - 2026-12-24 (`2027_01`)
 ### 195 Biểu Tượng (Icon) Theo 7 Chủ Đề & Dự Trù Vật Tư Chi Tiết Theo Khu / Loại Cây / Tổng Hợp (Đơn Vị `g`/`kg`)
 - **Bộ chọn icon mở rộng ([index.html](static/index.html), [styles.css](static/css/styles.css), [app.js](static/js/app.js)):** Mở rộng từ 48 lên **195 icon duy nhất** chia **7 chủ đề** (`💧 Nước & Tưới`, `⚡ Điện & Xăng`, `🧪 Phân & Thuốc`, `☕ Cây & Trái`, `👷 Công & Máy`, `💰 Tài chính`, `⚖️ Đơn vị`), kèm **ô tìm kiếm thông minh giữ dấu tiếng Việt** (gõ `ống` chỉ ra icon ống/tưới, không khớp nhầm `công`/`nông`) và **8 nút lọc chủ đề**.
