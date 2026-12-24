@@ -64,33 +64,70 @@ SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(
-    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.5.0 — Mùa vụ 2027)",
-    version="6.5.0",
+    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.6.0 — Mùa vụ 2027)",
+    version="6.6.0",
 )
 
 DEFAULT_ESTIMATION_NORMS: Dict[str, Any] = {
+    "lateral_m_per_row_m": 1.0,
+    "main_m_per_100m_lateral": 10.0,
     "pipe_slack_pct": 10.0,
-    "main_feed_per_plot_m": 35.0,
+    "main_feed_per_plot_m": 0.0,
     "emitters_per_tree": 1.0,
     "coil_length_m": 200.0,
     "lateral_pipe_price_vnd": 3500.0,
     "main_pipe_price_vnd": 18000.0,
     "emitter_price_vnd": 8500.0,
-    "npk_kg_per_coffee": 1.2,
+    # Cà phê (chọn g/cây hoặc kg/cây)
+    "coffee_npk_dose": 1.2,
+    "coffee_npk_unit": "kg",
     "npk_price_vnd": 16500.0,
-    "organic_kg_per_coffee": 3.0,
+    "coffee_org_dose": 3.0,
+    "coffee_org_unit": "kg",
     "organic_price_vnd": 5200.0,
-    "kali_kg_per_coffee": 0.4,
+    "coffee_kali_dose": 0.4,
+    "coffee_kali_unit": "kg",
     "kali_price_vnd": 19500.0,
-    "lime_kg_per_coffee": 0.5,
+    "coffee_lime_dose": 0.5,
+    "coffee_lime_unit": "kg",
     "lime_price_vnd": 2500.0,
+    # Từng loại cây trồng khác (chọn g/cây hoặc kg/cây)
+    "pepper_fert_dose": 1.5,
+    "pepper_fert_unit": "kg",
+    "pepper_fert_price_vnd": 16500.0,
+    "durian_fert_dose": 4.0,
+    "durian_fert_unit": "kg",
+    "durian_fert_price_vnd": 18500.0,
+    "areca_fert_dose": 1.0,
+    "areca_fert_unit": "kg",
+    "areca_fert_price_vnd": 15000.0,
+    "other_fert_dose": 2.0,
+    "other_fert_unit": "kg",
+    "other_fert_price_vnd": 16500.0,
+    # Giữ tương thích ngược với bản cũ v6.3-v6.5
+    "npk_kg_per_coffee": 1.2,
+    "organic_kg_per_coffee": 3.0,
+    "kali_kg_per_coffee": 0.4,
+    "lime_kg_per_coffee": 0.5,
     "intercrop_fert_kg_per_tree": 2.5,
     "intercrop_fert_price_vnd": 16500.0,
+    # BVTV & Nhân công
     "pesticide_liter_per_ha_round": 4.0,
     "pesticide_rounds_per_year": 3.0,
     "pesticide_price_vnd": 220000.0,
     "labor_days_per_ha": 35.0,
     "labor_price_vnd": 280000.0,
+}
+
+ESTIMATION_UNIT_KEYS = {
+    "coffee_npk_unit",
+    "coffee_org_unit",
+    "coffee_kali_unit",
+    "coffee_lime_unit",
+    "pepper_fert_unit",
+    "durian_fert_unit",
+    "areca_fert_unit",
+    "other_fert_unit",
 }
 
 
@@ -103,7 +140,21 @@ def get_estimation_norms(conn: sqlite3.Connection) -> Dict[str, Any]:
             if isinstance(saved, dict):
                 for k in norms:
                     if k in saved and saved[k] is not None:
-                        norms[k] = float(saved[k])
+                        if k in ESTIMATION_UNIT_KEYS:
+                            u = str(saved[k]).strip().lower()
+                            norms[k] = u if u in ("g", "kg") else norms[k]
+                        else:
+                            norms[k] = max(0.0, float(saved[k]))
+                # Tương thích ngược nếu bản lưu cũ chỉ có *_kg_per_coffee
+                legacy_map = [
+                    ("coffee_npk_dose", "npk_kg_per_coffee"),
+                    ("coffee_org_dose", "organic_kg_per_coffee"),
+                    ("coffee_kali_dose", "kali_kg_per_coffee"),
+                    ("coffee_lime_dose", "lime_kg_per_coffee"),
+                ]
+                for new_k, old_k in legacy_map:
+                    if new_k not in saved and old_k in saved and saved[old_k] is not None:
+                        norms[new_k] = max(0.0, float(saved[old_k]))
         except Exception:
             pass
     return norms
@@ -161,7 +212,7 @@ async def pin_auth_middleware(request: Request, call_next):
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -938,7 +989,7 @@ def api_health():
     return {
         "status": "ok",
         "app": "Hệ Thống Quản Lý Trang Trại Thông Minh 3D",
-        "version": "6.5.0",
+        "version": "6.6.0",
         "map_version": MAP_VERSION,
         "port": 8686,
         "plots_count": plots_cnt,
@@ -1850,7 +1901,7 @@ def api_create_snapshot(payload: SnapshotCreate):
     now = datetime.now()
     with get_db() as conn:
         cnt = conn.execute("SELECT COUNT(*) AS c FROM snapshots").fetchone()["c"]
-        version_tag = f"v6.5.{cnt}_{now.strftime('%Y-%m-%d_%H%M%S')}"
+        version_tag = f"v6.6.{cnt}_{now.strftime('%Y-%m-%d_%H%M%S')}"
         period_code = payload.custom_period or "2027_01"
         snap = export_snapshot_internal(conn, version_tag=version_tag, period_code=period_code, note=payload.note or "Bản sao lưu nhanh", update_changelog=True)
     return {"status": "ok", "snapshot": snap, "message": f"Đã lưu phiên bản {version_tag}."}
@@ -2009,22 +2060,31 @@ def api_get_estimation_norms():
 
 @app.put("/api/estimation-norms")
 def api_save_estimation_norms(payload: Dict[str, Any]):
-    cleaned: Dict[str, float] = {}
+    cleaned: Dict[str, Any] = {}
     for k, default_v in DEFAULT_ESTIMATION_NORMS.items():
         raw_v = payload.get(k, default_v)
-        try:
-            val = float(raw_v)
-            if val < 0:
-                val = 0.0
-        except Exception:
-            val = float(default_v)
-        cleaned[k] = round(val, 4)
+        if k in ESTIMATION_UNIT_KEYS:
+            u = str(raw_v or default_v).strip().lower()
+            cleaned[k] = u if u in ("g", "kg") else str(default_v)
+        else:
+            try:
+                val = float(raw_v)
+                if val < 0:
+                    val = 0.0
+            except Exception:
+                val = float(default_v)
+            cleaned[k] = round(val, 4)
+    # Đồng bộ ngược các khóa legacy theo kg/cây để tương thích
+    cleaned["npk_kg_per_coffee"] = round(cleaned["coffee_npk_dose"] / (1000.0 if cleaned["coffee_npk_unit"] == "g" else 1.0), 6)
+    cleaned["organic_kg_per_coffee"] = round(cleaned["coffee_org_dose"] / (1000.0 if cleaned["coffee_org_unit"] == "g" else 1.0), 6)
+    cleaned["kali_kg_per_coffee"] = round(cleaned["coffee_kali_dose"] / (1000.0 if cleaned["coffee_kali_unit"] == "g" else 1.0), 6)
+    cleaned["lime_kg_per_coffee"] = round(cleaned["coffee_lime_dose"] / (1000.0 if cleaned["coffee_lime_unit"] == "g" else 1.0), 6)
     with get_db() as conn:
         conn.execute(
             "INSERT OR REPLACE INTO meta (key, value) VALUES ('estimation_norms_json', ?)",
             (json.dumps(cleaned, ensure_ascii=False),),
         )
-    return {"status": "ok", "norms": cleaned, "message": "Đã lưu định mức dự trù vật tư!"}
+    return {"status": "ok", "norms": cleaned, "message": "Đã lưu định mức dự trù vật tư & chi phí!"}
 
 
 @app.get("/api/custom-trees")

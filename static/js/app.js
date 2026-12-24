@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.5';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.6';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -64,16 +64,134 @@ const PIN_TREE_ICONS = {
   GUAVA: '🍈', COFFEE: '☕', PEPPER: '🌶️', ARECA: '🌴', OTHER: '🌱',
 };
 
-const CURATED_ICONS = [
-  '💧', '⚡', '🧪', '🌱', '🌿', '🍃', '🌾', '🚜',
-  '👷', '🔧', '🚰', '⛽', '🛢️', '💳', '🧾', '💰',
-  '☕', '🌶️', '🌳', '🌴', '🥑', '🍊', '🍋', '🥭',
-  '🍌', '🍍', '🍈', '🍇', '🥥', '🌽', '🥕', '🍅',
-  '⚖️', '📦', '🛍️', '🧰', '📏', '🧺', '🪣', '🚚',
-  '⏱️', '🔁', '🔢', '🏠', '🛠️', '☀️', '🌧️', '🎯',
+const ICON_GROUPS = [
+  {
+    id: 'water',
+    short: '💧 Nước & Tưới',
+    title: '💧 Nước • Ống tưới tiêu • Béc phun',
+    keywords: 'nuoc tuoi ong bec bom mua ho ao gieng water pipe irrigation',
+    icons: [
+      { e: '💧', k: 'giọt nước tưới' }, { e: '🚿', k: 'vòi béc phun mưa' }, { e: '🚰', k: 'ống nước vòi khóa' },
+      { e: '💦', k: 'tia nước phun' }, { e: '🌊', k: 'hồ ao suối nước' }, { e: '🌧️', k: 'mưa tưới' },
+      { e: '☔', k: 'mùa mưa' }, { e: '🌦️', k: 'nắng mưa' }, { e: '🪣', k: 'xô nước' },
+      { e: '🫧', k: 'bọt khí sục' }, { e: '🧊', k: 'lạnh mát' }, { e: '🥤', k: 'ống hút ống' },
+      { e: '➰', k: 'cuộn dây ống PE' }, { e: '〰️', k: 'đường ống dẫn' }, { e: '🔗', k: 'khớp nối co tê' },
+      { e: '⛲', k: 'béc tưới phun' }, { e: '🌀', k: 'máy bơm áp lực' }, { e: '🔄', k: 'tuần hoàn tưới' },
+      { e: '🌡️', k: 'nhiệt độ ẩm' }, { e: '💨', k: 'áp suất gió' }, { e: '🧭', k: 'đồng hồ áp' },
+      { e: '🕳️', k: 'giếng khoan hố ga' }, { e: '🛁', k: 'bể chứa nước' }, { e: '🛟', k: 'phao van tự ngắt' },
+    ],
+  },
+  {
+    id: 'energy',
+    short: '⚡ Điện & Xăng',
+    title: '⚡ Điện • Năng lượng • Nhiên liệu',
+    keywords: 'dien xang dau gas pin den mat troi nang luong electric fuel oil',
+    icons: [
+      { e: '⚡', k: 'điện' }, { e: '🔌', k: 'ổ cắm phích điện' }, { e: '🔋', k: 'ắc quy pin' },
+      { e: '🪫', k: 'hết pin yếu điện' }, { e: '💡', k: 'bóng đèn chiếu sáng' }, { e: '🔦', k: 'đèn pin soi vườn' },
+      { e: '🕯️', k: 'nến sưởi' }, { e: '⛽', k: 'xăng dầu cây xăng' }, { e: '🛢️', k: 'phuy dầu nhớt' },
+      { e: '🔥', k: 'đốt ga củi lửa' }, { e: '☀️', k: 'năng lượng mặt trời' }, { e: '🌤️', k: 'nắng nhẹ' },
+      { e: '🌞', k: 'phơi nắng sấy' }, { e: '🌙', k: 'điện ban đêm' }, { e: '🎚️', k: 'biến tần điều áp' },
+      { e: '🧲', k: 'cuộn từ máy phát' }, { e: '📡', k: 'cảm biến iot wifi' }, { e: '📶', k: 'tín hiệu mạng' },
+      { e: '🧯', k: 'bình chữa cháy an toàn' }, { e: '🚨', k: 'cảnh báo sự cố' },
+    ],
+  },
+  {
+    id: 'chem',
+    short: '🧪 Phân & Thuốc',
+    title: '🧪 Phân bón • Thuốc BVTV • Cải tạo đất',
+    keywords: 'phan bon thuoc tru sau bvtv huu co voi dat sinh hoc fertilizer pesticide',
+    icons: [
+      { e: '🧪', k: 'thuốc trừ sâu hóa chất' }, { e: '🧬', k: 'sinh học chế phẩm' }, { e: '🧴', k: 'chai thuốc phân nước' },
+      { e: '💊', k: 'viên thuốc dinh dưỡng' }, { e: '🧫', k: 'vi sinh nấm đối kháng' }, { e: '🦠', k: 'vi khuẩn sâu bệnh' },
+      { e: '🛡️', k: 'bảo vệ thực vật' }, { e: '⚠️', k: 'cảnh báo độc hại' }, { e: '☣️', k: 'hóa chất cẩn thận' },
+      { e: '🌱', k: 'mầm phân bón' }, { e: '🌿', k: 'hữu cơ lá xanh' }, { e: '🍃', k: 'dưỡng lá' },
+      { e: '🍂', k: 'ủ phân lá mục' }, { e: '🌾', k: 'rơm rạ NPK' }, { e: '🪴', k: 'chậu cây giống' },
+      { e: '🪨', k: 'đất đá vôi bột' }, { e: '🧱', k: 'vôi nông nghiệp' }, { e: '💩', k: 'phân chuồng hữu cơ' },
+      { e: '🧂', k: 'khoáng muối kali ure' }, { e: '🔬', k: 'kiểm tra pH đất' }, { e: '🐛', k: 'sâu rệp' },
+      { e: '🐜', k: 'kiến mối' }, { e: '🦟', k: 'muỗi côn trùng' }, { e: '🪰', k: 'ruồi đục quả' },
+    ],
+  },
+  {
+    id: 'crops',
+    short: '☕ Cây & Trái',
+    title: '☕ Cây công nghiệp • Cây ăn trái • Nông sản',
+    keywords: 'ca phe tieu sau rieng cau cam oi bo mit xoai trai cay thu hoach coffee pepper durian',
+    icons: [
+      { e: '☕', k: 'cà phê' }, { e: '🫘', k: 'hạt cà phê nhân' }, { e: '🌶️', k: 'hồ tiêu ớt' },
+      { e: '🌳', k: 'sầu riêng cây lớn' }, { e: '🌲', k: 'cây rừng che bóng' }, { e: '🌴', k: 'cây cau dừa' },
+      { e: '🪵', k: 'trụ tiêu gỗ' }, { e: '🥑', k: 'quả bơ' }, { e: '🍊', k: 'cam quýt' },
+      { e: '🍋', k: 'chanh' }, { e: '🥭', k: 'xoài mít' }, { e: '🍌', k: 'chuối' },
+      { e: '🍍', k: 'thơm dứa' }, { e: '🍈', k: 'ổi dưa lưới' }, { e: '🍇', k: 'nho tiêu chuỗi' },
+      { e: '🍉', k: 'dưa hấu' }, { e: '🍎', k: 'táo đỏ' }, { e: '🍏', k: 'táo xanh' },
+      { e: '🍐', k: 'lê' }, { e: '🍑', k: 'đào' }, { e: '🍒', k: 'chín đỏ cà phê' },
+      { e: '🥝', k: 'kiwi' }, { e: '🥥', k: 'dừa cau khô' }, { e: '🍓', k: 'dâu' },
+      { e: '🫐', k: 'việt quất' }, { e: '🌰', k: 'mắc ca hạt điều' }, { e: '🥜', k: 'đậu phộng lạc' },
+      { e: '🌽', k: 'bắp ngô' }, { e: '🥕', k: 'cà rốt rau củ' }, { e: '🍅', k: 'cà chua' },
+      { e: '🥔', k: 'khoai' }, { e: '🍆', k: 'cà tím' }, { e: '🧄', k: 'tỏi gừng' },
+      { e: '🧅', k: 'hành' }, { e: '🥒', k: 'dưa leo' }, { e: '🥦', k: 'rau xanh' },
+      { e: '🥬', k: 'cải rau' }, { e: '🌻', k: 'hoa thụ phấn' }, { e: '🌼', k: 'bông cà phê' },
+      { e: '🐝', k: 'ong thụ phấn' },
+    ],
+  },
+  {
+    id: 'work',
+    short: '👷 Công & Máy',
+    title: '👷 Nhân công • Máy móc • Dụng cụ • Hạ tầng',
+    keywords: 'nhan cong thue nguoi may moc xe tai sua chua dung cu nha kho hang rao labor tool',
+    icons: [
+      { e: '👷', k: 'nhân công thợ' }, { e: '🧑‍🌾', k: 'nông dân chăm vườn' }, { e: '👨‍🌾', k: 'nam công nhân' },
+      { e: '👩‍🌾', k: 'nữ công nhân' }, { e: '👥', k: 'nhóm đội nhân công' }, { e: '🤝', k: 'hợp đồng thuê' },
+      { e: '🚜', k: 'máy cày máy nông nghiệp' }, { e: '🚚', k: 'xe tải vận chuyển' }, { e: '🚛', k: 'xe chở phân' },
+      { e: '🛻', k: 'xe bán tải' }, { e: '🛵', k: 'xe máy đi vườn' }, { e: '🚲', k: 'xe đạp' },
+      { e: '🔧', k: 'cờ lê sửa chữa' }, { e: '🛠️', k: 'dụng cụ bảo trì' }, { e: '⚙️', k: 'phụ tùng máy móc' },
+      { e: '🔨', k: 'búa' }, { e: '🪚', k: 'cưa tỉa cành' }, { e: '⛏️', k: 'cuốc đào hố' },
+      { e: '🪓', k: 'rìu phát quang' }, { e: '✂️', k: 'kéo cắt cành' }, { e: '🪝', k: 'móc hái' },
+      { e: '🪛', k: 'tua vít' }, { e: '🔩', k: 'ốc vít bulong' }, { e: '🧰', k: 'hộp đồ nghề' },
+      { e: '🪜', k: 'thang hái trái' }, { e: '🏠', k: 'nhà kho sân phơi' }, { e: '🏚️', k: 'chòi rẫy' },
+      { e: '🏗️', k: 'xây dựng bồn nước' }, { e: '🚧', k: 'hàng rào ranh giới' }, { e: '🚪', k: 'cổng chính' },
+      { e: '🛣️', k: 'đường nội bộ' }, { e: '🧤', k: 'găng tay bảo hộ' }, { e: '🥾', k: 'ủng đi vườn' },
+      { e: '👒', k: 'mũ nón lao động' }, { e: '🧹', k: 'vệ sinh quét sân' },
+    ],
+  },
+  {
+    id: 'money',
+    short: '💰 Tài chính',
+    title: '💰 Chi phí • Tài chính • Hóa đơn • Quản lý',
+    keywords: 'tien chi phi doanh thu lai lo ngan hang the hoa don thue vay finance cost money',
+    icons: [
+      { e: '💰', k: 'túi tiền vốn doanh thu' }, { e: '💵', k: 'tiền mặt vnđ' }, { e: '💸', k: 'chi phí chi tiền' },
+      { e: '💳', k: 'thẻ thanh toán' }, { e: '🏦', k: 'ngân hàng vay vốn' }, { e: '🪙', k: 'đồng xu' },
+      { e: '🧾', k: 'hóa đơn biên lai' }, { e: '📊', k: 'biểu đồ thống kê' }, { e: '📈', k: 'lãi tăng trưởng' },
+      { e: '📉', k: 'lỗ giảm' }, { e: '🧮', k: 'dự trù tính toán' }, { e: '🏷️', k: 'giá bán nhãn mác' },
+      { e: '🔖', k: 'đánh dấu' }, { e: '📋', k: 'danh sách nhật ký' }, { e: '📝', k: 'ghi chú hợp đồng' },
+      { e: '📁', k: 'thư mục hồ sơ' }, { e: '🗂️', k: 'phân loại danh mục' }, { e: '💼', k: 'kinh doanh' },
+      { e: '🏛️', k: 'thuế phí nhà nước' }, { e: '📞', k: 'điện thoại mạng' }, { e: '🌐', k: 'dùng chung toàn vườn' },
+      { e: '✅', k: 'hoàn thành tốt' }, { e: '⭐', k: 'ưu tiên loại 1' }, { e: '🎯', k: 'mục tiêu sản lượng' },
+      { e: '📌', k: 'ghim khác' }, { e: '✨', k: 'mới đặc biệt' },
+    ],
+  },
+  {
+    id: 'unit',
+    short: '⚖️ Đơn vị',
+    title: '⚖️ Đơn vị tính • Bao bì • Cân đo • Thời gian',
+    keywords: 'don vi kg yen ta tan bao lit chai goi thung sot cong gio met ngay thang unit',
+    icons: [
+      { e: '⚖️', k: 'cân kg yến tạ tấn' }, { e: '📏', k: 'mét thước chiều dài' }, { e: '📐', k: 'diện tích đo đạc' },
+      { e: '📦', k: 'thùng gói hộp bao' }, { e: '🛍️', k: 'túi bịch' }, { e: '🧺', k: 'sọt rổ giỏ hái' },
+      { e: '🏺', k: 'chum bình can' }, { e: '🫙', k: 'hũ lọ' }, { e: '🥫', k: 'lon hộp' },
+      { e: '🍶', k: 'chai lít' }, { e: '🍾', k: 'chai lớn' }, { e: '🥣', k: 'g g/cây gram' },
+      { e: '🥄', k: 'muỗng liều lượng' }, { e: '🎒', k: 'bao tải 50kg' }, { e: '🎁', k: 'kiện hàng đóng gói' },
+      { e: '⏱️', k: 'giờ phút' }, { e: '⏰', k: 'hẹn lịch' }, { e: '📅', k: 'ngày lịch' },
+      { e: '📆', k: 'tháng mùa vụ' }, { e: '🗓️', k: 'kế hoạch năm' }, { e: '⏳', k: 'thời gian đợt' },
+      { e: '🔁', k: 'lần đợt chuyến' }, { e: '🔢', k: 'số lượng đếm' }, { e: '💯', k: 'phần trăm' },
+      { e: '➕', k: 'cộng thêm' }, { e: '🧵', k: 'cuộn dây mét' },
+    ],
+  },
 ];
 
 let pendingIconCallback = null;
+let activeIconGroup = 'ALL';
 
 function getAutoThemeMode() {
   const hour = new Date().getHours();
@@ -104,20 +222,75 @@ function cycleThemePreference() {
   applyTheme(next);
 }
 
+function renderIconPickerContents() {
+  const container = document.getElementById('icon-picker-grid');
+  const countEl = document.getElementById('icon-picker-count');
+  const q = (document.getElementById('icon-picker-search')?.value || '').trim().toLowerCase();
+  if (!container) return;
+
+  const stripVn = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  const qNorm = stripVn(q);
+  const hasDiacritic = q !== qNorm;
+
+  let totalShown = 0;
+  const html = ICON_GROUPS.filter(g => activeIconGroup === 'ALL' || g.id === activeIconGroup).map(g => {
+    const matchText = (txt) => {
+      const low = String(txt || '').toLowerCase();
+      return hasDiacritic ? low.includes(q) : stripVn(low).includes(qNorm);
+    };
+    const groupMatch = q && (matchText(g.title) || (hasDiacritic ? false : stripVn(g.keywords).includes(qNorm)));
+    const filtered = !q || groupMatch
+      ? g.icons
+      : g.icons.filter(it => matchText(it.k) || it.e.includes(q));
+    if (!filtered.length) return '';
+    totalShown += filtered.length;
+    return `
+      <div>
+        <div class="icon-group-title">${g.title} <span style="opacity:0.65;font-weight:500;">(${filtered.length})</span></div>
+        <div class="icon-picker-grid">
+          ${filtered.map(it => `<button type="button" class="icon-grid-choice" data-icon-val="${it.e}" title="${escapeHtml(it.k)}">${it.e}</button>`).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.innerHTML = html || `<div style="text-align:center;color:var(--text-dim);padding:24px;">Không tìm thấy icon khớp "${escapeHtml(q)}". Thử gõ: <em>nước, ống, phân, thuốc, cà phê, sầu riêng, công, bao...</em></div>`;
+  if (countEl) {
+    const allCount = ICON_GROUPS.reduce((a, g) => a + g.icons.length, 0);
+    countEl.textContent = qNorm
+      ? `Tìm thấy ${totalShown} / ${allCount} biểu tượng phù hợp`
+      : `Đang hiển thị ${totalShown} / ${allCount} biểu tượng theo ${activeIconGroup === 'ALL' ? ICON_GROUPS.length + ' chủ đề' : 'chủ đề đang chọn'}`;
+  }
+  container.querySelectorAll('[data-icon-val]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const chosen = btn.dataset.iconVal;
+      closeModal('modal-icon-picker');
+      if (pendingIconCallback) pendingIconCallback(chosen);
+    });
+  });
+}
+
 function openIconPicker(onSelect) {
   pendingIconCallback = onSelect;
-  const grid = document.getElementById('icon-picker-grid');
-  if (grid && !grid.dataset.built) {
-    grid.innerHTML = CURATED_ICONS.map(ic => `<button type="button" class="icon-grid-choice" data-icon-val="${ic}">${ic}</button>`).join('');
-    grid.querySelectorAll('[data-icon-val]').forEach(btn => {
+  const tabs = document.getElementById('icon-picker-tabs');
+  if (tabs && !tabs.dataset.built) {
+    tabs.innerHTML = `<button type="button" class="icon-topic-pill active" data-icon-group="ALL">✨ Tất cả</button>` +
+      ICON_GROUPS.map(g => `<button type="button" class="icon-topic-pill" data-icon-group="${g.id}">${g.short}</button>`).join('');
+    tabs.querySelectorAll('[data-icon-group]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const chosen = btn.dataset.iconVal;
-        closeModal('modal-icon-picker');
-        if (pendingIconCallback) pendingIconCallback(chosen);
+        activeIconGroup = btn.dataset.iconGroup;
+        tabs.querySelectorAll('[data-icon-group]').forEach(b => b.classList.toggle('active', b === btn));
+        renderIconPickerContents();
       });
     });
-    grid.dataset.built = '1';
+    document.getElementById('icon-picker-search')?.addEventListener('input', renderIconPickerContents);
+    tabs.dataset.built = '1';
   }
+  const searchEl = document.getElementById('icon-picker-search');
+  if (searchEl) searchEl.value = '';
+  activeIconGroup = 'ALL';
+  tabs?.querySelectorAll('[data-icon-group]').forEach(b => b.classList.toggle('active', b.dataset.iconGroup === 'ALL'));
+  renderIconPickerContents();
   openModal('modal-icon-picker');
 }
 
@@ -156,23 +329,39 @@ const TAB_TITLES = {
 };
 
 const DEFAULT_EST_NORMS = {
-  pipe_slack_pct: 10,
-  main_feed_per_plot_m: 35,
-  coil_length_m: 200,
-  emitters_per_tree: 1,
+  lateral_m_per_row_m: 1.0,
+  main_m_per_100m_lateral: 10.0,
+  pipe_slack_pct: 10.0,
+  main_feed_per_plot_m: 0.0,
+  emitters_per_tree: 1.0,
+  coil_length_m: 200.0,
   lateral_pipe_price_vnd: 3500,
   main_pipe_price_vnd: 18000,
   emitter_price_vnd: 8500,
-  npk_kg_per_coffee: 1.2,
+  coffee_npk_dose: 1.2,
+  coffee_npk_unit: 'kg',
   npk_price_vnd: 16500,
-  organic_kg_per_coffee: 3.0,
+  coffee_org_dose: 3.0,
+  coffee_org_unit: 'kg',
   organic_price_vnd: 5200,
-  kali_kg_per_coffee: 0.4,
+  coffee_kali_dose: 0.4,
+  coffee_kali_unit: 'kg',
   kali_price_vnd: 19500,
-  lime_kg_per_coffee: 0.5,
+  coffee_lime_dose: 0.5,
+  coffee_lime_unit: 'kg',
   lime_price_vnd: 2500,
-  intercrop_fert_kg_per_tree: 2.5,
-  intercrop_fert_price_vnd: 16500,
+  pepper_fert_dose: 1.5,
+  pepper_fert_unit: 'kg',
+  pepper_fert_price_vnd: 16500,
+  durian_fert_dose: 4.0,
+  durian_fert_unit: 'kg',
+  durian_fert_price_vnd: 18500,
+  areca_fert_dose: 1.0,
+  areca_fert_unit: 'kg',
+  areca_fert_price_vnd: 15000,
+  other_fert_dose: 2.0,
+  other_fert_unit: 'kg',
+  other_fert_price_vnd: 16500,
   pesticide_liter_per_ha_round: 4.0,
   pesticide_rounds_per_year: 3,
   pesticide_price_vnd: 220000,
@@ -188,6 +377,7 @@ const state = {
   expenseScopeFilter: 'ALL',
   carePlotFilter: 'ALL',
   estPlotFilter: 'ALL',
+  estViewMode: 'all',
   estNorms: { ...DEFAULT_EST_NORMS },
   estNormsLoaded: false,
   selectedPlotId: null,
@@ -232,7 +422,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.5' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.6' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -359,7 +549,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = 'v6.5 (5D)';
+  if (verLabel) verLabel.textContent = 'v6.6 (5D)';
   if (verSub) verSub.textContent = `${snapshots.length} bản lưu`;
   const catBadge = document.getElementById('badge-categories-count');
   if (catBadge) catBadge.textContent = String((categories || []).length);
@@ -1066,10 +1256,94 @@ function syncEstNormInputs() {
       else inp.value = String(state.estNorms[key]);
     }
   });
+  document.querySelectorAll('[data-est-norm-unit]').forEach(sel => {
+    const key = sel.dataset.estNormUnit;
+    if (key in state.estNorms) sel.value = state.estNorms[key] === 'g' ? 'g' : 'kg';
+  });
+}
+
+function doseToKg(dose, unit) {
+  const v = Math.max(0, Number(dose || 0));
+  return unit === 'g' ? v / 1000 : v;
 }
 
 function fmtTonsFixed(kg) {
   return (Number(kg || 0) / 1000).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' tấn';
+}
+
+function fmtWeightSmart(kg) {
+  const v = Math.max(0, Number(kg || 0));
+  if (v === 0) return '0 g';
+  if (v < 1) {
+    const g = Math.round(v * 1000 * 10) / 10;
+    return `${fmtNum(g)} g (${v.toLocaleString('vi-VN', { maximumFractionDigits: 3 })} kg)`;
+  }
+  if (v < 1000) {
+    return `${v.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} kg`;
+  }
+  return `${fmtTonsFixed(v)} (${fmtNum(Math.round(v))} kg)`;
+}
+
+function fmtWeightShort(kg) {
+  const v = Math.max(0, Number(kg || 0));
+  if (v === 0) return '0 g';
+  if (v < 1) return `${fmtNum(Math.round(v * 1000))} g`;
+  if (v < 1000) return `${v.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} kg`;
+  return `${(v / 1000).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} tấn`;
+}
+
+function fmtDoseLabel(dose, unit) {
+  const v = Math.max(0, Number(dose || 0));
+  return `${v.toLocaleString('vi-VN', { maximumFractionDigits: 3 })} ${unit === 'g' ? 'g' : 'kg'}/cây`;
+}
+
+function calcPlotRowLengthM(p) {
+  const ts = Math.max(0.5, Number(p.tree_spacing_m || 3.0));
+  const pRows = p.plot_rows || [];
+  if (pRows.length > 0) {
+    return pRows.reduce((sum, rw) => {
+      const cnt = Number(rw.coffee_count || 0);
+      return sum + (cnt > 1 ? (cnt - 1) * ts : 0);
+    }, 0);
+  }
+  const rt = p.row_totals || {};
+  const rowCnt = Number(rt.rows || p.row_count || 0);
+  const coffee = Number(rt.coffee ?? p.tree_count ?? 0);
+  return Math.max(0, coffee - rowCnt) * ts;
+}
+
+function updateEstimateSandbox() {
+  const resEl = document.getElementById('est-sb-result');
+  if (!resEl) return;
+  const n = state.estNorms;
+  const t = Math.max(0, Number(document.getElementById('est-sb-trees')?.value || 100));
+  const rowM = Math.max(0, Number(document.getElementById('est-sb-rowm')?.value || 100));
+  const g = Math.max(0, Number(document.getElementById('est-sb-gram')?.value || 5));
+
+  const em = Math.ceil(t * Number(n.emitters_per_tree || 1));
+  const latM = Math.round(rowM * Number(n.lateral_m_per_row_m || 1) * 10) / 10;
+  const mainM = Math.round((latM * (Number(n.main_m_per_100m_lateral || 10) / 100)) * 10) / 10;
+  const fertKg = (t * g) / 1000;
+  resEl.innerHTML =
+    `• <strong>${fmtNum(t)} cây</strong> × ${n.emitters_per_tree} = <strong style="color:#38bdf8;">${fmtNum(em)} béc tưới</strong><br/>` +
+    `• <strong>${fmtNum(rowM)}m hàng</strong> → <strong style="color:#38bdf8;">${fmtNum(latM)}m ống nhỏ</strong> &amp; <strong style="color:#38bdf8;">${fmtNum(mainM)}m ống to</strong> <em>(${n.main_m_per_100m_lateral}m/100m, chưa +${n.pipe_slack_pct}% dư)</em><br/>` +
+    `• <strong>${fmtNum(t)} cây</strong> × ${fmtNum(g)}g phân = <strong style="color:var(--emerald-400);">${fmtNum(Math.round(t * g))} g (${fertKg.toLocaleString('vi-VN', { maximumFractionDigits: 3 })} kg)</strong>`;
+}
+
+function applyEstViewMode(mode) {
+  state.estViewMode = mode;
+  document.querySelectorAll('[data-est-view]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.estView === mode);
+  });
+  const map = {
+    'est-card-summary': mode === 'all' || mode === 'summary',
+    'est-card-plots': mode === 'all' || mode === 'plots',
+    'est-card-crops': mode === 'all' || mode === 'crops',
+  };
+  Object.entries(map).forEach(([id, show]) => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = show ? '' : 'none';
+  });
 }
 
 function openPrefilledExpense(item) {
@@ -1103,18 +1377,20 @@ function openPrefilledExpense(item) {
     const expCats = state.data?.expense_categories || [];
     let matchedCode = [...catEl.options].some(o => o.value === item.cat) ? item.cat : null;
     if (!matchedCode) {
-      const kwMap = {
-        IRRIGATION: ['ống', 'tưới', 'nước', 'béc', 'irrigation', 'water'],
-        PESTICIDE: ['thuốc', 'bvtv', 'trừ sâu', 'sinh học', 'pesticide'],
-        FERTILIZER: ['phân', 'npk', 'fertilizer'],
-        LABOR: ['nhân công', 'thuê', 'công', 'labor'],
+      const kwGroups = {
+        IRRIGATION: [['ống tưới', 'ống nước', 'ống'], ['tưới', 'béc', 'nước', 'irrigation', 'water']],
+        PESTICIDE: [['thuốc trừ sâu', 'bvtv'], ['thuốc', 'sinh học', 'pesticide']],
+        FERTILIZER: [['phân bón'], ['phân', 'npk', 'fertilizer']],
+        LABOR: [['nhân công'], ['thuê', 'công', 'labor']],
       };
-      const kws = kwMap[item.cat] || [];
-      const found = expCats.find(c => {
-        const nm = String(c.name || '').toLowerCase();
-        return kws.some(kw => nm.includes(kw));
-      });
-      if (found) matchedCode = found.code;
+      const groups = kwGroups[item.cat] || [];
+      for (const kws of groups) {
+        const found = expCats.find(c => {
+          const nm = String(c.name || '').toLowerCase();
+          return kws.some(kw => nm.includes(kw));
+        });
+        if (found) { matchedCode = found.code; break; }
+      }
     }
     if (matchedCode) catEl.value = matchedCode;
   }
@@ -1137,114 +1413,201 @@ function renderMaterialEstimateTab() {
     ? allPlots
     : allPlots.filter(p => p.id === state.estPlotFilter);
 
+  const latFactor = Math.max(0, Number(n.lateral_m_per_row_m ?? 1.0));
+  const mainRatio = Math.max(0, Number(n.main_m_per_100m_lateral ?? 10.0)) / 100;
   const slackFactor = 1 + Math.max(0, Number(n.pipe_slack_pct || 0)) / 100;
+  const mainFeedPerPlot = Math.max(0, Number(n.main_feed_per_plot_m || 0));
   const coilLen = Math.max(10, Number(n.coil_length_m || 200));
+  const emPerTree = Math.max(0, Number(n.emitters_per_tree ?? 1));
+
+  // Liều phân theo từng loại cây quy đổi ra kg/cây
+  const cfNpkKg = doseToKg(n.coffee_npk_dose, n.coffee_npk_unit);
+  const cfOrgKg = doseToKg(n.coffee_org_dose, n.coffee_org_unit);
+  const cfKaliKg = doseToKg(n.coffee_kali_dose, n.coffee_kali_unit);
+  const cfLimeKg = doseToKg(n.coffee_lime_dose, n.coffee_lime_unit);
+  const pepKg = doseToKg(n.pepper_fert_dose, n.pepper_fert_unit);
+  const durKg = doseToKg(n.durian_fert_dose, n.durian_fert_unit);
+  const areKg = doseToKg(n.areca_fert_dose, n.areca_fert_unit);
+  const othKg = doseToKg(n.other_fert_dose, n.other_fert_unit);
 
   const rowsCalc = plots.map(p => {
     const rt = p.row_totals || {};
     const rowCnt = Number(rt.rows || p.row_count || 0);
     const coffee = Number(rt.coffee ?? p.tree_count ?? 0);
-    const intercrop = Number(rt.pepper || 0) + Number(rt.durian || 0) + Number(rt.areca || 0) + Number(rt.other_fruit || 0);
-    const totalTrees = coffee + intercrop;
-    const areaHa = Number(p.area_m2 || 0) / 10000;
+    const pepper = Number(rt.pepper || 0);
+    const durian = Number(rt.durian || 0);
+    const areca = Number(rt.areca || 0);
+    const other = Number(rt.other_fruit || 0);
+    const totalTrees = coffee + pepper + durian + areca + other;
+    const areaM2 = Number(p.area_m2 || 0);
+    const areaHa = areaM2 / 10000;
     const rs = Number(p.row_spacing_m || 3.0);
     const ts = Number(p.tree_spacing_m || 3.0);
+    const orientLabel = (p.row_orientation || 'HORIZONTAL') === 'HORIZONTAL' ? 'ngang' : 'dọc';
 
-    // Dây ống nhánh dọc theo từng hàng: khoảng giữa các cây trong hàng + 2m dư đầu/cuối mỗi hàng + dự phòng %
-    const lateralRaw = Math.max(0, coffee - rowCnt) * ts + rowCnt * 2.0;
-    const lateralM = Math.ceil(lateralRaw * slackFactor);
-    // Ống chính: gom qua các đầu hàng + đường ống dẫn từ ao tới khu
-    const headerRaw = Math.max(0, rowCnt - 1) * rs + Number(n.main_feed_per_plot_m || 0);
-    const mainM = Math.ceil(headerRaw * (1 + (Math.max(0, Number(n.pipe_slack_pct || 0)) * 0.5) / 100));
-    const emitters = Math.ceil(totalTrees * Number(n.emitters_per_tree || 1));
+    const rowLengthM = Math.round(calcPlotRowLengthM(p));
+    const lateralRawM = rowLengthM * latFactor;
+    const lateralM = Math.ceil(lateralRawM * slackFactor);
+    const mainM = Math.ceil(lateralM * mainRatio + mainFeedPerPlot);
+    const emitters = Math.ceil(totalTrees * emPerTree);
 
-    const npkKg = coffee * Number(n.npk_kg_per_coffee || 0);
-    const orgKg = coffee * Number(n.organic_kg_per_coffee || 0);
-    const kaliKg = coffee * Number(n.kali_kg_per_coffee || 0);
-    const limeKg = coffee * Number(n.lime_kg_per_coffee || 0);
-    const interKg = intercrop * Number(n.intercrop_fert_kg_per_tree || 0);
-    const pestL = areaHa * Number(n.pesticide_liter_per_ha_round || 0) * Number(n.pesticide_rounds_per_year || 0);
-    const laborDays = areaHa * Number(n.labor_days_per_ha || 0);
-
-    const cost =
+    const irrCost =
       lateralM * Number(n.lateral_pipe_price_vnd || 0) +
       mainM * Number(n.main_pipe_price_vnd || 0) +
-      emitters * Number(n.emitter_price_vnd || 0) +
-      npkKg * Number(n.npk_price_vnd || 0) +
-      orgKg * Number(n.organic_price_vnd || 0) +
-      kaliKg * Number(n.kali_price_vnd || 0) +
-      limeKg * Number(n.lime_price_vnd || 0) +
-      interKg * Number(n.intercrop_fert_price_vnd || 0) +
-      pestL * Number(n.pesticide_price_vnd || 0) +
-      laborDays * Number(n.labor_price_vnd || 0);
+      emitters * Number(n.emitter_price_vnd || 0);
 
-    return { p, rowCnt, coffee, intercrop, totalTrees, areaHa, rs, ts, lateralM, mainM, emitters, npkKg, orgKg, kaliKg, limeKg, interKg, pestL, laborDays, cost };
+    const npkKgTot = coffee * cfNpkKg;
+    const orgKgTot = coffee * cfOrgKg;
+    const kaliKgTot = coffee * cfKaliKg;
+    const limeKgTot = coffee * cfLimeKg;
+    const pepFertKgTot = pepper * pepKg;
+    const durFertKgTot = durian * durKg;
+    const areFertKgTot = areca * areKg;
+    const othFertKgTot = other * othKg;
+    const totalFertKg = npkKgTot + orgKgTot + kaliKgTot + limeKgTot + pepFertKgTot + durFertKgTot + areFertKgTot + othFertKgTot;
+
+    const fertCost =
+      npkKgTot * Number(n.npk_price_vnd || 0) +
+      orgKgTot * Number(n.organic_price_vnd || 0) +
+      kaliKgTot * Number(n.kali_price_vnd || 0) +
+      limeKgTot * Number(n.lime_price_vnd || 0) +
+      pepFertKgTot * Number(n.pepper_fert_price_vnd || 0) +
+      durFertKgTot * Number(n.durian_fert_price_vnd || 0) +
+      areFertKgTot * Number(n.areca_fert_price_vnd || 0) +
+      othFertKgTot * Number(n.other_fert_price_vnd || 0);
+
+    const pestL = areaHa * Number(n.pesticide_liter_per_ha_round || 0) * Number(n.pesticide_rounds_per_year || 0);
+    const laborDays = areaHa * Number(n.labor_days_per_ha || 0);
+    const opsCost = pestL * Number(n.pesticide_price_vnd || 0) + laborDays * Number(n.labor_price_vnd || 0);
+
+    const cost = irrCost + fertCost + opsCost;
+    return {
+      p, rowCnt, orientLabel, coffee, pepper, durian, areca, other, totalTrees,
+      areaM2, areaHa, rs, ts, rowLengthM, lateralM, mainM, emitters, irrCost,
+      npkKgTot, orgKgTot, kaliKgTot, limeKgTot, pepFertKgTot, durFertKgTot, areFertKgTot, othFertKgTot,
+      totalFertKg, fertCost, pestL, laborDays, opsCost, cost,
+    };
   });
 
   const sum = (f) => rowsCalc.reduce((acc, r) => acc + r[f], 0);
-  const totCoffee = sum('coffee');
-  const totInter = sum('intercrop');
+  const totAreaM2 = sum('areaM2');
+  const totAreaHa = sum('areaHa');
   const totRows = sum('rowCnt');
+  const totRowLenM = sum('rowLengthM');
+  const totCoffee = sum('coffee');
+  const totPepper = sum('pepper');
+  const totDurian = sum('durian');
+  const totAreca = sum('areca');
+  const totOther = sum('other');
+  const totAllTrees = sum('totalTrees');
   const totLateral = sum('lateralM');
   const totMain = sum('mainM');
   const totPipe = totLateral + totMain;
   const totEmitters = sum('emitters');
-  const totNpk = sum('npkKg');
-  const totOrg = sum('orgKg');
-  const totKali = sum('kaliKg');
-  const totLime = sum('limeKg');
-  const totInterFert = sum('interKg');
-  const totFertKg = totNpk + totOrg + totKali + totLime + totInterFert;
+  const totIrrCost = sum('irrCost');
+
+  const totNpk = sum('npkKgTot');
+  const totOrg = sum('orgKgTot');
+  const totKali = sum('kaliKgTot');
+  const totLime = sum('limeKgTot');
+  const totPepF = sum('pepFertKgTot');
+  const totDurF = sum('durFertKgTot');
+  const totAreF = sum('areFertKgTot');
+  const totOthF = sum('othFertKgTot');
+  const totFertKg = sum('totalFertKg');
+  const totFertCost = sum('fertCost');
+
   const totPestL = Math.round(sum('pestL') * 10) / 10;
   const totLabor = Math.ceil(sum('laborDays'));
+  const totOpsCost = sum('opsCost');
   const totCost = Math.round(sum('cost'));
   const extraPinned = (state.data.custom_trees || []).filter(t => String(t.id || '').startsWith('CT-')).length;
 
+  // KPI cards
   const kpiBox = document.getElementById('est-kpi-cards');
   if (kpiBox) {
     kpiBox.innerHTML = `
       <div class="kpi-card">
         <div class="kpi-header"><span>Tổng dây ống tưới</span><span>💧</span></div>
         <div class="kpi-value" style="color:#38bdf8;">${fmtNum(totPipe)} m</div>
-        <div class="kpi-sub">Nhánh PE: ${fmtNum(totLateral)} m (${Math.ceil(totLateral / coilLen)} cuộn) • Chính: ${fmtNum(totMain)} m</div>
+        <div class="kpi-sub">Nhỏ PE: ${fmtNum(totLateral)} m (${Math.ceil(totLateral / coilLen)} cuộn) • To: ${fmtNum(totMain)} m</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-header"><span>Béc tưới &amp; Phụ kiện</span><span>🚿</span></div>
+        <div class="kpi-value">${fmtNum(totEmitters)} bộ</div>
+        <div class="kpi-sub">${fmtNum(totAllTrees)} cây × ${emPerTree} béc • ${totRows} khởi thủy &amp; bịt</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-header"><span>Tổng phân bón / năm</span><span>🌱</span></div>
-        <div class="kpi-value emerald">${fmtTonsFixed(totFertKg)}</div>
-        <div class="kpi-sub">~${fmtNum(Math.ceil(totFertKg / 50))} bao 50kg (NPK + Hữu cơ + Kali + Vôi + Xen)</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-header"><span>Béc phun &amp; Phụ kiện</span><span>🔌</span></div>
-        <div class="kpi-value">${fmtNum(totEmitters)} bộ</div>
-        <div class="kpi-sub">${totRows} khởi thủy đầu hàng • ${totRows} bịt cuối hàng</div>
+        <div class="kpi-value emerald">${fmtWeightShort(totFertKg)}</div>
+        <div class="kpi-sub">~${fmtNum(Math.ceil(totFertKg / 50))} bao 50kg (tách đủ 5 loại cây)</div>
       </div>
       <div class="kpi-card" style="border-color:var(--amber-500);">
-        <div class="kpi-header"><span>Kinh phí dự trù</span><span>💰</span></div>
+        <div class="kpi-header"><span>Tổng dự trù chi phí</span><span>💰</span></div>
         <div class="kpi-value amber">${fmtVnd(totCost)}</div>
-        <div class="kpi-sub">Vật tư + BVTV (${totPestL} lít) + Công (${totLabor} công)</div>
+        <div class="kpi-sub">Tưới: ${fmtVnd(totIrrCost)} • Phân: ${fmtVnd(totFertCost)}</div>
       </div>
     `;
   }
 
   const noteBox = document.getElementById('est-formula-note');
   if (noteBox) {
-    noteBox.innerHTML = `📐 <strong>Cơ sở tính live:</strong> <strong>${plots.length}</strong> khu (${totRows} hàng • <strong>${fmtNum(totCoffee)}</strong> cà phê • ${fmtNum(totInter)} cây xen). ` +
-      `Ống nhánh = <code>[(cây − hàng) × KC cây + hàng × 2m] × (1 + ${n.pipe_slack_pct}%)</code>; ` +
-      `Ống chính = <code>[(hàng − 1) × KC hàng + ${n.main_feed_per_plot_m}m dẫn từ ao] × (1 + ${Math.round(n.pipe_slack_pct * 0.5)}%)</code>.` +
+    noteBox.innerHTML = `📐 <strong>Công thức đang áp dụng:</strong> ` +
+      `<strong>Béc</strong> = <code>${fmtNum(totAllTrees)} cây × ${emPerTree}</code> • ` +
+      `<strong>Ống nhỏ PE</strong> = <code>${fmtNum(totRowLenM)}m hàng × ${latFactor} × (1 + ${n.pipe_slack_pct}%) = ${fmtNum(totLateral)}m</code> • ` +
+      `<strong>Ống to chính</strong> = <code>${fmtNum(totLateral)}m × ${n.main_m_per_100m_lateral}%${mainFeedPerPlot > 0 ? ` + ${fmtNum(mainFeedPerPlot)}m/khu` : ''} = ${fmtNum(totMain)}m</code>.` +
       (extraPinned > 0 ? ` <em>(Chưa cộng ${extraPinned} cây ghim lẻ ngoài hàng.)</em>` : '');
   }
 
+  // Khối 1: Bảng Số liệu cố định từ CSDL
+  const fixedTbody = document.getElementById('est-fixed-tbody');
+  if (fixedTbody) {
+    fixedTbody.innerHTML = rowsCalc.map(r => `
+      <tr>
+        <td><strong>${escapeHtml(r.p.code)}</strong><div style="font-size:11px;color:var(--text-dim);">${escapeHtml(r.p.name)}</div></td>
+        <td style="white-space:nowrap;">${r.areaHa.toFixed(2)} ha<div style="font-size:11px;color:var(--text-dim);">${fmtNum(r.areaM2)} m²</div></td>
+        <td style="white-space:nowrap;"><strong>${r.rowCnt} hàng</strong> ${escapeHtml(r.orientLabel)}</td>
+        <td style="white-space:nowrap;"><strong>${r.rs.toFixed(1)}m × ${r.ts.toFixed(1)}m</strong></td>
+        <td style="white-space:nowrap;color:#38bdf8;font-weight:700;">${fmtNum(r.rowLengthM)} m</td>
+        <td><strong>${fmtNum(r.coffee)}</strong></td>
+        <td>${fmtNum(r.pepper)}</td>
+        <td>${fmtNum(r.durian)}</td>
+        <td>${fmtNum(r.areca)}</td>
+        <td>${fmtNum(r.other)}</td>
+        <td style="font-weight:800;color:var(--emerald-400);">${fmtNum(r.totalTrees)}</td>
+      </tr>
+    `).join('') + `
+      <tr class="est-total-row">
+        <td>🔒 TỔNG CỐ ĐỊNH</td>
+        <td>${totAreaHa.toFixed(2)} ha</td>
+        <td>${totRows} hàng</td>
+        <td>—</td>
+        <td style="color:#38bdf8;">${fmtNum(totRowLenM)} m</td>
+        <td>${fmtNum(totCoffee)}</td>
+        <td>${fmtNum(totPepper)}</td>
+        <td>${fmtNum(totDurian)}</td>
+        <td>${fmtNum(totAreca)}</td>
+        <td>${fmtNum(totOther)}</td>
+        <td style="color:var(--emerald-400);">${fmtNum(totAllTrees)}</td>
+      </tr>
+    `;
+  }
+
+  // Bảng 1: Tổng hợp vật tư cần mua
   const items = [
-    { name: 'Dây ống nhánh PE tưới theo hàng', basis: `${fmtNum(totCoffee)} cây, ${totRows} hàng (+${n.pipe_slack_pct}% dư)`, qty: totLateral, unit: 'mét', conv: `${Math.ceil(totLateral / coilLen)} cuộn (${coilLen}m/cuộn)`, price: n.lateral_pipe_price_vnd, total: totLateral * n.lateral_pipe_price_vnd, scope: 'WHOLE_FARM', cat: 'IRRIGATION', depYears: 5 },
-    { name: 'Ống chính PVC / HDPE cấp nước', basis: `Gom ${totRows} đầu hàng + ${n.main_feed_per_plot_m}m/khu từ ao`, qty: totMain, unit: 'mét', conv: `${Math.ceil(totMain / 4)} ống 4m`, price: n.main_pipe_price_vnd, total: totMain * n.main_pipe_price_vnd, scope: 'WHOLE_FARM', cat: 'IRRIGATION', depYears: 10 },
-    { name: 'Béc phun mưa / nhỏ giọt + khởi thủy', basis: `${fmtNum(totCoffee + totInter)} cây × ${n.emitters_per_tree} béc/cây`, qty: totEmitters, unit: 'cái', conv: `+ ${totRows} van/khởi thủy + ${totRows} bịt cuối`, price: n.emitter_price_vnd, total: totEmitters * n.emitter_price_vnd, scope: 'WHOLE_FARM', cat: 'IRRIGATION', depYears: 5 },
-    { name: 'Phân bón NPK (cà phê)', basis: `${fmtNum(totCoffee)} cây × ${n.npk_kg_per_coffee} kg/năm`, qty: Math.round(totNpk), unit: 'kg', conv: `${fmtTonsFixed(totNpk)} (${Math.ceil(totNpk / 50)} bao 50kg)`, price: n.npk_price_vnd, total: totNpk * n.npk_price_vnd, scope: 'COFFEE', cat: 'FERTILIZER' },
-    { name: 'Phân hữu cơ vi sinh', basis: `${fmtNum(totCoffee)} cây × ${n.organic_kg_per_coffee} kg/năm`, qty: Math.round(totOrg), unit: 'kg', conv: `${fmtTonsFixed(totOrg)} (${Math.ceil(totOrg / 50)} bao 50kg)`, price: n.organic_price_vnd, total: totOrg * n.organic_price_vnd, scope: 'COFFEE', cat: 'FERTILIZER' },
-    { name: 'Phân Kali nuôi hạt', basis: `${fmtNum(totCoffee)} cây × ${n.kali_kg_per_coffee} kg/năm`, qty: Math.round(totKali), unit: 'kg', conv: `${fmtTonsFixed(totKali)} (${Math.ceil(totKali / 50)} bao 50kg)`, price: n.kali_price_vnd, total: totKali * n.kali_price_vnd, scope: 'COFFEE', cat: 'FERTILIZER' },
-    { name: 'Vôi bột cải tạo đất (nâng pH)', basis: `${fmtNum(totCoffee)} cây × ${n.lime_kg_per_coffee} kg/năm`, qty: Math.round(totLime), unit: 'kg', conv: `${fmtTonsFixed(totLime)} (${Math.ceil(totLime / 50)} bao 50kg)`, price: n.lime_price_vnd, total: totLime * n.lime_price_vnd, scope: 'COFFEE', cat: 'FERTILIZER' },
-    { name: 'Phân bón cây xen (Tiêu/SR/Cau)', basis: `${fmtNum(totInter)} cây xen × ${n.intercrop_fert_kg_per_tree} kg/năm`, qty: Math.round(totInterFert), unit: 'kg', conv: `${fmtTonsFixed(totInterFert)} (${Math.ceil(totInterFert / 50)} bao 50kg)`, price: n.intercrop_fert_price_vnd, total: totInterFert * n.intercrop_fert_price_vnd, scope: 'WHOLE_FARM', cat: 'FERTILIZER' },
-    { name: 'Thuốc BVTV / Chế phẩm sinh học', basis: `${sum('areaHa').toFixed(2)} ha × ${n.pesticide_liter_per_ha_round} lít × ${n.pesticide_rounds_per_year} đợt`, qty: totPestL, unit: 'lít', conv: `${Math.ceil(totPestL)} chai/lít`, price: n.pesticide_price_vnd, total: totPestL * n.pesticide_price_vnd, scope: 'WHOLE_FARM', cat: 'PESTICIDE' },
-    { name: 'Nhân công dự trù cả năm', basis: `${sum('areaHa').toFixed(2)} ha × ${n.labor_days_per_ha} công/ha`, qty: totLabor, unit: 'công', conv: `~${Math.ceil(totLabor / 12)} công/tháng`, price: n.labor_price_vnd, total: totLabor * n.labor_price_vnd, scope: 'WHOLE_FARM', cat: 'LABOR' },
+    { name: 'Ống nhánh nhỏ PE tưới theo hàng', basis: `${fmtNum(totRowLenM)}m hàng × ${latFactor} (+${n.pipe_slack_pct}% dư)`, qty: totLateral, unit: 'mét', conv: `${Math.ceil(totLateral / coilLen)} cuộn (${coilLen}m/cuộn)`, price: n.lateral_pipe_price_vnd, total: totLateral * n.lateral_pipe_price_vnd, scope: 'WHOLE_FARM', cat: 'IRRIGATION', depYears: 5 },
+    { name: 'Ống chính to PVC / HDPE', basis: `${n.main_m_per_100m_lateral}m / 100m ống nhỏ${mainFeedPerPlot > 0 ? ` + ${mainFeedPerPlot}m/khu` : ''}`, qty: totMain, unit: 'mét', conv: `${Math.ceil(totMain / 4)} ống 4m`, price: n.main_pipe_price_vnd, total: totMain * n.main_pipe_price_vnd, scope: 'WHOLE_FARM', cat: 'IRRIGATION', depYears: 10 },
+    { name: 'Béc tưới phun mưa / nhỏ giọt + khởi thủy', basis: `${fmtNum(totAllTrees)} cây × ${emPerTree} béc/cây`, qty: totEmitters, unit: 'cái', conv: `+ ${totRows} van/khởi thủy + ${totRows} bịt cuối`, price: n.emitter_price_vnd, total: totEmitters * n.emitter_price_vnd, scope: 'WHOLE_FARM', cat: 'IRRIGATION', depYears: 5 },
+    { name: 'Phân NPK (Cà phê)', basis: `${fmtNum(totCoffee)} cây × ${fmtDoseLabel(n.coffee_npk_dose, n.coffee_npk_unit)}`, qty: totNpk < 1 ? Math.round(totNpk * 1000) : Math.round(totNpk * 10) / 10, unit: totNpk < 1 ? 'g' : 'kg', conv: `${fmtWeightSmart(totNpk)} • ${Math.ceil(totNpk / 50)} bao 50kg`, price: totNpk < 1 ? n.npk_price_vnd / 1000 : n.npk_price_vnd, total: totNpk * n.npk_price_vnd, scope: 'COFFEE', cat: 'FERTILIZER' },
+    { name: 'Phân hữu cơ vi sinh (Cà phê)', basis: `${fmtNum(totCoffee)} cây × ${fmtDoseLabel(n.coffee_org_dose, n.coffee_org_unit)}`, qty: totOrg < 1 ? Math.round(totOrg * 1000) : Math.round(totOrg * 10) / 10, unit: totOrg < 1 ? 'g' : 'kg', conv: `${fmtWeightSmart(totOrg)} • ${Math.ceil(totOrg / 50)} bao 50kg`, price: totOrg < 1 ? n.organic_price_vnd / 1000 : n.organic_price_vnd, total: totOrg * n.organic_price_vnd, scope: 'COFFEE', cat: 'FERTILIZER' },
+    { name: 'Phân Kali nuôi hạt (Cà phê)', basis: `${fmtNum(totCoffee)} cây × ${fmtDoseLabel(n.coffee_kali_dose, n.coffee_kali_unit)}`, qty: totKali < 1 ? Math.round(totKali * 1000) : Math.round(totKali * 10) / 10, unit: totKali < 1 ? 'g' : 'kg', conv: `${fmtWeightSmart(totKali)} • ${Math.ceil(totKali / 50)} bao 50kg`, price: totKali < 1 ? n.kali_price_vnd / 1000 : n.kali_price_vnd, total: totKali * n.kali_price_vnd, scope: 'COFFEE', cat: 'FERTILIZER' },
+    { name: 'Vôi bột cải tạo đất (Cà phê)', basis: `${fmtNum(totCoffee)} cây × ${fmtDoseLabel(n.coffee_lime_dose, n.coffee_lime_unit)}`, qty: totLime < 1 ? Math.round(totLime * 1000) : Math.round(totLime * 10) / 10, unit: totLime < 1 ? 'g' : 'kg', conv: `${fmtWeightSmart(totLime)} • ${Math.ceil(totLime / 50)} bao 50kg`, price: totLime < 1 ? n.lime_price_vnd / 1000 : n.lime_price_vnd, total: totLime * n.lime_price_vnd, scope: 'COFFEE', cat: 'FERTILIZER' },
+    { name: 'Phân bón Hồ tiêu', basis: `${fmtNum(totPepper)} cây × ${fmtDoseLabel(n.pepper_fert_dose, n.pepper_fert_unit)}`, qty: totPepF < 1 ? Math.round(totPepF * 1000) : Math.round(totPepF * 10) / 10, unit: totPepF < 1 ? 'g' : 'kg', conv: totPepF > 0 ? `${fmtWeightSmart(totPepF)} • ${Math.ceil(totPepF / 50)} bao 50kg` : '—', price: totPepF < 1 ? n.pepper_fert_price_vnd / 1000 : n.pepper_fert_price_vnd, total: totPepF * n.pepper_fert_price_vnd, scope: 'PEPPER', cat: 'FERTILIZER' },
+    { name: 'Phân bón Sầu riêng', basis: `${fmtNum(totDurian)} cây × ${fmtDoseLabel(n.durian_fert_dose, n.durian_fert_unit)}`, qty: totDurF < 1 ? Math.round(totDurF * 1000) : Math.round(totDurF * 10) / 10, unit: totDurF < 1 ? 'g' : 'kg', conv: totDurF > 0 ? `${fmtWeightSmart(totDurF)} • ${Math.ceil(totDurF / 50)} bao 50kg` : '—', price: totDurF < 1 ? n.durian_fert_price_vnd / 1000 : n.durian_fert_price_vnd, total: totDurF * n.durian_fert_price_vnd, scope: 'DURIAN', cat: 'FERTILIZER' },
+    { name: 'Phân bón Cau', basis: `${fmtNum(totAreca)} cây × ${fmtDoseLabel(n.areca_fert_dose, n.areca_fert_unit)}`, qty: totAreF < 1 ? Math.round(totAreF * 1000) : Math.round(totAreF * 10) / 10, unit: totAreF < 1 ? 'g' : 'kg', conv: totAreF > 0 ? `${fmtWeightSmart(totAreF)} • ${Math.ceil(totAreF / 50)} bao 50kg` : '—', price: totAreF < 1 ? n.areca_fert_price_vnd / 1000 : n.areca_fert_price_vnd, total: totAreF * n.areca_fert_price_vnd, scope: 'WHOLE_FARM', cat: 'FERTILIZER' },
+    { name: 'Phân bón Cam / Ổi / Khác', basis: `${fmtNum(totOther)} cây × ${fmtDoseLabel(n.other_fert_dose, n.other_fert_unit)}`, qty: totOthF < 1 ? Math.round(totOthF * 1000) : Math.round(totOthF * 10) / 10, unit: totOthF < 1 ? 'g' : 'kg', conv: totOthF > 0 ? `${fmtWeightSmart(totOthF)} • ${Math.ceil(totOthF / 50)} bao 50kg` : '—', price: totOthF < 1 ? n.other_fert_price_vnd / 1000 : n.other_fert_price_vnd, total: totOthF * n.other_fert_price_vnd, scope: 'FRUIT_OTHER', cat: 'FERTILIZER' },
+    { name: 'Thuốc BVTV / Chế phẩm sinh học', basis: `${totAreaHa.toFixed(2)} ha × ${n.pesticide_liter_per_ha_round} lít × ${n.pesticide_rounds_per_year} đợt`, qty: totPestL, unit: 'lít', conv: `${Math.ceil(totPestL)} chai/lít`, price: n.pesticide_price_vnd, total: totPestL * n.pesticide_price_vnd, scope: 'WHOLE_FARM', cat: 'PESTICIDE' },
+    { name: 'Nhân công dự trù cả năm', basis: `${totAreaHa.toFixed(2)} ha × ${n.labor_days_per_ha} công/ha`, qty: totLabor, unit: 'công', conv: `~${Math.ceil(totLabor / 12)} công/tháng`, price: n.labor_price_vnd, total: totLabor * n.labor_price_vnd, scope: 'WHOLE_FARM', cat: 'LABOR' },
   ];
 
   const sumTbody = document.getElementById('est-summary-tbody');
@@ -1253,11 +1616,11 @@ function renderMaterialEstimateTab() {
       <tr>
         <td><strong>${escapeHtml(it.name)}</strong></td>
         <td style="font-size:12px;color:var(--text-dim);">${escapeHtml(it.basis)}</td>
-        <td style="white-space:nowrap;"><strong>${fmtNum(it.qty)}</strong> ${escapeHtml(it.unit)}</td>
+        <td style="white-space:nowrap;"><strong>${it.qty.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}</strong> ${escapeHtml(it.unit)}</td>
         <td style="white-space:nowrap;color:#a7f3d0;">${escapeHtml(it.conv)}</td>
         <td style="white-space:nowrap;">${fmtVnd(it.price)}/${escapeHtml(it.unit)}</td>
         <td style="white-space:nowrap;color:#fbbf24;font-weight:700;">${fmtVnd(it.total)}</td>
-        <td><button type="button" class="btn btn-secondary btn-sm" data-est-to-exp="${idx}" title="Chuyển thành khoản chi phí mua vào">+ Ghi chi</button></td>
+        <td><button type="button" class="btn btn-secondary btn-sm" style="white-space:nowrap;" data-est-to-exp="${idx}" title="Chuyển thành khoản chi phí mua vào">+ Ghi chi</button></td>
       </tr>
     `).join('') + `
       <tr class="est-total-row">
@@ -1273,24 +1636,129 @@ function renderMaterialEstimateTab() {
     });
   }
 
+  // Bảng 2: Dự trù chi phí theo từng khu
   const plotTbody = document.getElementById('est-plots-tbody');
   if (plotTbody) {
     plotTbody.innerHTML = rowsCalc.map(r => `
       <tr>
         <td><strong>${escapeHtml(r.p.code)}</strong><div style="font-size:11px;color:var(--text-dim);">${escapeHtml(r.p.name)}</div></td>
-        <td style="white-space:nowrap;">${r.rowCnt} hàng • ${fmtNum(r.coffee)} CF</td>
-        <td style="white-space:nowrap;"><strong>${r.rs.toFixed(1)}m × ${r.ts.toFixed(1)}m</strong></td>
+        <td style="white-space:nowrap;">${r.rowCnt} hàng • ${fmtNum(r.totalTrees)} cây<div style="font-size:11px;color:var(--text-dim);">KC ${r.rs.toFixed(1)}m × ${r.ts.toFixed(1)}m • ${r.areaHa.toFixed(2)} ha</div></td>
+        <td style="white-space:nowrap;color:#38bdf8;">${fmtNum(r.rowLengthM)} m</td>
+        <td style="white-space:nowrap;"><strong>${fmtNum(r.emitters)}</strong></td>
         <td style="white-space:nowrap;color:#38bdf8;font-weight:600;">${fmtNum(r.lateralM)} m</td>
         <td style="white-space:nowrap;color:#38bdf8;">${fmtNum(r.mainM)} m</td>
-        <td>${fmtNum(r.emitters)}</td>
-        <td>${(r.npkKg / 1000).toFixed(2)}</td>
-        <td>${(r.orgKg / 1000).toFixed(2)}</td>
-        <td>${(r.kaliKg / 1000).toFixed(2)}</td>
-        <td>${(r.limeKg / 1000).toFixed(2)}</td>
-        <td style="white-space:nowrap;color:#fbbf24;font-weight:700;">${fmtVnd(r.cost)}</td>
+        <td style="white-space:nowrap;">${fmtVnd(r.irrCost)}</td>
+        <td style="white-space:nowrap;color:#a7f3d0;">${fmtWeightShort(r.totalFertKg)}</td>
+        <td style="white-space:nowrap;">${fmtVnd(r.fertCost)}</td>
+        <td style="white-space:nowrap;">${fmtVnd(r.opsCost)}</td>
+        <td style="white-space:nowrap;color:#fbbf24;font-weight:800;">${fmtVnd(r.cost)}</td>
       </tr>
-    `).join('');
+    `).join('') + `
+      <tr class="est-total-row">
+        <td>TỔNG ${rowsCalc.length} KHU</td>
+        <td>${totRows} hàng • ${fmtNum(totAllTrees)} cây</td>
+        <td style="color:#38bdf8;">${fmtNum(totRowLenM)} m</td>
+        <td>${fmtNum(totEmitters)}</td>
+        <td style="color:#38bdf8;">${fmtNum(totLateral)} m</td>
+        <td style="color:#38bdf8;">${fmtNum(totMain)} m</td>
+        <td>${fmtVnd(totIrrCost)}</td>
+        <td style="color:#a7f3d0;">${fmtWeightShort(totFertKg)}</td>
+        <td>${fmtVnd(totFertCost)}</td>
+        <td>${fmtVnd(totOpsCost)}</td>
+        <td style="color:var(--emerald-400);">${fmtVnd(totCost)}</td>
+      </tr>
+    `;
   }
+
+  // Bảng 3: Dự trù chi phí theo từng loại cây trồng
+  const cropRows = [
+    {
+      label: '☕ Cà phê',
+      sub: 'Gồm NPK + Hữu cơ + Kali + Vôi',
+      trees: totCoffee,
+      doseText: `${fmtDoseLabel(n.coffee_npk_dose, n.coffee_npk_unit)} NPK • ${fmtDoseLabel(n.coffee_org_dose, n.coffee_org_unit)} HC`,
+      fertKg: totNpk + totOrg + totKali + totLime,
+      fertCost: totNpk * n.npk_price_vnd + totOrg * n.organic_price_vnd + totKali * n.kali_price_vnd + totLime * n.lime_price_vnd,
+    },
+    {
+      label: '🌶️ Hồ tiêu',
+      sub: 'Phân chuyên dùng tiêu',
+      trees: totPepper,
+      doseText: fmtDoseLabel(n.pepper_fert_dose, n.pepper_fert_unit),
+      fertKg: totPepF,
+      fertCost: totPepF * n.pepper_fert_price_vnd,
+    },
+    {
+      label: '🌳 Sầu riêng',
+      sub: 'Phân chuyên dùng sầu riêng',
+      trees: totDurian,
+      doseText: fmtDoseLabel(n.durian_fert_dose, n.durian_fert_unit),
+      fertKg: totDurF,
+      fertCost: totDurF * n.durian_fert_price_vnd,
+    },
+    {
+      label: '🌴 Cau',
+      sub: 'Phân bón cho cây cau',
+      trees: totAreca,
+      doseText: fmtDoseLabel(n.areca_fert_dose, n.areca_fert_unit),
+      fertKg: totAreF,
+      fertCost: totAreF * n.areca_fert_price_vnd,
+    },
+    {
+      label: '🍊 Cam / Ổi / Khác',
+      sub: 'Phân bón cây ăn trái xen',
+      trees: totOther,
+      doseText: fmtDoseLabel(n.other_fert_dose, n.other_fert_unit),
+      fertKg: totOthF,
+      fertCost: totOthF * n.other_fert_price_vnd,
+    },
+  ].map(cr => {
+    const emitters = Math.ceil(cr.trees * emPerTree);
+    const emCost = emitters * Number(n.emitter_price_vnd || 0);
+    return { ...cr, emitters, emCost, total: cr.fertCost + emCost };
+  });
+
+  const cropsTbody = document.getElementById('est-crops-tbody');
+  if (cropsTbody) {
+    const totCropEmCost = cropRows.reduce((a, c) => a + c.emCost, 0);
+    const totCropCost = cropRows.reduce((a, c) => a + c.total, 0);
+    cropsTbody.innerHTML = cropRows.map(c => `
+      <tr>
+        <td><strong>${c.label}</strong><div style="font-size:11px;color:var(--text-dim);">${escapeHtml(c.sub)}</div></td>
+        <td><strong>${fmtNum(c.trees)}</strong> cây</td>
+        <td>${fmtNum(c.emitters)} béc</td>
+        <td style="white-space:nowrap;">${fmtVnd(c.emCost)}</td>
+        <td style="font-size:12px;color:var(--text-dim);">${escapeHtml(c.doseText)}</td>
+        <td style="white-space:nowrap;font-weight:700;color:#a7f3d0;">${fmtWeightSmart(c.fertKg)}</td>
+        <td style="white-space:nowrap;">${c.fertKg > 0 ? `${Math.ceil(c.fertKg / 50)} bao 50kg • ${fmtTonsFixed(c.fertKg)}` : '—'}</td>
+        <td style="white-space:nowrap;">${fmtVnd(c.fertCost)}</td>
+        <td style="white-space:nowrap;color:#fbbf24;font-weight:800;">${fmtVnd(c.total)}</td>
+      </tr>
+    `).join('') + `
+      <tr class="est-total-row">
+        <td>TỔNG THEO LOẠI CÂY</td>
+        <td>${fmtNum(totAllTrees)} cây</td>
+        <td>${fmtNum(totEmitters)} béc</td>
+        <td>${fmtVnd(totCropEmCost)}</td>
+        <td>—</td>
+        <td style="color:#a7f3d0;">${fmtWeightSmart(totFertKg)}</td>
+        <td>${Math.ceil(totFertKg / 50)} bao 50kg • ${fmtTonsFixed(totFertKg)}</td>
+        <td>${fmtVnd(totFertCost)}</td>
+        <td style="color:var(--emerald-400);">${fmtVnd(totCropCost)}</td>
+      </tr>
+      <tr>
+        <td colspan="9" style="font-size:11.5px;color:var(--text-dim);background:rgba(56,189,248,0.06);">
+          💡 <em>Chi phí dùng chung toàn trang trại (không gắn riêng 1 loại cây):</em>
+          Ống nhỏ PE + Ống to PVC: <strong>${fmtVnd(totLateral * n.lateral_pipe_price_vnd + totMain * n.main_pipe_price_vnd)}</strong> •
+          Thuốc BVTV + Nhân công: <strong>${fmtVnd(totOpsCost)}</strong> •
+          Tổng hợp toàn vườn = <strong>${fmtVnd(totCost)}</strong>.
+        </td>
+      </tr>
+    `;
+  }
+
+  applyEstViewMode(state.estViewMode);
+  updateEstimateSandbox();
 }
 
 function updateEditPlotDensityPreview() {
@@ -1663,6 +2131,22 @@ function bindUiEvents() {
       state.estNorms[inp.dataset.estNorm] = val;
       renderMaterialEstimateTab();
     });
+  });
+  document.querySelectorAll('[data-est-norm-unit]').forEach(sel => {
+    sel.addEventListener('change', () => {
+      state.estNorms[sel.dataset.estNormUnit] = sel.value === 'g' ? 'g' : 'kg';
+      renderMaterialEstimateTab();
+    });
+  });
+  document.querySelectorAll('[data-est-view]').forEach(btn => {
+    btn.addEventListener('click', () => applyEstViewMode(btn.dataset.estView));
+  });
+  ['est-sb-trees', 'est-sb-rowm', 'est-sb-gram'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', updateEstimateSandbox);
+  });
+  document.getElementById('btn-est-goto-plots')?.addEventListener('click', () => {
+    switchTab('tab-plots');
+    showToast('Cập nhật số cây trên từng hàng hoặc khoảng cách (hàng × cây) — tab Dự trù sẽ tự tính lại.');
   });
   document.getElementById('btn-est-reset')?.addEventListener('click', () => {
     state.estNorms = { ...DEFAULT_EST_NORMS };

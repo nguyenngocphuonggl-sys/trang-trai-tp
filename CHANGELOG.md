@@ -4,6 +4,17 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.6.0] - 2026-12-24 (`2027_01`)
+### 195 Biểu Tượng (Icon) Theo 7 Chủ Đề & Dự Trù Vật Tư Chi Tiết Theo Khu / Loại Cây / Tổng Hợp (Đơn Vị `g`/`kg`)
+- **Bộ chọn icon mở rộng ([index.html](static/index.html), [styles.css](static/css/styles.css), [app.js](static/js/app.js)):** Mở rộng từ 48 lên **195 icon duy nhất** chia **7 chủ đề** (`💧 Nước & Tưới`, `⚡ Điện & Xăng`, `🧪 Phân & Thuốc`, `☕ Cây & Trái`, `👷 Công & Máy`, `💰 Tài chính`, `⚖️ Đơn vị`), kèm **ô tìm kiếm thông minh giữ dấu tiếng Việt** (gõ `ống` chỉ ra icon ống/tưới, không khớp nhầm `công`/`nông`) và **8 nút lọc chủ đề**.
+- **Nâng cấp tab `🧮 Dự trù vật tư` ([app.py](app.py), [index.html](static/index.html), [styles.css](static/css/styles.css), [app.js](static/js/app.js)):**
+  - Thêm khối **`🔒 Số Liệu Cố Định Trang Trại`** (chỉ đọc, đồng bộ trực tiếp từ CSDL `plots` + `plot_rows`: diện tích, số hàng & hướng, khoảng cách cố định, chiều dài hàng ước tính **`7.977 m`**, số cây từng loại).
+  - Thêm định mức trực quan: **béc/cây** (`100 cây → 100 béc`), **ống nhỏ/m hàng** (`100m hàng → 100m ống nhỏ`), **ống chính to/100m ống nhỏ** (`100m ống nhỏ → 10m ống to`), **dự phòng uốn lượn %** và **máy tính nhẩm nhanh (`⚡ Thử tính nhanh`)**.
+  - Tách riêng liều lượng phân bón kèm **bộ chọn đơn vị `g` hoặc `kg` / cây** cho từng loại cây (**☕ Cà phê** [NPK, Hữu cơ, Kali, Vôi], **🌶️ Hồ tiêu**, **🌳 Sầu riêng**, **🌴 Cau**, **🍊 Cam/Ổi/Khác**) — tự động quy đổi **`g ↔ kg ↔ tấn ↔ bao 50kg`** *(VD: `5 g/cây × 100 cây = 500 g (0,5 kg)`)* và lưu bền vững qua `PUT /api/estimation-norms` (tương thích ngược với khóa cũ).
+  - Hiển thị **3 bảng phân tách rõ ràng** kèm thanh chuyển chế độ xem (`📑 Hiện tất cả 3 bảng`, `📦 Tổng hợp cần mua`, `🗺️ Dự trù theo từng khu`, `🌱 Dự trù theo loại cây`), ưu tiên khớp danh mục **`💧 Ống tưới tiêu`** khi bấm **`+ Ghi chi`** (nút gọn 1 dòng, Bảng 2 hiện đủ 11 cột không bị cắt mép ở `1440×900`).
+
+---
+
 ## [v6.5.0] - 2026-12-24 (`2027_01`)
 ### Dấu Chấm Phân Cách Hàng Nghìn Trong Ô Nhập Tiền & Nút `✏️ Sửa` Chi Phí / Doanh Thu
 - **Tự động chèn dấu chấm (`.`) ngay khi gõ tiền ([index.html](static/index.html), [app.js](static/js/app.js)):** Áp dụng trên toàn bộ ô nhập VNĐ (`Đơn giá`, `Tổng thành tiền`, `Thanh lý`, `Đơn giá bán thu hoạch`, `Chi phí nhân công nhật ký`, `Đơn giá vật tư kho` và 10 ô đơn giá trong `🧮 Dự trù vật tư`), hiển thị rõ **`200.000`**, **`20.000.000`**, **`1.500.000`** và giữ đúng vị trí con trỏ khi gõ.
