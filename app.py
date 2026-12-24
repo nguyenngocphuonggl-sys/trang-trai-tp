@@ -9,6 +9,7 @@ Hệ Thống Quản Lý Trang Trại Thông Minh 3D:
 - Báo cáo Lãi / Lỗ (Doanh thu - Chi phí = Lãi/Lỗ) đồng bộ thời gian thực
 """
 
+import base64
 import hashlib
 import hmac
 import json
@@ -19,7 +20,7 @@ import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -64,8 +65,8 @@ SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(
-    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.6.2 — Mùa vụ 2027)",
-    version="6.6.2",
+    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.7.0 — Mùa vụ 2027)",
+    version="6.7.0",
 )
 
 DEFAULT_ESTIMATION_NORMS: Dict[str, Any] = {
@@ -186,27 +187,161 @@ def get_estimation_norms(conn: sqlite3.Connection) -> Dict[str, Any]:
 def make_unique_id(prefix: str) -> str:
     return f"{prefix}-{datetime.now().strftime('%Y%m%d%H%M%S%f')[:18]}-{secrets.token_hex(2)}"
 
-# Cấu hình bảo mật khi chia sẻ ra mạng LAN / Internet
+# Cấu hình bảo mật, RBAC (ADMIN / EDITOR / VIEWER), TLS & Mã hóa sao lưu
+# TUYỆT ĐỐI KHÔNG đặt mật khẩu cứng trong mã nguồn — đọc qua biến môi trường hoặc data/security.json (đã gitignore).
 SECURITY_CONFIG_PATH = DATA_DIR / "security.json"
 SESSION_COOKIE_NAME = "tp_farm_session"
 SESSION_SECRET = os.environ.get("APP_SECRET") or secrets.token_hex(32)
+TLS_ENABLED = bool((os.environ.get("TP_SSL_CERTFILE") or "").strip() and (os.environ.get("TP_SSL_KEYFILE") or "").strip())
+
+ROLE_LABELS = {
+    "ADMIN": "Chủ trang trại (ADMIN)",
+    "EDITOR": "Kỹ thuật / Quản lý (EDITOR)",
+    "VIEWER": "Chỉ xem / AI (VIEWER)",
+}
+
+
+def get_security_config() -> Dict[str, Any]:
+    cfg: Dict[str, Any] = {}
+    if SECURITY_CONFIG_PATH.exists():
+        try:
+            loaded = json.loads(SECURITY_CONFIG_PATH.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                cfg = loaded
+        except Exception:
+            cfg = {}
+    return cfg
+
+
+def get_configured_role_credentials() -> Dict[str, str]:
+    """Trả về dict role -> secret (từ env hoặc security.json). Không có mật khẩu cứng trong code."""
+    cfg = get_security_config()
+    creds: Dict[str, str] = {}
+    admin_pin = (os.environ.get("APP_PIN") or str(cfg.get("admin_pin") or cfg.get("pin") or "")).strip()
+    editor_pin = (os.environ.get("APP_EDITOR_PIN") or str(cfg.get("editor_pin") or "")).strip()
+    viewer_pin = (os.environ.get("APP_VIEWER_PIN") or str(cfg.get("viewer_pin") or "")).strip()
+    if admin_pin:
+        creds["ADMIN"] = admin_pin
+    if editor_pin:
+        creds["EDITOR"] = editor_pin
+    if viewer_pin:
+        creds["VIEWER"] = viewer_pin
+    return creds
 
 
 def get_configured_pin() -> str:
-    env_pin = (os.environ.get("APP_PIN") or "").strip()
-    if env_pin:
-        return env_pin
-    if SECURITY_CONFIG_PATH.exists():
-        try:
-            cfg = json.loads(SECURITY_CONFIG_PATH.read_text(encoding="utf-8"))
-            return str(cfg.get("pin", "")).strip()
-        except Exception:
-            return ""
-    return ""
+    return get_configured_role_credentials().get("ADMIN", "")
 
 
-def make_session_token(pin: str) -> str:
-    return hmac.new(SESSION_SECRET.encode("utf-8"), pin.encode("utf-8"), hashlib.sha256).hexdigest()
+def verify_pin_for_role(input_pin: str) -> Optional[str]:
+    clean = (input_pin or "").strip()
+    if not clean:
+        return None
+    # Ưu tiên đối chiếu hash PBKDF2 nếu security.json lưu role_hashes
+    cfg = get_security_config()
+    role_hashes = cfg.get("role_hashes")
+    if isinstance(role_hashes, dict):
+        for role_name in ("ADMIN", "EDITOR", "VIEWER"):
+            spec = role_hashes.get(role_name)
+            if isinstance(spec, dict) and spec.get("salt") and spec.get("hash"):
+                dk = hashlib.pbkdf2_hmac("sha256", clean.encode("utf-8"), bytes.fromhex(spec["salt"]), int(spec.get("iterations", 120000))).hex()
+                if hmac.compare_digest(dk, str(spec["hash"])):
+                    return role_name
+    creds = get_configured_role_credentials()
+    for role_name in ("ADMIN", "EDITOR", "VIEWER"):
+        expected = creds.get(role_name)
+        if expected and hmac.compare_digest(clean, expected):
+            return role_name
+    return None
+
+
+def is_auth_required() -> bool:
+    cfg = get_security_config()
+    has_hashes = isinstance(cfg.get("role_hashes"), dict) and len(cfg.get("role_hashes")) > 0
+    return bool(get_configured_role_credentials()) or has_hashes
+
+
+def make_session_token(role: str) -> str:
+    payload = f"{role}|{secrets.token_hex(8)}"
+    sig = hmac.new(SESSION_SECRET.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{payload}|{sig}"
+
+
+def verify_session_token(token: str) -> Optional[str]:
+    if not token or token.count("|") != 2:
+        return None
+    role, nonce, sig = token.split("|", 2)
+    if role not in ROLE_LABELS:
+        return None
+    expected = hmac.new(SESSION_SECRET.encode("utf-8"), f"{role}|{nonce}".encode("utf-8"), hashlib.sha256).hexdigest()
+    return role if hmac.compare_digest(sig, expected) else None
+
+
+def resolve_request_role(request: Request) -> Tuple[Optional[str], bool]:
+    """Trả về (role, is_ai_readonly). Header X-TP-AI-Mode: read-only ép quyền chỉ đọc VIEWER."""
+    ai_ro = (request.headers.get("X-TP-AI-Mode") or "").strip().lower() in {"read-only", "readonly", "ro", "1", "true"}
+    if not is_auth_required():
+        return ("VIEWER" if ai_ro else "ADMIN"), ai_ro
+    token = request.cookies.get(SESSION_COOKIE_NAME, "")
+    role = verify_session_token(token)
+    if role is None:
+        return None, ai_ro
+    if ai_ro:
+        return "VIEWER", True
+    return role, False
+
+
+def derive_fernet_key(passphrase: str, salt: bytes):
+    from cryptography.fernet import Fernet
+    dk = hashlib.pbkdf2_hmac("sha256", passphrase.encode("utf-8"), salt, 200000, dklen=32)
+    return Fernet(base64.urlsafe_b64encode(dk))
+
+
+def encrypt_payload_bytes(raw_bytes: bytes, passphrase: str) -> bytes:
+    salt = secrets.token_bytes(16)
+    f = derive_fernet_key(passphrase, salt)
+    return b"TPENC1|" + salt + b"|" + f.encrypt(raw_bytes)
+
+
+def decrypt_payload_bytes(enc_bytes: bytes, passphrase: str) -> bytes:
+    if not enc_bytes.startswith(b"TPENC1|"):
+        raise ValueError("Định dạng file mã hóa không hợp lệ.")
+    rest = enc_bytes[len(b"TPENC1|"):]
+    salt, token = rest[:16], rest[17:]
+    f = derive_fernet_key(passphrase, salt)
+    return f.decrypt(token)
+
+
+def log_audit_event(
+    actor_role: str,
+    actor_label: str,
+    method: str,
+    path: str,
+    status_code: int,
+    client_ip: str,
+    summary: str = "",
+) -> None:
+    try:
+        with sqlite3.connect(str(DB_PATH)) as conn:
+            conn.execute(
+                """
+                INSERT INTO audit_log (created_at, actor_role, actor_label, method, path, status_code, client_ip, summary)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    actor_role or "UNKNOWN",
+                    actor_label or "",
+                    method,
+                    path,
+                    int(status_code),
+                    client_ip or "",
+                    (summary or "")[:300],
+                ),
+            )
+            conn.commit()
+    except Exception:
+        pass
 
 
 # Thu hẹp CORS: chỉ cho phép local / mạng LAN nội bộ (không dùng "*" kèm credentials)
@@ -221,21 +356,44 @@ app.add_middleware(
 
 @app.middleware("http")
 async def pin_auth_middleware(request: Request, call_next):
-    pin = get_configured_pin()
     path = request.url.path
-    if pin and path.startswith("/api/") and path not in {"/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/logout"}:
-        token = request.cookies.get(SESSION_COOKIE_NAME, "")
-        expected = make_session_token(pin)
-        if not token or not hmac.compare_digest(token, expected):
+    method = request.method.upper()
+    client_ip = request.client.host if request.client else ""
+    is_write = method in {"POST", "PUT", "PATCH", "DELETE"}
+    public_api = {"/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/logout"}
+
+    role, ai_ro = resolve_request_role(request)
+    if path.startswith("/api/") and path not in public_api:
+        if is_auth_required() and role is None:
             return JSONResponse(status_code=401, content={"detail": "Vui lòng nhập mã PIN để truy cập."})
+        if is_write:
+            if ai_ro:
+                log_audit_event("AI_READONLY", "AI (chỉ đọc)", method, path, 403, client_ip, "Chặn ghi/xóa ở chế độ AI chỉ đọc")
+                return JSONResponse(status_code=403, content={"detail": "Chế độ AI chỉ đọc: thao tác sửa/xóa cần người duyệt."})
+            if role == "VIEWER":
+                log_audit_event("VIEWER", ROLE_LABELS["VIEWER"], method, path, 403, client_ip, "Chặn ghi/xóa do quyền Chỉ xem")
+                return JSONResponse(status_code=403, content={"detail": "Vai trò Chỉ xem (VIEWER) không được phép sửa/xóa dữ liệu."})
+            if role == "EDITOR" and (method == "DELETE" or "/restore" in path or path == "/api/snapshots/encrypted"):
+                log_audit_event("EDITOR", ROLE_LABELS["EDITOR"], method, path, 403, client_ip, "Chặn xóa/khôi phục do thiếu quyền ADMIN")
+                return JSONResponse(status_code=403, content={"detail": "Vai trò Kỹ thuật (EDITOR) cần quyền Chủ trang trại (ADMIN) để xóa hoặc khôi phục."})
+
     response = await call_next(request)
+
+    if path.startswith("/api/") and is_write and path != "/api/auth/status":
+        label = "AI (chỉ đọc)" if ai_ro else ROLE_LABELS.get(role or "ADMIN", "ADMIN")
+        log_audit_event(role or "ADMIN", label, method, path, response.status_code, client_ip, f"{method} {path}")
+
     # Ngăn trình duyệt giữ bản cũ index.html / js / css khi mở lại bằng F5 hoặc shortcut Desktop
     if path == "/" or path.startswith("/api/") or (path.startswith("/static/") and not path.startswith("/static/vendor/") and not path.startswith("/static/assets/")):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
+    # Header bảo mật cơ bản
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Referrer-Policy"] = "same-origin"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6", "6.6.1", "6.6.2"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6", "6.6.1", "6.6.2", "6.7"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -246,29 +404,46 @@ class PinLoginRequest(BaseModel):
 
 @app.get("/api/auth/status")
 def api_auth_status(request: Request):
-    pin = get_configured_pin()
-    if not pin:
-        return {"pin_required": False, "authenticated": True}
-    token = request.cookies.get(SESSION_COOKIE_NAME, "")
-    ok = bool(token) and hmac.compare_digest(token, make_session_token(pin))
-    return {"pin_required": True, "authenticated": ok}
+    required = is_auth_required()
+    role, ai_ro = resolve_request_role(request)
+    if not required:
+        return {
+            "pin_required": False,
+            "authenticated": True,
+            "role": role or "ADMIN",
+            "role_label": ROLE_LABELS.get(role or "ADMIN", "ADMIN"),
+            "ai_readonly": ai_ro,
+            "tls_enabled": TLS_ENABLED,
+        }
+    return {
+        "pin_required": True,
+        "authenticated": role is not None,
+        "role": role,
+        "role_label": ROLE_LABELS.get(role, "") if role else "",
+        "ai_readonly": ai_ro,
+        "tls_enabled": TLS_ENABLED,
+    }
 
 
 @app.post("/api/auth/login")
-def api_auth_login(payload: PinLoginRequest):
-    pin = get_configured_pin()
-    if not pin:
-        return {"status": "ok", "authenticated": True}
-    if not hmac.compare_digest((payload.pin or "").strip(), pin):
+def api_auth_login(payload: PinLoginRequest, request: Request):
+    client_ip = request.client.host if request.client else ""
+    if not is_auth_required():
+        return {"status": "ok", "authenticated": True, "role": "ADMIN", "role_label": ROLE_LABELS["ADMIN"]}
+    role = verify_pin_for_role(payload.pin)
+    if not role:
+        log_audit_event("ANON", "Đăng nhập sai PIN", "POST", "/api/auth/login", 401, client_ip, "Sai mã PIN")
         raise HTTPException(status_code=401, detail="Mã PIN không chính xác.")
-    resp = JSONResponse({"status": "ok", "authenticated": True})
+    resp = JSONResponse({"status": "ok", "authenticated": True, "role": role, "role_label": ROLE_LABELS[role]})
     resp.set_cookie(
         key=SESSION_COOKIE_NAME,
-        value=make_session_token(pin),
+        value=make_session_token(role),
         httponly=True,
+        secure=TLS_ENABLED,
         samesite="lax",
         max_age=60 * 60 * 24 * 7,
     )
+    log_audit_event(role, ROLE_LABELS[role], "POST", "/api/auth/login", 200, client_ip, f"Đăng nhập vai trò {role}")
     return resp
 
 
@@ -493,6 +668,18 @@ def init_database() -> None:
                 z REAL NOT NULL,
                 note TEXT DEFAULT '',
                 created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                actor_role TEXT NOT NULL DEFAULT 'ADMIN',
+                actor_label TEXT DEFAULT '',
+                method TEXT NOT NULL,
+                path TEXT NOT NULL,
+                status_code INTEGER NOT NULL DEFAULT 200,
+                client_ip TEXT DEFAULT '',
+                summary TEXT DEFAULT ''
             );
             """
         )
@@ -1012,7 +1199,7 @@ def api_health():
     return {
         "status": "ok",
         "app": "Hệ Thống Quản Lý Trang Trại Thông Minh 3D",
-        "version": "6.6.2",
+        "version": "6.7.0",
         "map_version": MAP_VERSION,
         "port": 8686,
         "plots_count": plots_cnt,
@@ -1926,7 +2113,7 @@ def api_create_snapshot(payload: SnapshotCreate):
     now = datetime.now()
     with get_db() as conn:
         cnt = conn.execute("SELECT COUNT(*) AS c FROM snapshots").fetchone()["c"]
-        version_tag = f"v6.6.2.{cnt}_{now.strftime('%Y-%m-%d_%H%M%S')}"
+        version_tag = f"v6.7.0.{cnt}_{now.strftime('%Y-%m-%d_%H%M%S')}"
         period_code = payload.custom_period or "2027_01"
         snap = export_snapshot_internal(conn, version_tag=version_tag, period_code=period_code, note=payload.note or "Bản sao lưu nhanh", update_changelog=True)
     return {"status": "ok", "snapshot": snap, "message": f"Đã lưu phiên bản {version_tag}."}
@@ -2055,6 +2242,71 @@ def api_restore_snapshot(snapshot_id: str):
     return {"status": "ok", "message": f"Đã khôi phục dữ liệu về phiên bản {snap['version_tag']}."}
 
 
+class EncryptedBackupRequest(BaseModel):
+    passphrase: Optional[str] = ""
+    custom_period: Optional[str] = "2027_01"
+    note: Optional[str] = "Bản sao lưu mã hóa (Fernet PBKDF2-SHA256)"
+
+
+@app.get("/api/audit-logs")
+def api_list_audit_logs(limit: int = Query(default=100, ge=1, le=500)):
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT id, created_at, actor_role, actor_label, method, path, status_code, client_ip, summary FROM audit_log ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return {"items": [row_to_dict(r) for r in rows]}
+
+
+@app.get("/api/security/status")
+def api_security_status(request: Request):
+    role, ai_ro = resolve_request_role(request)
+    with get_db() as conn:
+        audit_cnt = conn.execute("SELECT COUNT(*) AS c FROM audit_log").fetchone()["c"]
+        enc_files = len(list(SNAPSHOT_DIR.glob("*.enc")))
+    return {
+        "rbac_enabled": is_auth_required(),
+        "roles_configured": sorted(get_configured_role_credentials().keys()) or (["ADMIN"] if is_auth_required() else ["LOCAL_ADMIN"]),
+        "current_role": role or "ANON",
+        "ai_readonly": ai_ro,
+        "tls_enabled": TLS_ENABLED,
+        "backup_encryption_env_set": bool((os.environ.get("TP_BACKUP_PASSWORD") or "").strip()),
+        "encrypted_snapshots_count": enc_files,
+        "audit_log_count": audit_cnt,
+        "offsite_dir_configured": bool((os.environ.get("TP_OFFSITE_BACKUP_DIR") or "").strip()),
+    }
+
+
+@app.post("/api/snapshots/encrypted")
+def api_create_encrypted_snapshot(payload: EncryptedBackupRequest):
+    pw = (payload.passphrase or os.environ.get("TP_BACKUP_PASSWORD") or "").strip()
+    if len(pw) < 6:
+        raise HTTPException(status_code=400, detail="Mật khẩu mã hóa sao lưu phải từ 6 ký tự trở lên (hoặc đặt biến môi trường TP_BACKUP_PASSWORD).")
+    now = datetime.now()
+    with get_db() as conn:
+        cnt = conn.execute("SELECT COUNT(*) AS c FROM snapshots").fetchone()["c"]
+        version_tag = f"v6.7.0.{cnt}_enc_{now.strftime('%Y-%m-%d_%H%M%S')}"
+        dump_data = build_raw_dump(conn)
+    raw_json = json.dumps(
+        {
+            "snapshot_meta": {
+                "version_tag": version_tag,
+                "period_code": payload.custom_period or "2027_01",
+                "created_at": now.strftime("%Y-%m-%d %H:%M:%S"),
+                "note": payload.note or "Bản sao lưu mã hóa",
+                "encrypted": True,
+            },
+            "data": dump_data,
+        },
+        ensure_ascii=False,
+        indent=2,
+    ).encode("utf-8")
+    enc_bytes = encrypt_payload_bytes(raw_json, pw)
+    filename = f"{version_tag}.tpbak.enc"
+    (SNAPSHOT_DIR / filename).write_bytes(enc_bytes)
+    return {"status": "ok", "filename": filename, "size_bytes": len(enc_bytes), "message": f"Đã xuất bản sao lưu mã hóa {filename} (Fernet + PBKDF2-SHA256)."}
+
+
 @app.get("/api/snapshots/{snapshot_id}/download")
 def api_download_snapshot(snapshot_id: str):
     with get_db() as conn:
@@ -2177,4 +2429,10 @@ init_database()
 if __name__ == "__main__":
     host = os.environ.get("HOST", "127.0.0.1").strip() or "127.0.0.1"
     port = int(os.environ.get("PORT", "8686"))
-    uvicorn.run("app:app", host=host, port=port, reload=False)
+    ssl_cert = (os.environ.get("TP_SSL_CERTFILE") or "").strip() or None
+    ssl_key = (os.environ.get("TP_SSL_KEYFILE") or "").strip() or None
+    uvicorn_kwargs: Dict[str, Any] = {"host": host, "port": port, "reload": False}
+    if ssl_cert and ssl_key and Path(ssl_cert).exists() and Path(ssl_key).exists():
+        uvicorn_kwargs["ssl_certfile"] = ssl_cert
+        uvicorn_kwargs["ssl_keyfile"] = ssl_key
+    uvicorn.run("app:app", **uvicorn_kwargs)

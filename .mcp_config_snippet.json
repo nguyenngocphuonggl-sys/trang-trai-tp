@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "tp-farm-mcp": {
+      "command": "python",
+      "args": ["mcp_farm_server.py"],
+      "env": {
+        "PYTHONIOENCODING": "utf-8"
+      },
+      "_note": "MCP Server chỉ đọc (READ-ONLY) riêng cho dự án Trang trại T&P — dùng song song với kd-web-mcp (base_url=http://127.0.0.1:8686)."
+    }
+  }
+}

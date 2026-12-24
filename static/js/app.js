@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.6.2';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.7';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -431,7 +431,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.6.2' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.7' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -558,7 +558,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = 'v6.6.2';
+  if (verLabel) verLabel.textContent = 'v6.7.0';
   if (verSub) verSub.textContent = `${snapshots.length} bản lưu`;
   const catBadge = document.getElementById('badge-categories-count');
   if (catBadge) catBadge.textContent = String((categories || []).length);
@@ -1286,6 +1286,40 @@ function renderSnapshotsTab() {
   if (cl) cl.textContent = state.data.changelog_md || '';
   const ag = document.getElementById('agents-viewer');
   if (ag) ag.textContent = state.data.agents_md || '';
+  loadSecurityAndAuditPanel();
+}
+
+async function loadSecurityAndAuditPanel() {
+  const pillsEl = document.getElementById('security-status-pills');
+  const tbody = document.getElementById('audit-log-tbody');
+  if (!pillsEl && !tbody) return;
+  try {
+    const [sec, logs] = await Promise.all([
+      apiCall('/api/security/status'),
+      apiCall('/api/audit-logs?limit=50'),
+    ]);
+    if (pillsEl) {
+      const p = (txt, ok = true) => `<span class="badge ${ok ? 'HEALTHY' : 'NEEDS_CARE'}" style="font-size:11px;">${escapeHtml(txt)}</span>`;
+      pillsEl.innerHTML =
+        p(`Vai trò: ${sec.current_role}`) +
+        p(sec.rbac_enabled ? 'RBAC: Đang bật' : 'RBAC: Chế độ máy cá nhân', sec.rbac_enabled) +
+        p(sec.tls_enabled ? 'TLS/HTTPS: Bật' : 'TLS: Local HTTP', sec.tls_enabled) +
+        p(`Bản mã hóa: ${sec.encrypted_snapshots_count || 0}`, (sec.encrypted_snapshots_count || 0) > 0) +
+        p(`Nhật ký: ${sec.audit_log_count || 0} dòng`);
+    }
+    if (tbody) {
+      tbody.innerHTML = (logs.items || []).map(row => `
+        <tr>
+          <td style="white-space:nowrap;font-size:11.5px;">${escapeHtml(row.created_at)}</td>
+          <td><span class="badge ${row.status_code >= 400 ? 'PEST_ALERT' : 'HEALTHY'}" style="font-size:11px;">${escapeHtml(row.actor_role)}</span></td>
+          <td><code>${escapeHtml(row.method)}</code></td>
+          <td style="font-size:11.5px;">${escapeHtml(row.path)}</td>
+          <td style="color:${row.status_code >= 400 ? '#f87171' : 'var(--emerald-400)'};font-weight:700;">${row.status_code}</td>
+          <td style="font-size:11.5px;color:var(--text-dim);">${escapeHtml(row.client_ip || '')}</td>
+        </tr>
+      `).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--text-dim);padding:14px;">Chưa có thao tác ghi/sửa/xóa nào được ghi nhận.</td></tr>`;
+    }
+  } catch (_) {}
 }
 
 function syncEstNormInputs() {
@@ -2504,6 +2538,20 @@ function bindUiEvents() {
   document.getElementById('btn-tab-add-harvest').addEventListener('click', openHarvestModal);
   document.getElementById('btn-tab-add-pest').addEventListener('click', () => { document.getElementById('pest-date-input').value = todayIn2027(); openModal('modal-pest'); });
   document.getElementById('btn-tab-create-snapshot').addEventListener('click', () => openModal('modal-backup'));
+  document.getElementById('btn-tab-enc-snapshot')?.addEventListener('click', async () => {
+    const pw = prompt('Nhập mật khẩu mã hóa bản sao lưu (tối thiểu 6 ký tự, KHÔNG lưu trong mã nguồn):');
+    if (!pw) return;
+    if (pw.trim().length < 6) {
+      showToast('Mật khẩu phải từ 6 ký tự trở lên.', true);
+      return;
+    }
+    const res = await apiCall('/api/snapshots/encrypted', 'POST', {
+      passphrase: pw.trim(),
+      note: 'Sao lưu mã hóa thủ công từ giao diện v6.7.0',
+    });
+    showToast(res.message);
+    loadSecurityAndAuditPanel();
+  });
   document.getElementById('btn-open-gps-photo')?.addEventListener('click', () => openModal('modal-gps-photo'));
   document.getElementById('btn-sidebar-version')?.addEventListener('click', () => switchTab('tab-snapshots'));
   document.getElementById('btn-theme-toggle')?.addEventListener('click', cycleThemePreference);

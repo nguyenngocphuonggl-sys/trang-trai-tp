@@ -1,11 +1,13 @@
-# .cursorrules — Đồng Bộ Quy Tắc Vận Hành Từ AGENTS.md
+# .cursorrules — Đồng Bộ Quy Tắc 4 Trụ Cột Từ AGENTS.md (v6.7.0)
 
-1. LUÔN đọc `AGENTS.md` trước khi thực hiện bất kỳ chỉnh sửa code nào để không lặp lại lỗi cũ.
-2. LUÔN kích hoạt và chạy các công cụ MCP (`kd_web_inspect_page`, `kd_web_call_api`, `kd_web_health` tại `http://127.0.0.1:8686`) trước khi viết tính năng mới, chẩn đoán hoặc sửa lỗi (render 3D, console JS, state, API, SQLite/Snapshot). Tuyệt đối không đoán mò.
-3. MỖI KHI sửa xong một lỗi, BẮT BUỘC ghi ngay vào mục "Nhật Ký Lỗi Đã Khắc Phục" trong `AGENTS.md` theo đúng định dạng:
+1. LUÔN đọc `AGENTS.md` trước khi chỉnh sửa code để không lặp lại lỗi cũ.
+2. DÙNG CẢ HAI MCP khi phát triển và sửa lỗi:
+   - MCP Server riêng (`tp-farm-mcp` -> `mcp_farm_server.py`, CHỈ ĐỌC cấu trúc, mã nguồn, SQLite `mode=ro`, `audit_log`).
+   - MCP Web (`kd-web-mcp`: `kd_web_health`, `kd_web_inspect_page`, `kd_web_call_api` tại `http://127.0.0.1:8686`).
+3. SAU MỖI LẦN SỬA, chạy chu trình tự kiểm tra: `python scripts/self_audit.py` (kiểm thử -> chấm điểm 0-100 -> chỉ rõ vị trí lỗi -> sửa -> kiểm thử lại).
+4. MỖI KHI sửa xong lỗi, ghi vào "Nhật Ký Lỗi Đã Khắc Phục" trong `AGENTS.md`:
    `[Ngày/Giờ] - [Tên Lỗi] - [Nguyên Nhân] - [Giải Pháp Đã Fix]`
-4. KHÔNG chạy server ở cổng `8000` hay `8088` (đang có ứng dụng khác hoạt động); luôn sử dụng cổng `8686` (`http://127.0.0.1:8686`).
-5. LUÔN nạp thư viện 3D (`Three.js`, `OrbitControls`) và biểu đồ (`Chart.js`) từ `/static/vendor/` đã chuẩn hóa để đảm bảo tốc độ tải tức thì và không bị lỗi phụ thuộc CDN ngoại mạng.
-6. DUY TRÌ `CHANGELOG.md` và thực hiện `git commit` tường minh sau mỗi bước hoàn thiện tính năng hoặc sửa lỗi ổn định.
-7. BẢO VỆ NGỮ CẢNH WEBGL & RESPONSIVE 3D: Luôn đặt kích thước tường minh cho `.main-area` / `.stage-3d-wrapper`, chặn `renderer.setSize` khi khung nhìn `< 120px`, không bật ShadowMap `2048x2048` nặng trên GPU phần mềm, và luôn duy trì `plotsDataMap` + `2.5D Interactive Canvas Fallback` để mô hình trang trại và Drawer chi tiết lô hoạt động 100% trên mọi thiết bị.
-8. NÚT TẮT MÀN HÌNH DESKTOP & THANH CHỌN NHANH: Duy trì `launch_app.ps1`, `create_desktop_shortcut.ps1` (UTF-8 BOM), `tao_nut_tat_desktop.bat` và shortcut `Trang trại T&P.lnk` ngoài Desktop + `Mở Trang trại T&P.lnk` trong thư mục dự án (không dùng đường dẫn cứng, không đóng gói file `*.lnk` vào ZIP). Giữ `#floating-quick-bar` gọn trên góc trên cùng và giữ `.hud-toolbar` dùng `width: fit-content; max-width: 100%` (không trừ `var(--sidebar-width)` để tránh vỡ layout trên Mobile & Laptop `1024px`).
+5. QUẢN LÝ PHIÊN BẢN & SAO LƯU: cập nhật `CHANGELOG.md`, `git commit` rõ ràng, giữ snapshot mới nhất + bản ổn định (`*-stable`), định kỳ sao lưu ngoài (`sao_luu_ngoai.bat`) và diễn tập khôi phục DB tạm (`dien_tap_khoi_phuc.bat`).
+6. BẢO MẬT DỮ LIỆU: phân quyền RBAC (`ADMIN`/`EDITOR`/`VIEWER`), ghi `audit_log`, KHÔNG lưu mật khẩu trong mã nguồn (dùng `.env` hoặc `data/security.json` đã gitignore), hỗ trợ TLS (`TP_SSL_CERTFILE`/`TP_SSL_KEYFILE`) và sao lưu mã hóa Fernet (`TP_BACKUP_PASSWORD`).
+7. AI CHỈ ĐỌC THEO MẶC ĐỊNH: `mcp_farm_server.py` không có tool ghi/xóa; header `X-TP-AI-Mode: read-only` chặn mọi thao tác ghi/xóa (403). Mọi sửa/xóa dữ liệu thật phải có người duyệt.
+8. CỔNG WEB: luôn chạy ở cổng `8686` (`http://127.0.0.1:8686`); nạp Three.js/Chart.js từ `/static/vendor/`; không dùng đường dẫn cứng.

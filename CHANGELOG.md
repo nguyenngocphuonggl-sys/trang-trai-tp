@@ -4,6 +4,21 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.7.0] - 2026-12-24 (`2027_01`)
+### Hoàn Thiện 4 Trụ Cột: Dual-MCP, Tự Kiểm Thử & Chấm Điểm, Sao Lưu Ngoài/Khôi Phục Thử, RBAC & Mã Hóa
+1. **Dùng CẢ HAI MCP ([mcp_farm_server.py](mcp_farm_server.py), [.mcp_config_snippet.json](.mcp_config_snippet.json)):** MCP Server riêng **`tp-farm-mcp`** (CHỈ ĐỌC SQLite `mode=ro`, tương thích `mcp 1.x & 2.x`, chặn đọc `security.json`/`.env`/`*.enc`) dùng song song với **`kd-web-mcp`**. Đã ghi bắt buộc vào [AGENTS.md](AGENTS.md) và [.cursorrules](.cursorrules).
+2. **Quản lý Phiên bản, Sao lưu Nơi Khác & Diễn tập Khôi phục:**
+   - Thêm [scripts/backup_and_restore_drill.py](scripts/backup_and_restore_drill.py), [sao_luu_ngoai.bat](sao_luu_ngoai.bat) (sao lưu sang ổ khác / OneDrive / Google Drive, giữ cả bản mới nhất & ổn định) và [dien_tap_khoi_phuc.bat](dien_tap_khoi_phuc.bat) (khôi phục thử vào SQLite tạm, **`passed: true`**).
+   - Gắn Git tag ổn định **`v6.7.0-stable`**.
+3. **AI Tự Kiểm Tra & Chấm Điểm ([scripts/self_audit.py](scripts/self_audit.py)):** Kiểm thử → chấm điểm 5 tiêu chí (`0–100`) → chỉ rõ vị trí lỗi → sửa → kiểm thử lại (**đạt `100.0/100 XUẤT SẮC`**).
+4. **Bảo Mật Dữ Liệu ([app.py](app.py), [.env.example](.env.example), [data/security.json.example](data/security.json.example)):**
+   - Phân quyền **RBAC 3 vai trò** (`ADMIN` / `EDITOR` / `VIEWER`), hỗ trợ `role_hashes` PBKDF2-SHA256.
+   - Bảng **`audit_log`** ghi tự động mọi thao tác `POST/PUT/DELETE`, đăng nhập & các lệnh bị chặn `403`, hiển thị trực tiếp trong tab Phiên bản (`#tab-snapshots`).
+   - Hỗ trợ **HTTPS/TLS** (`TP_SSL_CERTFILE`/`TP_SSL_KEYFILE`) và **sao lưu mã hóa Fernet + PBKDF2-SHA256** (`POST /api/snapshots/encrypted` + nút **`🔐 Sao lưu mã hóa`**).
+   - **AI chỉ đọc theo mặc định:** header `X-TP-AI-Mode: read-only` chặn mọi thao tác ghi/xóa (`HTTP 403`).
+
+---
+
 ## [v6.6.2] - 2026-12-24 (`2027_01`)
 ### Xử Lý Trọn Bộ 10 Điểm Kiểm Toán Toàn Hệ Thống (Desktop `1440×900` & Mobile `390×844`)
 - **KPI & Sổ Thu Hoạch ([app.py](app.py), [app.js](static/js/app.js)):** Bổ sung `coffee_fresh_tons` / `pepper_fresh_tons` để KPI hiển thị chính xác **`CF 16t tươi • Tiêu 0t • SR 0t`**; sửa lỗi lặp chữ **`Tươi Tươi`** ở cột `Quy cách`.

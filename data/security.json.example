@@ -1,0 +1,7 @@
+{
+  "_huong_dan": "Sao chép thành data/security.json (file này đã nằm trong .gitignore). Có thể dùng biến môi trường APP_PIN / APP_EDITOR_PIN / APP_VIEWER_PIN thay thế.",
+  "admin_pin": "",
+  "editor_pin": "",
+  "viewer_pin": "",
+  "role_hashes_note": "Tùy chọn nâng cao: dùng role_hashes với salt + hash PBKDF2-HMAC-SHA256 (120000 vòng) để không lưu PIN dạng rõ."
+}
