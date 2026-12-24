@@ -64,8 +64,8 @@ SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(
-    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.4.1 — Mùa vụ 2027)",
-    version="6.4.1",
+    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.4.2 — Mùa vụ 2027)",
+    version="6.4.2",
 )
 
 DEFAULT_ESTIMATION_NORMS: Dict[str, Any] = {
@@ -161,7 +161,7 @@ async def pin_auth_middleware(request: Request, call_next):
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -343,6 +343,7 @@ def init_database() -> None:
                 quantity REAL DEFAULT 1,
                 unit TEXT DEFAULT 'lần',
                 unit_price_vnd REAL DEFAULT 0,
+                price_unit TEXT DEFAULT '',
                 total_amount_vnd REAL NOT NULL DEFAULT 0,
                 is_fixed_asset INTEGER DEFAULT 0,
                 useful_life_years INTEGER DEFAULT 1,
@@ -462,6 +463,7 @@ def init_database() -> None:
             ("useful_life_years", "ALTER TABLE expenses ADD COLUMN useful_life_years INTEGER DEFAULT 1;"),
             ("salvage_value_vnd", "ALTER TABLE expenses ADD COLUMN salvage_value_vnd REAL DEFAULT 0;"),
             ("depreciation_start_year", "ALTER TABLE expenses ADD COLUMN depreciation_start_year INTEGER DEFAULT 0;"),
+            ("price_unit", "ALTER TABLE expenses ADD COLUMN price_unit TEXT DEFAULT '';"),
         ]:
             if col not in exp_cols:
                 conn.execute(ddl)
@@ -839,6 +841,7 @@ class ExpenseCreate(BaseModel):
     quantity: float = Field(default=1, ge=0)
     unit: str = "lần"
     unit_price_vnd: float = Field(default=0, ge=0)
+    price_unit: Optional[str] = ""
     total_amount_vnd: Optional[float] = None
     is_fixed_asset: Optional[bool] = False
     useful_life_years: Optional[int] = Field(default=1, ge=1, le=50)
@@ -935,7 +938,7 @@ def api_health():
     return {
         "status": "ok",
         "app": "Hệ Thống Quản Lý Trang Trại Thông Minh 3D",
-        "version": "6.4.1",
+        "version": "6.4.2",
         "map_version": MAP_VERSION,
         "port": 8686,
         "plots_count": plots_cnt,
@@ -1444,10 +1447,19 @@ def api_delete_category(code: str):
 
 @app.post("/api/expenses")
 def api_create_expense(payload: ExpenseCreate):
+    unit_to_kg = {"kg": 1.0, "yến": 10.0, "tạ": 100.0, "tấn": 1000.0}
+    u_clean = (payload.unit or "lần").strip()
+    p_unit = (payload.price_unit or u_clean).strip()
+    u_key = u_clean.lower()
+    p_key = p_unit.lower()
+    if u_key in unit_to_kg and p_key in unit_to_kg:
+        calc_total = round(float(payload.quantity) * (unit_to_kg[u_key] / unit_to_kg[p_key]) * float(payload.unit_price_vnd), 0)
+    else:
+        calc_total = round(float(payload.quantity) * float(payload.unit_price_vnd), 0)
     total = (
         float(payload.total_amount_vnd)
         if payload.total_amount_vnd is not None and payload.total_amount_vnd > 0
-        else round(float(payload.quantity) * float(payload.unit_price_vnd), 0)
+        else calc_total
     )
     is_fixed = 1 if (payload.is_fixed_asset and int(payload.useful_life_years or 1) >= 2) else 0
     life_years = int(payload.useful_life_years or 1) if is_fixed else 1
@@ -1464,9 +1476,9 @@ def api_create_expense(payload: ExpenseCreate):
             """
             INSERT INTO expenses (
                 id, season, expense_date, target_scope, plot_id, category,
-                item_name, quantity, unit, unit_price_vnd, total_amount_vnd,
+                item_name, quantity, unit, unit_price_vnd, price_unit, total_amount_vnd,
                 is_fixed_asset, useful_life_years, salvage_value_vnd, depreciation_start_year, note
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 exp_id,
@@ -1477,8 +1489,9 @@ def api_create_expense(payload: ExpenseCreate):
                 payload.category,
                 payload.item_name,
                 payload.quantity,
-                payload.unit,
+                u_clean,
                 payload.unit_price_vnd,
+                p_unit,
                 total,
                 is_fixed,
                 life_years,
@@ -1825,13 +1838,14 @@ def api_restore_snapshot(snapshot_id: str):
                 """
                 INSERT INTO expenses (
                     id, season, expense_date, target_scope, plot_id, category,
-                    item_name, quantity, unit, unit_price_vnd, total_amount_vnd,
+                    item_name, quantity, unit, unit_price_vnd, price_unit, total_amount_vnd,
                     is_fixed_asset, useful_life_years, salvage_value_vnd, depreciation_start_year, note
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     ex["id"], ex["season"], ex["expense_date"], ex["target_scope"], ex.get("plot_id"),
-                    ex["category"], ex["item_name"], ex["quantity"], ex["unit"], ex["unit_price_vnd"], ex["total_amount_vnd"],
+                    ex["category"], ex["item_name"], ex["quantity"], ex["unit"], ex["unit_price_vnd"],
+                    ex.get("price_unit") or ex["unit"], ex["total_amount_vnd"],
                     int(ex.get("is_fixed_asset", 0) or 0),
                     int(ex.get("useful_life_years", 1) or 1),
                     float(ex.get("salvage_value_vnd", 0) or 0),

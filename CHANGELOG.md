@@ -4,6 +4,17 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.4.2] - 2026-12-24 (`2027_01`)
+### Quy Đổi Đơn Vị Đơn Giá (`₫/kg`, `₫/yến`, `₫/tạ`, `₫/tấn`) Trong Form Nhập Chi Phí
+- **Nguyên nhân:** Form **`💸 Nhập chi phí mua vào`** trước đó thiếu ô **`Đơn giá theo`**, dẫn đến khi chọn `1 tấn` và nhập `100.000` hệ thống nhân thẳng `1 × 100.000 = 100.000 ₫` mà không phân biệt được **`₫/tấn`** hay **`₫/kg`**.
+- **Giải pháp ([app.py](app.py), [index.html](static/index.html), [app.js](static/js/app.js)):**
+  - Thêm cột `price_unit` vào bảng `expenses` *(không phá dữ liệu, đồng bộ Snapshot Backup/Restore)*.
+  - Bổ sung ô **`Đơn giá theo`** (`₫/kg`, `₫/yến`, `₫/tạ`, `₫/tấn`), quy đổi chính xác ở cả frontend lẫn backend (`1 tấn × 100.000 ₫/kg = 100.000.000 ₫`).
+  - Thêm hộp công thức trực tiếp **`#exp-calc-preview`** kèm nút gợi ý 1 chạm **`Đổi sang ₫/kg → ...`** nếu chọn `tấn/tạ/yến` nhưng đơn giá quá thấp so với `kg`.
+  - Bảng **`Bảng Chi Phí Mua Vào & Đầu Tư`** hiển thị rõ đơn vị của đơn giá (`1 tấn × 100.000 ₫/tấn` hoặc `1 tấn × 100.000 ₫/kg`).
+
+---
+
 ## [v6.4.1] - 2026-12-24 (`2027_01`)
 ### Đánh Bóng Giao Diện & Đồng Bộ Toàn Diện Sau Kiểm Toán
 - **Khớp danh mục thông minh khi bấm `+ Ghi chi` từ `🧮 Dự trù vật tư` ([app.js](static/js/app.js)):** Tự dò theo từ khóa tiếng Việt (ống tưới/béc → **`💧 Nước`**, thuốc BVTV → **`🧪 Thuốc trừ sâu`**, phân → **`🌱 Phân bón`**, nhân công → **`👷 Thuê nhân công`**).

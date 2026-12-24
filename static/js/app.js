@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.4.1';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.4.2';
 
 function escapeHtml(val) {
   return String(val ?? '')
@@ -191,7 +191,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.4.1' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.4.2' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -318,7 +318,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = 'v6.4.1 (5D)';
+  if (verLabel) verLabel.textContent = 'v6.4.2 (5D)';
   if (verSub) verSub.textContent = `${snapshots.length} bản lưu`;
   const catBadge = document.getElementById('badge-categories-count');
   if (catBadge) catBadge.textContent = String((categories || []).length);
@@ -684,7 +684,7 @@ function renderCostTab() {
         <td><span class="badge ${e.target_scope === 'WHOLE_FARM' ? 'NEEDS_CARE' : 'HEALTHY'}">${getCatLabel(e.target_scope, 'REVENUE')}</span></td>
         <td style="white-space:nowrap;">${getCatLabel(e.category, 'EXPENSE')}</td>
         <td><strong>${escapeHtml(e.item_name)}</strong>${badgeHtml}<div style="font-size:11.5px;color:var(--text-dim);">${escapeHtml(e.note || '')}</div></td>
-        <td style="white-space:nowrap;">${fmtNum(e.quantity)} ${escapeHtml(e.unit)} × ${fmtVnd(e.unit_price_vnd)}</td>
+        <td style="white-space:nowrap;">${fmtNum(e.quantity)} ${escapeHtml(e.unit)} × ${fmtVnd(e.unit_price_vnd)}/${escapeHtml(e.price_unit || e.unit)}</td>
         <td style="white-space:nowrap;"><strong>${fmtVnd(e.total_amount_vnd)}</strong></td>
         <td style="white-space:nowrap;">${seasonCharge}</td>
         <td><button class="btn btn-danger btn-sm" data-del-exp="${e.id}">✕</button></td>
@@ -1039,7 +1039,9 @@ function openPrefilledExpense(item) {
     unitEl.value = item.unit;
   }
   if (priceEl) priceEl.value = String(Math.round(item.price));
+  syncExpensePriceUnitOptions(item.unit);
   if (totalEl) totalEl.value = String(Math.round(item.total));
+  updateExpenseTotalPreview();
   if (scopeEl && [...scopeEl.options].some(o => o.value === item.scope)) scopeEl.value = item.scope;
   if (catEl && item.cat) {
     const expCats = state.data?.expense_categories || [];
@@ -1297,6 +1299,22 @@ function updateDepreciationPreview() {
   }
 }
 
+function syncExpensePriceUnitOptions(keepUnit = null) {
+  const uEl = document.getElementById('exp-unit-select');
+  const puEl = document.getElementById('exp-price-unit');
+  if (!uEl || !puEl) return;
+  const u = (uEl.value || 'kg').trim();
+  const uLow = u.toLowerCase();
+  const prev = keepUnit || puEl.value;
+  if (uLow in UNIT_TO_KG) {
+    puEl.innerHTML = `<option value="kg">₫/kg</option><option value="yến">₫/yến</option><option value="tạ">₫/tạ</option><option value="tấn">₫/tấn</option>`;
+    puEl.value = (prev && prev.toLowerCase() in UNIT_TO_KG) ? prev : u;
+  } else {
+    puEl.innerHTML = `<option value="${escapeHtml(u)}">₫/${escapeHtml(u)}</option>`;
+    puEl.value = u;
+  }
+}
+
 function openExpenseModal() {
   populateFormSelects();
   const d = todayIn2027();
@@ -1309,6 +1327,7 @@ function openExpenseModal() {
   if (salvEl) salvEl.value = '0';
   const startEl = document.getElementById('exp-dep-start-year');
   if (startEl) startEl.value = d.slice(0, 4);
+  syncExpensePriceUnitOptions();
   updateExpenseTotalPreview();
   updateDepreciationPreview();
   openModal('modal-expense');
@@ -1324,8 +1343,45 @@ function openHarvestModal() {
 function updateExpenseTotalPreview() {
   const q = Number(document.getElementById('exp-qty')?.value || 0);
   const p = Number(document.getElementById('exp-unit-price')?.value || 0);
+  const u = (document.getElementById('exp-unit-select')?.value || 'lần').trim();
+  const puEl = document.getElementById('exp-price-unit');
+  const pu = (puEl?.value || u).trim();
   const t = document.getElementById('exp-total');
-  if (t && q > 0 && p > 0) t.value = String(Math.round(q * p));
+  const prev = document.getElementById('exp-calc-preview');
+
+  const uLow = u.toLowerCase();
+  const puLow = pu.toLowerCase();
+  let computed = 0;
+  let formulaHtml = '';
+
+  if (uLow in UNIT_TO_KG && puLow in UNIT_TO_KG) {
+    const totalKg = q * UNIT_TO_KG[uLow];
+    const pricePerKg = p / UNIT_TO_KG[puLow];
+    computed = Math.round(totalKg * pricePerKg);
+    const kgNote = uLow !== 'kg' ? ` (<strong>= ${fmtNum(totalKg)} kg</strong>)` : '';
+    formulaHtml = `⚖️ <strong>${fmtNum(q)} ${escapeHtml(u)}</strong>${kgNote} × <strong>${fmtVnd(p)}/${escapeHtml(pu)}</strong> = <strong style="color:var(--emerald-400);">${fmtVnd(computed)}</strong>`;
+    // Gợi ý thông minh khi người dùng chọn tấn/tạ/yến nhưng đơn giá lại khớp mức giá theo kg!
+    if (uLow !== 'kg' && puLow === uLow && p >= 1000 && pricePerKg < 1000) {
+      const asPerKg = Math.round(totalKg * p);
+      formulaHtml += `<div style="margin-top:4px;color:#fde68a;">💡 Đang tính theo <strong>₫/${escapeHtml(u)}</strong> (${fmtVnd(pricePerKg)}/kg). Nếu giá là <strong>${fmtVnd(p)}/kg</strong>: <button type="button" id="btn-switch-exp-per-kg" style="margin-left:4px;padding:2px 8px;border-radius:6px;border:1px solid #fbbf24;background:rgba(245,158,11,0.22);color:#fef3c7;font-size:11px;font-weight:700;cursor:pointer;">Đổi sang ₫/kg → ${fmtVnd(asPerKg)}</button></div>`;
+    }
+  } else {
+    computed = Math.round(q * p);
+    formulaHtml = `🧮 <strong>${fmtNum(q)} ${escapeHtml(u)}</strong> × <strong>${fmtVnd(p)}/${escapeHtml(u)}</strong> = <strong style="color:var(--emerald-400);">${fmtVnd(computed)}</strong>`;
+  }
+
+  if (t && q > 0 && p > 0) t.value = String(computed);
+  if (prev) {
+    prev.style.display = (q > 0 && p > 0) ? '' : 'none';
+    prev.innerHTML = formulaHtml;
+    const swBtn = document.getElementById('btn-switch-exp-per-kg');
+    if (swBtn && puEl) {
+      swBtn.addEventListener('click', () => {
+        puEl.value = 'kg';
+        updateExpenseTotalPreview();
+      });
+    }
+  }
   updateDepreciationPreview();
 }
 
@@ -1684,6 +1740,11 @@ function bindUiEvents() {
   });
 
   ['exp-qty', 'exp-unit-price'].forEach(id => document.getElementById(id)?.addEventListener('input', updateExpenseTotalPreview));
+  document.getElementById('exp-unit-select')?.addEventListener('change', () => {
+    syncExpensePriceUnitOptions();
+    updateExpenseTotalPreview();
+  });
+  document.getElementById('exp-price-unit')?.addEventListener('change', updateExpenseTotalPreview);
   ['exp-total', 'exp-useful-life', 'exp-salvage-val', 'exp-dep-start-year'].forEach(id => document.getElementById(id)?.addEventListener('input', updateDepreciationPreview));
   document.getElementById('exp-is-fixed-asset')?.addEventListener('change', updateDepreciationPreview);
   document.getElementById('expense-date-input')?.addEventListener('change', (e) => {
@@ -1753,7 +1814,9 @@ function bindUiEvents() {
       season: fd.get('season'), expense_date: fd.get('expense_date'), target_scope: fd.get('target_scope'),
       plot_id: fd.get('plot_id') || null, category: fd.get('category'), item_name: fd.get('item_name'),
       quantity: Number(fd.get('quantity') || 1), unit: fd.get('unit') || 'lần',
-      unit_price_vnd: Number(fd.get('unit_price_vnd') || 0), total_amount_vnd: Number(fd.get('total_amount_vnd') || 0),
+      unit_price_vnd: Number(fd.get('unit_price_vnd') || 0),
+      price_unit: fd.get('price_unit') || fd.get('unit') || 'lần',
+      total_amount_vnd: Number(fd.get('total_amount_vnd') || 0),
       is_fixed_asset: isFixed,
       useful_life_years: isFixed ? Math.max(2, Number(fd.get('useful_life_years') || 5)) : 1,
       salvage_value_vnd: isFixed ? Math.max(0, Number(fd.get('salvage_value_vnd') || 0)) : 0,
