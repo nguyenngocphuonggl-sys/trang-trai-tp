@@ -941,7 +941,9 @@ html, body {
   display: none;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 16px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .modal-backdrop.open {
@@ -952,12 +954,22 @@ html, body {
   width: 100%;
   max-width: 680px;
   max-height: 92vh;
+  max-height: 90dvh;
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.modal-card > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -971,6 +983,7 @@ html, body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .modal-header h3 {
@@ -980,7 +993,11 @@ html, body {
 
 .modal-body {
   padding: 18px 20px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 13px;
@@ -992,6 +1009,8 @@ html, body {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+  flex-shrink: 0;
+  background: var(--bg-surface);
 }
 
 /* Forms */
@@ -1958,10 +1977,36 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     padding: 12px;
   }
 
+  .modal-backdrop {
+    padding: 10px;
+    align-items: center;
+  }
+
   .modal-card {
     width: 96vw !important;
     max-width: 96vw !important;
-    max-height: 92vh;
+    max-height: 88vh;
+    max-height: 88dvh;
+  }
+
+  .modal-header {
+    padding: 12px 14px;
+  }
+
+  .modal-body {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .modal-footer {
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Tránh dòng 4 ô bị cắt chữ "đ/ch" trên điện thoại hẹp 390px */
+  #modal-expense .form-row[style*="grid-template-columns"],
+  #modal-harvest .form-row[style*="grid-template-columns"],
+  #modal-edit-plot .form-row[style*="grid-template-columns"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 
   .form-row-2,

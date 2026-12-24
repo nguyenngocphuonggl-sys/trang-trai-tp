@@ -65,8 +65,8 @@ SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(
-    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.8.0 — Cloud & Local)",
-    version="6.8.0",
+    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.8.1 — Cloud & Local)",
+    version="6.8.1",
 )
 
 # Nạp biến môi trường từ .env (nếu có) — không bao giờ lưu mật khẩu cứng trong mã nguồn
@@ -416,7 +416,7 @@ async def pin_auth_middleware(request: Request, call_next):
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["Referrer-Policy"] = "same-origin"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6", "6.6.1", "6.6.2", "6.7", "6.8"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6", "6.6.1", "6.6.2", "6.7", "6.8", "6.8.1"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -1241,7 +1241,7 @@ def api_health():
     return {
         "status": "ok",
         "app": "Hệ Thống Quản Lý Trang Trại Thông Minh 3D",
-        "version": "6.8.0",
+        "version": "6.8.1",
         "db_mode": "turso_cloud" if USE_TURSO else "local_sqlite",
         "map_version": MAP_VERSION,
         "port": 8686,

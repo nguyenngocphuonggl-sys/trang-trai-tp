@@ -4,6 +4,17 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.8.1] - 2026-12-24 (`2027_01`)
+### Sửa Lỗi Không Cuộn Được Tới Nút `Lưu Thay Đổi` Trên Điện Thoại (iOS / Android)
+- **Nguyên nhân gốc ([styles.css](static/css/styles.css)):** Thẻ `<form>` nằm trực tiếp trong `.modal-card` thiếu `display: flex; flex-direction: column; min-height: 0; overflow: hidden;` khiến phần nút **`Hủy` / `Lưu Thay Đổi`** bị đẩy xuống ngoài vùng `max-height` và bị cắt mất trên điện thoại.
+- **Giải pháp:**
+  - Ghim cố định `.modal-header` & `.modal-footer` (`flex-shrink: 0`), cho `.modal-body` cuộn mượt (`-webkit-overflow-scrolling: touch; overscroll-behavior: contain; min-height: 0`).
+  - Dùng `88dvh` + `safe-area-inset-bottom` chuẩn cho iPhone Safari/Zalo WebView.
+  - Chuyển dòng 4 ô (`Số lượng | Đơn vị | Đơn giá | Đơn giá theo`) thành **2 cột rộng rãi** trên màn hình `≤ 900px` (hiển thị trọn **`₫/chai`**, không bị cắt `đ/ch`).
+- **Tự động cập nhật lên Cloud:** Đẩy commit lên `origin/master` để **Render Free** tự deploy lên `https://trang-trai-tp.onrender.com`.
+
+---
+
 ## [v6.8.0] - 2026-12-24 (`2027_01`)
 ### Sẵn Sàng Chạy Cloud 24/7 Miễn Phí (Render Free + Turso SQLite Cloud) & Sao Lưu Kép Chống Mất Dữ Liệu
 - **Bộ kết nối kép [turso_db.py](turso_db.py) (Hrana HTTP v2, thuần Python stdlib):** Tự chuyển sang **Turso Cloud SQLite** khi đặt `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN`, hoặc giữ nguyên **`data/farm_management.db`** trên máy cá nhân khi để trống. Không cần cài trình biên dịch C trên Render Free.
