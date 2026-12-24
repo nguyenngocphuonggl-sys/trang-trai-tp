@@ -2567,9 +2567,17 @@ function bindUiEvents() {
   document.getElementById('btn-sidebar-close')?.addEventListener('click', closeMobileSidebar);
   document.getElementById('sidebar-backdrop')?.addEventListener('click', closeMobileSidebar);
 
+  document.getElementById('btn-toggle-pin-eye')?.addEventListener('click', (e) => {
+    const inp = document.getElementById('pin-input');
+    if (!inp) return;
+    const isPw = inp.type === 'password';
+    inp.type = isPw ? 'text' : 'password';
+    e.currentTarget.textContent = isPw ? '🙈' : '👁';
+  });
+
   document.getElementById('form-pin-login')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const pin = document.getElementById('pin-input')?.value || '';
+    const pin = (document.getElementById('pin-input')?.value || '').replace(/\s+/g, '').trim();
     try {
       const resp = await fetch('/api/auth/login', {
         method: 'POST',

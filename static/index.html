@@ -1549,7 +1549,10 @@
       <h2 style="font-size:18px;margin-bottom:4px;">Trang trại T&amp;P</h2>
       <p style="font-size:12.5px;color:var(--text-dim);margin-bottom:14px;">Nhập mã PIN bảo vệ để truy cập từ xa</p>
       <form id="form-pin-login" style="display:flex;flex-direction:column;gap:10px;">
-        <input type="password" id="pin-input" class="form-control" inputmode="numeric" autocomplete="current-password" placeholder="Nhập mã PIN..." required style="text-align:center;font-size:18px;letter-spacing:4px;" />
+        <div style="display:flex;gap:6px;align-items:stretch;">
+          <input type="password" id="pin-input" class="form-control" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Nhập mã PIN..." required style="text-align:center;font-size:18px;letter-spacing:4px;flex:1 1 auto;" />
+          <button type="button" id="btn-toggle-pin-eye" class="btn btn-secondary" title="Hiện / Ẩn mã PIN" aria-label="Hiện hoặc ẩn mã PIN" style="padding:0 12px;font-size:16px;">👁</button>
+        </div>
         <div id="pin-error-msg" style="display:none;color:#f87171;font-size:12.5px;font-weight:600;"></div>
         <button type="submit" class="btn btn-primary" style="justify-content:center;padding:10px 16px;">Mở khóa</button>
       </form>

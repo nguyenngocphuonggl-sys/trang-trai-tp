@@ -379,7 +379,7 @@ async def pin_auth_middleware(request: Request, call_next):
 
     response = await call_next(request)
 
-    if path.startswith("/api/") and is_write and path != "/api/auth/status":
+    if path.startswith("/api/") and is_write and path not in {"/api/auth/status", "/api/auth/login", "/api/auth/logout"}:
         label = "AI (chỉ đọc)" if ai_ro else ROLE_LABELS.get(role or "ADMIN", "ADMIN")
         log_audit_event(role or "ADMIN", label, method, path, response.status_code, client_ip, f"{method} {path}")
 
