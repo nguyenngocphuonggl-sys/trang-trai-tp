@@ -123,4 +123,4 @@ if (-not (Test-FarmServer)) {
     }
 }
 
-Start-Process "$AppUrl/?v=630"
+Start-Process "$AppUrl/?v=640"

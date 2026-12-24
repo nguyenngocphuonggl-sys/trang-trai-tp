@@ -64,8 +64,8 @@ SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(
-    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.3.0 — Mùa vụ 2027)",
-    version="6.3.0",
+    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.4.0 — Mùa vụ 2027)",
+    version="6.4.0",
 )
 
 DEFAULT_ESTIMATION_NORMS: Dict[str, Any] = {
@@ -161,7 +161,7 @@ async def pin_auth_middleware(request: Request, call_next):
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -344,6 +344,10 @@ def init_database() -> None:
                 unit TEXT DEFAULT 'lần',
                 unit_price_vnd REAL DEFAULT 0,
                 total_amount_vnd REAL NOT NULL DEFAULT 0,
+                is_fixed_asset INTEGER DEFAULT 0,
+                useful_life_years INTEGER DEFAULT 1,
+                salvage_value_vnd REAL DEFAULT 0,
+                depreciation_start_year INTEGER DEFAULT 0,
                 note TEXT DEFAULT ''
             );
 
@@ -450,6 +454,16 @@ def init_database() -> None:
             ("price_unit", "ALTER TABLE harvests ADD COLUMN price_unit TEXT DEFAULT 'kg';"),
         ]:
             if col not in harv_cols:
+                conn.execute(ddl)
+
+        exp_cols = {r["name"] for r in conn.execute("PRAGMA table_info(expenses)").fetchall()}
+        for col, ddl in [
+            ("is_fixed_asset", "ALTER TABLE expenses ADD COLUMN is_fixed_asset INTEGER DEFAULT 0;"),
+            ("useful_life_years", "ALTER TABLE expenses ADD COLUMN useful_life_years INTEGER DEFAULT 1;"),
+            ("salvage_value_vnd", "ALTER TABLE expenses ADD COLUMN salvage_value_vnd REAL DEFAULT 0;"),
+            ("depreciation_start_year", "ALTER TABLE expenses ADD COLUMN depreciation_start_year INTEGER DEFAULT 0;"),
+        ]:
+            if col not in exp_cols:
                 conn.execute(ddl)
 
         ver_row = conn.execute("SELECT value FROM meta WHERE key = 'map_version'").fetchone()
@@ -826,6 +840,10 @@ class ExpenseCreate(BaseModel):
     unit: str = "lần"
     unit_price_vnd: float = Field(default=0, ge=0)
     total_amount_vnd: Optional[float] = None
+    is_fixed_asset: Optional[bool] = False
+    useful_life_years: Optional[int] = Field(default=1, ge=1, le=50)
+    salvage_value_vnd: Optional[float] = Field(default=0, ge=0)
+    depreciation_start_year: Optional[int] = Field(default=0, ge=0, le=2100)
     note: Optional[str] = ""
 
 
@@ -917,7 +935,7 @@ def api_health():
     return {
         "status": "ok",
         "app": "Hệ Thống Quản Lý Trang Trại Thông Minh 3D",
-        "version": "6.3.0",
+        "version": "6.4.0",
         "map_version": MAP_VERSION,
         "port": 8686,
         "plots_count": plots_cnt,
@@ -954,6 +972,24 @@ def api_bootstrap(
             exp_params.append(month)
         exp_query += " ORDER BY e.expense_date DESC, e.id DESC"
         expenses = [row_to_dict(r) for r in conn.execute(exp_query, exp_params).fetchall()]
+
+        # Lấy toàn bộ vật tư/tài sản cố định để tính khấu hao phân bổ nhiều năm xuyên suốt các mùa vụ
+        all_fixed_assets = [
+            row_to_dict(r)
+            for r in conn.execute(
+                """
+                SELECT e.*, p.code AS plot_code, p.name AS plot_name
+                FROM expenses e
+                LEFT JOIN plots p ON p.id = e.plot_id
+                WHERE COALESCE(e.is_fixed_asset, 0) = 1
+                ORDER BY e.expense_date DESC, e.id DESC
+                """
+            ).fetchall()
+        ]
+        max_year_row = conn.execute(
+            "SELECT MAX(CAST(season AS INTEGER)) AS m FROM (SELECT season FROM expenses UNION ALL SELECT season FROM harvests UNION ALL SELECT season FROM care_logs)"
+        ).fetchone()
+        max_active_year = max(2027, int(max_year_row["m"] or 2027))
 
         log_query = """
             SELECT c.*, p.name AS plot_name, p.code AS plot_code, s.name AS supply_name, s.unit AS supply_unit
@@ -1068,14 +1104,85 @@ def api_bootstrap(
     scope_labels["WHOLE_FARM"] = "Dùng chung toàn trang trại"
 
     scopes = crop_keys + ["WHOLE_FARM"]
-    expense_summary = {sc: 0.0 for sc in scopes}
-    for ex in expenses:
-        sc = ex["target_scope"] if ex["target_scope"] in expense_summary else "WHOLE_FARM"
-        expense_summary[sc] += float(ex["total_amount_vnd"] or 0)
+    # ==================== TÍNH KHẤU HAO VẬT TƯ / TÀI SẢN CỐ ĐỊNH NHIỀU NĂM ====================
+    target_year = int(season) if season != "ALL" and season.isdigit() else None
+    depreciation_schedule: List[Dict[str, Any]] = []
+    depreciation_by_scope: Dict[str, float] = {sc: 0.0 for sc in scopes}
+    total_depreciation_vnd = 0.0
+    total_fixed_assets_cost_vnd = 0.0
+    total_fixed_assets_remaining_vnd = 0.0
+    cash_outflow_fixed_assets_vnd = 0.0
 
+    for fa in all_fixed_assets:
+        orig_cost = float(fa.get("total_amount_vnd") or 0)
+        salvage = max(0.0, min(orig_cost, float(fa.get("salvage_value_vnd") or 0)))
+        life = max(1, int(fa.get("useful_life_years") or 1))
+        try:
+            start_yr = int(fa.get("depreciation_start_year") or 0)
+            if start_yr < 1990:
+                start_yr = int(str(fa.get("expense_date") or fa.get("season") or "2027")[:4])
+        except Exception:
+            start_yr = 2027
+        end_yr = start_yr + life - 1
+        depreciable_base = max(0.0, orig_cost - salvage)
+        annual_dep = round(depreciable_base / life, 0)
+
+        if target_year is not None:
+            is_active_this_season = start_yr <= target_year <= end_yr
+            allocated_this_season = annual_dep if is_active_this_season else 0.0
+            years_elapsed = max(0, min(life, target_year - start_yr + 1))
+            if str(fa.get("season")) == str(target_year):
+                cash_outflow_fixed_assets_vnd += orig_cost
+        else:
+            # Khi xem "Tất cả từ 2027": cộng khấu hao các năm đã phát sinh (không vượt số năm sử dụng)
+            years_elapsed = max(0, min(life, max_active_year - start_yr + 1))
+            allocated_this_season = round(min(depreciable_base, annual_dep * years_elapsed), 0)
+            is_active_this_season = years_elapsed > 0
+            cash_outflow_fixed_assets_vnd += orig_cost
+
+        accumulated_dep = round(min(depreciable_base, annual_dep * years_elapsed), 0)
+        remaining_val = round(max(salvage, orig_cost - accumulated_dep), 0)
+        fa["annual_depreciation_vnd"] = annual_dep
+        fa["depreciation_start_year"] = start_yr
+        fa["depreciation_end_year"] = end_yr
+        fa["allocated_season_vnd"] = allocated_this_season
+        fa["accumulated_depreciation_vnd"] = accumulated_dep
+        fa["remaining_value_vnd"] = remaining_val
+        fa["years_elapsed"] = years_elapsed
+        fa["is_fully_depreciated"] = years_elapsed >= life
+        fa["is_active_this_season"] = is_active_this_season
+
+        sc = fa.get("target_scope") if fa.get("target_scope") in depreciation_by_scope else "WHOLE_FARM"
+        depreciation_by_scope[sc] += allocated_this_season
+        total_depreciation_vnd += allocated_this_season
+        total_fixed_assets_cost_vnd += orig_cost
+        total_fixed_assets_remaining_vnd += remaining_val
+        depreciation_schedule.append(fa)
+
+    # Chi phí thường xuyên (không phải TSCĐ) tính 100% trong kỳ
+    operating_expense_summary = {sc: 0.0 for sc in scopes}
+    cash_expenses_summary = {sc: 0.0 for sc in scopes}
+    for ex in expenses:
+        sc = ex["target_scope"] if ex["target_scope"] in operating_expense_summary else "WHOLE_FARM"
+        amt = float(ex["total_amount_vnd"] or 0)
+        cash_expenses_summary[sc] += amt
+        if int(ex.get("is_fixed_asset") or 0) == 1 and int(ex.get("useful_life_years") or 1) >= 2:
+            # Đính kèm số khấu hao/năm để bảng Chi phí hiển thị rõ ràng
+            orig = amt
+            salv = max(0.0, min(orig, float(ex.get("salvage_value_vnd") or 0)))
+            life = max(2, int(ex.get("useful_life_years") or 2))
+            ex["annual_depreciation_vnd"] = round(max(0.0, orig - salv) / life, 0)
+        else:
+            ex["annual_depreciation_vnd"] = amt
+            operating_expense_summary[sc] += amt
+
+    # expense_summary dùng để tính Lãi / Lỗ = Chi phí thường xuyên + Khấu hao phân bổ vụ này
+    expense_summary = {sc: operating_expense_summary[sc] + depreciation_by_scope[sc] for sc in scopes}
+    operating_expenses_vnd = sum(operating_expense_summary.values())
     total_expenses_vnd = sum(expense_summary.values())
     total_care_logs_cost_vnd = sum(float(cl["total_cost_vnd"] or 0) for cl in care_logs)
     total_all_cost_vnd = total_expenses_vnd + total_care_logs_cost_vnd
+    total_cash_outflow_vnd = operating_expenses_vnd + cash_outflow_fixed_assets_vnd + total_care_logs_cost_vnd
 
     harvest_by_crop: Dict[str, Dict[str, Any]] = {}
     for ck in crop_keys:
@@ -1133,12 +1240,25 @@ def api_bootstrap(
     pnl_summary = {
         "rows": pnl_rows,
         "total_revenue_vnd": total_revenue_vnd,
+        "operating_expenses_vnd": operating_expenses_vnd,
+        "depreciation_cost_vnd": total_depreciation_vnd,
+        "cash_outflow_fixed_assets_vnd": cash_outflow_fixed_assets_vnd,
+        "total_cash_outflow_vnd": total_cash_outflow_vnd,
         "total_expenses_vnd": total_expenses_vnd,
         "total_care_logs_cost_vnd": total_care_logs_cost_vnd,
         "total_all_cost_vnd": total_all_cost_vnd,
         "net_profit_vnd": net_profit_vnd,
         "is_profit": net_profit_vnd >= 0,
         "margin_percent": round((net_profit_vnd / total_revenue_vnd) * 100, 1) if total_revenue_vnd > 0 else 0.0,
+    }
+
+    depreciation_summary = {
+        "items": depreciation_schedule,
+        "count": len(depreciation_schedule),
+        "total_original_cost_vnd": total_fixed_assets_cost_vnd,
+        "total_allocated_season_vnd": total_depreciation_vnd,
+        "total_remaining_value_vnd": total_fixed_assets_remaining_vnd,
+        "cash_outflow_this_season_vnd": cash_outflow_fixed_assets_vnd,
     }
 
     for sn in snapshots_raw:
@@ -1197,6 +1317,9 @@ def api_bootstrap(
         "supplies": supplies,
         "expenses": expenses,
         "expense_summary": expense_summary,
+        "operating_expense_summary": operating_expense_summary,
+        "depreciation_by_scope": depreciation_by_scope,
+        "depreciation_summary": depreciation_summary,
         "care_logs": care_logs,
         "harvests": harvests,
         "harvest_by_crop": harvest_by_crop,
@@ -1326,14 +1449,24 @@ def api_create_expense(payload: ExpenseCreate):
         if payload.total_amount_vnd is not None and payload.total_amount_vnd > 0
         else round(float(payload.quantity) * float(payload.unit_price_vnd), 0)
     )
+    is_fixed = 1 if (payload.is_fixed_asset and int(payload.useful_life_years or 1) >= 2) else 0
+    life_years = int(payload.useful_life_years or 1) if is_fixed else 1
+    salvage = max(0.0, min(total, float(payload.salvage_value_vnd or 0))) if is_fixed else 0.0
+    try:
+        start_yr = int(payload.depreciation_start_year or 0)
+        if start_yr < 1990:
+            start_yr = int(str(payload.expense_date or payload.season)[:4])
+    except Exception:
+        start_yr = int(payload.season) if str(payload.season).isdigit() else 2027
     exp_id = make_unique_id("EXP")
     with get_db() as conn:
         conn.execute(
             """
             INSERT INTO expenses (
                 id, season, expense_date, target_scope, plot_id, category,
-                item_name, quantity, unit, unit_price_vnd, total_amount_vnd, note
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                item_name, quantity, unit, unit_price_vnd, total_amount_vnd,
+                is_fixed_asset, useful_life_years, salvage_value_vnd, depreciation_start_year, note
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 exp_id,
@@ -1347,10 +1480,19 @@ def api_create_expense(payload: ExpenseCreate):
                 payload.unit,
                 payload.unit_price_vnd,
                 total,
+                is_fixed,
+                life_years,
+                salvage,
+                start_yr,
                 payload.note or "",
             ),
         )
-    return {"status": "ok", "id": exp_id, "total_amount_vnd": total, "message": f"Đã ghi nhận chi phí '{payload.item_name}'."}
+    if is_fixed:
+        annual = round(max(0.0, total - salvage) / life_years, 0)
+        msg = f"Đã ghi nhận '{payload.item_name}' (Khấu hao {life_years} năm • {int(annual):,} ₫/năm).".replace(",", ".")
+    else:
+        msg = f"Đã ghi nhận chi phí '{payload.item_name}'."
+    return {"status": "ok", "id": exp_id, "total_amount_vnd": total, "is_fixed_asset": bool(is_fixed), "message": msg}
 
 
 @app.delete("/api/expenses/{expense_id}")
@@ -1680,8 +1822,22 @@ def api_restore_snapshot(snapshot_id: str):
             conn.execute("INSERT INTO supplies (id, name, category, stock_quantity, min_threshold, unit, unit_price_vnd) VALUES (?, ?, ?, ?, ?, ?, ?)", (s["id"], s["name"], s["category"], s["stock_quantity"], s["min_threshold"], s["unit"], s["unit_price_vnd"]))
         for ex in data.get("expenses", []):
             conn.execute(
-                "INSERT INTO expenses (id, season, expense_date, target_scope, plot_id, category, item_name, quantity, unit, unit_price_vnd, total_amount_vnd, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (ex["id"], ex["season"], ex["expense_date"], ex["target_scope"], ex.get("plot_id"), ex["category"], ex["item_name"], ex["quantity"], ex["unit"], ex["unit_price_vnd"], ex["total_amount_vnd"], ex.get("note", "")),
+                """
+                INSERT INTO expenses (
+                    id, season, expense_date, target_scope, plot_id, category,
+                    item_name, quantity, unit, unit_price_vnd, total_amount_vnd,
+                    is_fixed_asset, useful_life_years, salvage_value_vnd, depreciation_start_year, note
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    ex["id"], ex["season"], ex["expense_date"], ex["target_scope"], ex.get("plot_id"),
+                    ex["category"], ex["item_name"], ex["quantity"], ex["unit"], ex["unit_price_vnd"], ex["total_amount_vnd"],
+                    int(ex.get("is_fixed_asset", 0) or 0),
+                    int(ex.get("useful_life_years", 1) or 1),
+                    float(ex.get("salvage_value_vnd", 0) or 0),
+                    int(ex.get("depreciation_start_year", 0) or 0),
+                    ex.get("note", ""),
+                ),
             )
         for cl in data.get("care_logs", []):
             conn.execute(

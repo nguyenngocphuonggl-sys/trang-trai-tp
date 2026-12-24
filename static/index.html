@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=6.3" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=6.4" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -76,7 +76,7 @@
 
       <div class="sidebar-footer">
         <button class="version-pill-btn" id="btn-sidebar-version" title="Xem lịch sử phiên bản & bản sao lưu">
-          <span>🔖 <strong id="sidebar-version-label">v6.3 (5D)</strong></span>
+          <span>🔖 <strong id="sidebar-version-label">v6.4 (5D)</strong></span>
           <span id="sidebar-version-sub" style="font-size:10.5px;opacity:0.8;">Bản mới nhất</span>
         </button>
       </div>
@@ -322,28 +322,60 @@
           </div>
 
           <!-- Sub-tab 1: Chi phí mua vào -->
-          <div id="sub-expenses" class="panel-card">
-            <div class="section-header">
-              <h2>Bảng Chi Phí Mua Vào &amp; Đầu Tư (Vụ <span id="cost-season-label">2027</span>)</h2>
-              <select id="expense-filter-scope" class="form-control" style="padding:5px 10px;font-size:12.5px;width:auto;">
-                <option value="ALL">Tất cả đối tượng chi</option>
-              </select>
+          <div id="sub-expenses">
+            <div class="panel-card" style="margin-bottom:14px;">
+              <div class="section-header">
+                <h2>Bảng Chi Phí Mua Vào &amp; Đầu Tư (Vụ <span id="cost-season-label">2027</span>)</h2>
+                <select id="expense-filter-scope" class="form-control" style="padding:5px 10px;font-size:12.5px;width:auto;">
+                  <option value="ALL">Tất cả đối tượng chi</option>
+                </select>
+              </div>
+              <div class="data-table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Ngày</th>
+                      <th>Phạm vi / Loại cây</th>
+                      <th>Hạng mục</th>
+                      <th>Nội dung mua / Chi</th>
+                      <th>Số lượng × Đơn giá</th>
+                      <th>Thành tiền gốc</th>
+                      <th>Tính vào vụ</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="expenses-tbody"></tbody>
+                </table>
+              </div>
             </div>
-            <div class="data-table-wrap">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Ngày</th>
-                    <th>Phạm vi / Loại cây</th>
-                    <th>Hạng mục</th>
-                    <th>Nội dung mua / Chi</th>
-                    <th>Số lượng × Đơn giá</th>
-                    <th>Thành tiền</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody id="expenses-tbody"></tbody>
-              </table>
+
+            <!-- Bảng Khấu Hao Vật Tư / Tài Sản Cố Định Nhiều Năm -->
+            <div class="panel-card" id="depreciation-card" style="border-color:rgba(56,189,248,0.35);">
+              <div class="section-header" style="flex-wrap:wrap;gap:8px;">
+                <div>
+                  <h2>🔄 Bảng Khấu Hao Vật Tư &amp; Tài Sản Cố Định (Ống nước, Béc, Máy bơm...)</h2>
+                  <p style="font-size:12px;color:var(--text-dim);">Các khoản đầu tư dùng nhiều năm được tự động chia đều (đường thẳng) qua từng mùa vụ để tính đúng <strong>Lãi / Lỗ thực tế</strong>.</p>
+                </div>
+                <span id="depreciation-total-pill" class="badge HARVESTING" style="font-size:12.5px;padding:5px 12px;">Khấu hao vụ này: 0 ₫</span>
+              </div>
+              <div class="data-table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Tài sản / Vật tư cố định</th>
+                      <th>Phạm vi</th>
+                      <th>Thời gian dùng</th>
+                      <th>Nguyên giá (₫)</th>
+                      <th>Khấu hao / năm</th>
+                      <th>Phân bổ vụ này</th>
+                      <th>Đã khấu hao</th>
+                      <th>Giá trị còn lại</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="depreciation-tbody"></tbody>
+                </table>
+              </div>
             </div>
           </div>
 
@@ -854,6 +886,38 @@
             <label>Ghi chú</label>
             <input type="text" name="note" class="form-control" placeholder="Ghi chú nhà cung cấp, hóa đơn..." />
           </div>
+
+          <!-- Tùy chọn Khấu Hao Vật Tư Cố Định Nhiều Năm -->
+          <div class="dep-toggle-box">
+            <label class="dep-check-label">
+              <input type="checkbox" id="exp-is-fixed-asset" name="is_fixed_asset" />
+              <span>🔄 <strong>Vật tư cố định dùng nhiều năm (tính khấu hao)</strong> — VD: ống nước tưới, béc phun, máy bơm, kho...</span>
+            </label>
+            <div id="exp-depreciation-fields" style="display:none;margin-top:10px;">
+              <div class="form-row" style="grid-template-columns: 1fr 1fr 1fr;">
+                <div class="form-group">
+                  <label>Số năm sử dụng *</label>
+                  <input type="number" min="2" max="50" step="1" name="useful_life_years" id="exp-useful-life" value="5" class="form-control" />
+                </div>
+                <div class="form-group">
+                  <label>Giá trị thanh lý cuối kỳ (₫)</label>
+                  <input type="number" min="0" step="100000" name="salvage_value_vnd" id="exp-salvage-val" value="0" class="form-control" />
+                </div>
+                <div class="form-group">
+                  <label>Năm bắt đầu khấu hao</label>
+                  <input type="number" min="2020" max="2100" step="1" name="depreciation_start_year" id="exp-dep-start-year" value="2027" class="form-control" />
+                </div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+                <span style="font-size:11px;color:var(--text-dim);align-self:center;">Chọn nhanh:</span>
+                <button type="button" class="btn btn-secondary btn-sm" data-dep-preset="3">3 năm</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-dep-preset="5">5 năm (Dây PE / Béc)</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-dep-preset="7">7 năm (Máy bơm)</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-dep-preset="10">10 năm (Ống PVC/HDPE)</button>
+              </div>
+              <div id="exp-dep-preview" class="est-formula-note" style="margin-top:8px;"></div>
+            </div>
+          </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-close-modal="modal-expense">Hủy</button>
@@ -1333,6 +1397,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=6.3"></script>
+  <script type="module" src="/static/js/app.js?v=6.4"></script>
 </body>
 </html>

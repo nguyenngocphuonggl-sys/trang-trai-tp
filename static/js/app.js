@@ -191,7 +191,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.3' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.4' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -318,7 +318,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = 'v6.3 (5D)';
+  if (verLabel) verLabel.textContent = 'v6.4 (5D)';
   if (verSub) verSub.textContent = `${snapshots.length} bản lưu`;
   const catBadge = document.getElementById('badge-categories-count');
   if (catBadge) catBadge.textContent = String((categories || []).length);
@@ -353,7 +353,9 @@ function renderKpisAndBadges() {
 
   document.getElementById('kpi-cost').textContent = fmtVnd(kpis.season_cost_vnd);
   document.getElementById('kpi-cost-sub').textContent =
-    `Mua vào: ${fmtVnd(pnl_summary.total_expenses_vnd)} • Nhật ký: ${fmtVnd(pnl_summary.total_care_logs_cost_vnd)}`;
+    (pnl_summary.depreciation_cost_vnd || 0) > 0
+      ? `TX: ${fmtVnd(pnl_summary.operating_expenses_vnd || 0)} • KH: ${fmtVnd(pnl_summary.depreciation_cost_vnd)} • NK: ${fmtVnd(pnl_summary.total_care_logs_cost_vnd)}`
+      : `Mua vào: ${fmtVnd(pnl_summary.total_expenses_vnd)} • Nhật ký: ${fmtVnd(pnl_summary.total_care_logs_cost_vnd)}`;
 
   const profitEl = document.getElementById('kpi-profit');
   const isProfit = pnl_summary.is_profit;
@@ -651,36 +653,76 @@ async function saveRowChanges(rowId, tbody) {
 function renderCostTab() {
   const es = state.data.expense_summary || {};
   const pnl = state.data.pnl_summary || {};
+  const dep = state.data.depreciation_summary || { items: [], total_allocated_season_vnd: 0, total_original_cost_vnd: 0, total_remaining_value_vnd: 0 };
   const revCats = state.data.revenue_categories || [];
   const cardsBox = document.getElementById('expense-summary-cards');
   if (cardsBox) {
     const cropCards = revCats.slice(0, 3).map(c => {
       const extra = c.code === 'COFFEE' ? (pnl.total_care_logs_cost_vnd || 0) : 0;
-      return `<div class="kpi-card"><div class="kpi-header"><span>${c.name}</span><span>${c.icon || '🌱'}</span></div><div class="kpi-value" style="font-size:16.5px;">${fmtVnd((es[c.code] || 0) + extra)}</div><div class="kpi-sub">Chi phí cho ${c.name}</div></div>`;
+      return `<div class="kpi-card"><div class="kpi-header"><span>${c.name}</span><span>${c.icon || '🌱'}</span></div><div class="kpi-value" style="font-size:16.5px;">${fmtVnd((es[c.code] || 0) + extra)}</div><div class="kpi-sub">Tính Lãi/Lỗ vụ (đã gồm khấu hao)</div></div>`;
     }).join('');
     cardsBox.innerHTML = cropCards + `
-      <div class="kpi-card"><div class="kpi-header"><span>Dùng chung toàn vườn</span><span>🌐</span></div><div class="kpi-value amber" style="font-size:16.5px;">${fmtVnd(es.WHOLE_FARM || 0)}</div><div class="kpi-sub">Ống nước, điện bơm, đầu tư chung</div></div>
-      <div class="kpi-card" style="border-color:var(--amber-500);"><div class="kpi-header"><span>TỔNG CHI PHÍ</span><span>💸</span></div><div class="kpi-value amber" style="font-size:16.5px;">${fmtVnd(pnl.total_all_cost_vnd || 0)}</div><div class="kpi-sub">Cộng tất cả khoản chi</div></div>
+      <div class="kpi-card"><div class="kpi-header"><span>Khấu hao TSCĐ vụ</span><span>🔄</span></div><div class="kpi-value" style="font-size:16.5px;color:#38bdf8;">${fmtVnd(dep.total_allocated_season_vnd || 0)}</div><div class="kpi-sub">${dep.count || 0} tài sản • Còn lại ${fmtVnd(dep.total_remaining_value_vnd || 0)}</div></div>
+      <div class="kpi-card" style="border-color:var(--amber-500);"><div class="kpi-header"><span>TỔNG CP TÍNH LÃI/LỖ</span><span>💸</span></div><div class="kpi-value amber" style="font-size:16.5px;">${fmtVnd(pnl.total_all_cost_vnd || 0)}</div><div class="kpi-sub">Thực chi tiền mặt: ${fmtVnd(pnl.total_cash_outflow_vnd ?? pnl.total_all_cost_vnd ?? 0)}</div></div>
     `;
   }
 
   const expTbody = document.getElementById('expenses-tbody');
   const expList = (state.data.expenses || []).filter(e => state.expenseScopeFilter === 'ALL' || e.target_scope === state.expenseScopeFilter);
   if (expTbody) {
-    expTbody.innerHTML = expList.map(e => `
+    expTbody.innerHTML = expList.map(e => {
+      const isFixed = Number(e.is_fixed_asset || 0) === 1 && Number(e.useful_life_years || 1) >= 2;
+      const badgeHtml = isFixed
+        ? `<div><span class="dep-pill">🔄 Khấu hao ${e.useful_life_years} năm • ${fmtVnd(e.annual_depreciation_vnd)}/năm</span></div>`
+        : '';
+      const seasonCharge = isFixed
+        ? `<strong style="color:#38bdf8;">${fmtVnd(e.annual_depreciation_vnd)}</strong><div style="font-size:10.5px;color:var(--text-dim);">phân bổ/năm</div>`
+        : `<strong style="color:#fbbf24;">${fmtVnd(e.total_amount_vnd)}</strong>`;
+      return `
       <tr>
         <td style="white-space:nowrap;">${e.expense_date}</td>
         <td><span class="badge ${e.target_scope === 'WHOLE_FARM' ? 'NEEDS_CARE' : 'HEALTHY'}">${getCatLabel(e.target_scope, 'REVENUE')}</span></td>
         <td style="white-space:nowrap;">${getCatLabel(e.category, 'EXPENSE')}</td>
-        <td><strong>${escapeHtml(e.item_name)}</strong><div style="font-size:11.5px;color:var(--text-dim);">${escapeHtml(e.note || '')}</div></td>
-        <td style="white-space:nowrap;">${fmtNum(e.quantity)} ${e.unit} × ${fmtVnd(e.unit_price_vnd)}</td>
-        <td><strong style="color:#fbbf24;">${fmtVnd(e.total_amount_vnd)}</strong></td>
+        <td><strong>${escapeHtml(e.item_name)}</strong>${badgeHtml}<div style="font-size:11.5px;color:var(--text-dim);">${escapeHtml(e.note || '')}</div></td>
+        <td style="white-space:nowrap;">${fmtNum(e.quantity)} ${escapeHtml(e.unit)} × ${fmtVnd(e.unit_price_vnd)}</td>
+        <td style="white-space:nowrap;"><strong>${fmtVnd(e.total_amount_vnd)}</strong></td>
+        <td style="white-space:nowrap;">${seasonCharge}</td>
         <td><button class="btn btn-danger btn-sm" data-del-exp="${e.id}">✕</button></td>
       </tr>
-    `).join('') || `<tr><td colspan="7" style="text-align:center;color:var(--text-dim);padding:24px;">Chưa có chi phí nào. Bấm <strong>"➕ Nhập chi phí mua vào"</strong> để bắt đầu ghi chép!</td></tr>`;
+    `;
+    }).join('') || `<tr><td colspan="8" style="text-align:center;color:var(--text-dim);padding:24px;">Chưa có chi phí nào. Bấm <strong>"➕ Nhập chi phí mua vào"</strong> để bắt đầu ghi chép!</td></tr>`;
 
     expTbody.querySelectorAll('[data-del-exp]').forEach(btn => btn.addEventListener('click', async () => {
       const res = await apiCall(`/api/expenses/${btn.dataset.delExp}`, 'DELETE');
+      showToast(res.message);
+      await loadBootstrapData();
+    }));
+  }
+
+  // Render bảng Khấu Hao Vật Tư & Tài Sản Cố Định
+  const depPill = document.getElementById('depreciation-total-pill');
+  if (depPill) {
+    depPill.textContent = `Khấu hao vụ này: ${fmtVnd(dep.total_allocated_season_vnd || 0)} • Nguyên giá: ${fmtVnd(dep.total_original_cost_vnd || 0)}`;
+  }
+  const depTbody = document.getElementById('depreciation-tbody');
+  if (depTbody) {
+    const depItems = (dep.items || []).filter(fa => state.expenseScopeFilter === 'ALL' || fa.target_scope === state.expenseScopeFilter);
+    depTbody.innerHTML = depItems.map(fa => `
+      <tr>
+        <td><strong>${escapeHtml(fa.item_name)}</strong><div style="font-size:11px;color:var(--text-dim);">Mua ngày ${escapeHtml(fa.expense_date)} ${fa.is_fully_depreciated ? '• ✅ Đã hết KH' : (fa.is_active_this_season ? '• 🔄 Đang phân bổ' : '• ⏳ Chưa đến kỳ')}</div></td>
+        <td><span class="badge ${fa.target_scope === 'WHOLE_FARM' ? 'NEEDS_CARE' : 'HEALTHY'}">${getCatLabel(fa.target_scope, 'REVENUE')}</span></td>
+        <td style="white-space:nowrap;">${fa.useful_life_years} năm<div style="font-size:11px;color:var(--text-dim);">${fa.depreciation_start_year}–${fa.depreciation_end_year}</div></td>
+        <td style="white-space:nowrap;">${fmtVnd(fa.total_amount_vnd)}</td>
+        <td style="white-space:nowrap;">${fmtVnd(fa.annual_depreciation_vnd)}/năm</td>
+        <td style="white-space:nowrap;color:#38bdf8;font-weight:700;">${fmtVnd(fa.allocated_season_vnd)}</td>
+        <td style="white-space:nowrap;color:var(--text-dim);">${fmtVnd(fa.accumulated_depreciation_vnd)}</td>
+        <td style="white-space:nowrap;color:var(--emerald-400);font-weight:700;">${fmtVnd(fa.remaining_value_vnd)}</td>
+        <td><button class="btn btn-danger btn-sm" data-del-dep="${fa.id}" title="Xóa tài sản cố định này">✕</button></td>
+      </tr>
+    `).join('') || `<tr><td colspan="9" style="text-align:center;color:var(--text-dim);padding:18px;">Chưa có vật tư cố định nào được đánh dấu khấu hao. Khi nhập mua <strong>ống nước, béc phun, máy bơm...</strong> hãy tick chọn <strong>"Vật tư cố định dùng nhiều năm (tính khấu hao)"</strong>.</td></tr>`;
+    depTbody.querySelectorAll('[data-del-dep]').forEach(btn => btn.addEventListener('click', async () => {
+      if (!confirm('Xóa tài sản cố định này và lịch khấu hao đi kèm?')) return;
+      const res = await apiCall(`/api/expenses/${btn.dataset.delDep}`, 'DELETE');
       showToast(res.message);
       await loadBootstrapData();
     }));
@@ -799,7 +841,7 @@ function renderHarvestAndPnlTab() {
     `).join('');
     pnlTbody.innerHTML = rowsHtml + `
       <tr class="pnl-total-row ${pnl.is_profit ? '' : 'loss'}">
-        <td colspan="3">${pnl.is_profit ? '🎉 TỔNG KẾT TRANG TRẠI T&P (LÃI RÒNG)' : '⚠️ TỔNG KẾT TRANG TRẠI T&P (LỖ RÒNG)'}</td>
+        <td colspan="3">${pnl.is_profit ? '🎉 TỔNG KẾT TRANG TRẠI T&P (LÃI RÒNG)' : '⚠️ TỔNG KẾT TRANG TRẠI T&P (LỖ RÒNG)'}<div style="font-size:11px;font-weight:500;color:var(--text-dim);">CP thường xuyên: ${fmtVnd(pnl.operating_expenses_vnd || 0)} • Khấu hao TSCĐ vụ này: ${fmtVnd(pnl.depreciation_cost_vnd || 0)} • Nhật ký: ${fmtVnd(pnl.total_care_logs_cost_vnd || 0)}</div></td>
         <td style="color:var(--emerald-400);">${fmtVnd(pnl.total_revenue_vnd)}</td>
         <td style="color:#fbbf24;">${fmtVnd(pnl.total_all_cost_vnd)}</td>
         <td style="color:${pnl.is_profit ? '#34d399' : '#f87171'};">${pnl.net_profit_vnd > 0 ? '+' : ''}${fmtVnd(pnl.net_profit_vnd)}</td>
@@ -1001,6 +1043,14 @@ function openPrefilledExpense(item) {
   if (scopeEl && [...scopeEl.options].some(o => o.value === item.scope)) scopeEl.value = item.scope;
   if (catEl && item.cat && [...catEl.options].some(o => o.value === item.cat)) catEl.value = item.cat;
   if (noteEl) noteEl.value = `Lập từ bảng Dự trù vật tư (${item.basis})`;
+
+  const fixedChk = document.getElementById('exp-is-fixed-asset');
+  const lifeEl = document.getElementById('exp-useful-life');
+  if (fixedChk) {
+    fixedChk.checked = Boolean(item.depYears && item.depYears >= 2);
+    if (lifeEl && item.depYears >= 2) lifeEl.value = String(item.depYears);
+    updateDepreciationPreview();
+  }
 }
 
 function renderMaterialEstimateTab() {
@@ -1109,9 +1159,9 @@ function renderMaterialEstimateTab() {
   }
 
   const items = [
-    { name: 'Dây ống nhánh PE tưới theo hàng', basis: `${fmtNum(totCoffee)} cây, ${totRows} hàng (+${n.pipe_slack_pct}% dư)`, qty: totLateral, unit: 'mét', conv: `${Math.ceil(totLateral / coilLen)} cuộn (${coilLen}m/cuộn)`, price: n.lateral_pipe_price_vnd, total: totLateral * n.lateral_pipe_price_vnd, scope: 'WHOLE_FARM', cat: 'IRRIGATION' },
-    { name: 'Ống chính PVC / HDPE cấp nước', basis: `Gom ${totRows} đầu hàng + ${n.main_feed_per_plot_m}m/khu từ ao`, qty: totMain, unit: 'mét', conv: `${Math.ceil(totMain / 4)} ống 4m`, price: n.main_pipe_price_vnd, total: totMain * n.main_pipe_price_vnd, scope: 'WHOLE_FARM', cat: 'IRRIGATION' },
-    { name: 'Béc phun mưa / nhỏ giọt + khởi thủy', basis: `${fmtNum(totCoffee + totInter)} cây × ${n.emitters_per_tree} béc/cây`, qty: totEmitters, unit: 'cái', conv: `+ ${totRows} van/khởi thủy + ${totRows} bịt cuối`, price: n.emitter_price_vnd, total: totEmitters * n.emitter_price_vnd, scope: 'WHOLE_FARM', cat: 'IRRIGATION' },
+    { name: 'Dây ống nhánh PE tưới theo hàng', basis: `${fmtNum(totCoffee)} cây, ${totRows} hàng (+${n.pipe_slack_pct}% dư)`, qty: totLateral, unit: 'mét', conv: `${Math.ceil(totLateral / coilLen)} cuộn (${coilLen}m/cuộn)`, price: n.lateral_pipe_price_vnd, total: totLateral * n.lateral_pipe_price_vnd, scope: 'WHOLE_FARM', cat: 'IRRIGATION', depYears: 5 },
+    { name: 'Ống chính PVC / HDPE cấp nước', basis: `Gom ${totRows} đầu hàng + ${n.main_feed_per_plot_m}m/khu từ ao`, qty: totMain, unit: 'mét', conv: `${Math.ceil(totMain / 4)} ống 4m`, price: n.main_pipe_price_vnd, total: totMain * n.main_pipe_price_vnd, scope: 'WHOLE_FARM', cat: 'IRRIGATION', depYears: 10 },
+    { name: 'Béc phun mưa / nhỏ giọt + khởi thủy', basis: `${fmtNum(totCoffee + totInter)} cây × ${n.emitters_per_tree} béc/cây`, qty: totEmitters, unit: 'cái', conv: `+ ${totRows} van/khởi thủy + ${totRows} bịt cuối`, price: n.emitter_price_vnd, total: totEmitters * n.emitter_price_vnd, scope: 'WHOLE_FARM', cat: 'IRRIGATION', depYears: 5 },
     { name: 'Phân bón NPK (cà phê)', basis: `${fmtNum(totCoffee)} cây × ${n.npk_kg_per_coffee} kg/năm`, qty: Math.round(totNpk), unit: 'kg', conv: `${fmtTonsFixed(totNpk)} (${Math.ceil(totNpk / 50)} bao 50kg)`, price: n.npk_price_vnd, total: totNpk * n.npk_price_vnd, scope: 'COFFEE', cat: 'FERTILIZER' },
     { name: 'Phân hữu cơ vi sinh', basis: `${fmtNum(totCoffee)} cây × ${n.organic_kg_per_coffee} kg/năm`, qty: Math.round(totOrg), unit: 'kg', conv: `${fmtTonsFixed(totOrg)} (${Math.ceil(totOrg / 50)} bao 50kg)`, price: n.organic_price_vnd, total: totOrg * n.organic_price_vnd, scope: 'COFFEE', cat: 'FERTILIZER' },
     { name: 'Phân Kali nuôi hạt', basis: `${fmtNum(totCoffee)} cây × ${n.kali_kg_per_coffee} kg/năm`, qty: Math.round(totKali), unit: 'kg', conv: `${fmtTonsFixed(totKali)} (${Math.ceil(totKali / 50)} bao 50kg)`, price: n.kali_price_vnd, total: totKali * n.kali_price_vnd, scope: 'COFFEE', cat: 'FERTILIZER' },
@@ -1211,10 +1261,38 @@ function todayIn2027() {
   return `2027-${mm}-${dd}`;
 }
 
+function updateDepreciationPreview() {
+  const chk = document.getElementById('exp-is-fixed-asset');
+  const box = document.getElementById('exp-depreciation-fields');
+  if (!chk || !box) return;
+  box.style.display = chk.checked ? '' : 'none';
+  if (!chk.checked) return;
+  const total = Number(document.getElementById('exp-total')?.value || 0);
+  const life = Math.max(2, Number(document.getElementById('exp-useful-life')?.value || 5));
+  const salvage = Math.max(0, Math.min(total, Number(document.getElementById('exp-salvage-val')?.value || 0)));
+  const startYr = Number(document.getElementById('exp-dep-start-year')?.value || 2027);
+  const annual = Math.round(Math.max(0, total - salvage) / life);
+  const endYr = startYr + life - 1;
+  const prev = document.getElementById('exp-dep-preview');
+  if (prev) {
+    prev.innerHTML = `🔄 <strong>Phân bổ khấu hao đường thẳng:</strong> Mỗi năm tính vào chi phí Lãi/Lỗ <strong>${fmtVnd(annual)}/năm</strong> (từ vụ <strong>${startYr}</strong> đến hết vụ <strong>${endYr}</strong>).`;
+  }
+}
+
 function openExpenseModal() {
   populateFormSelects();
-  document.getElementById('expense-date-input').value = todayIn2027();
+  const d = todayIn2027();
+  document.getElementById('expense-date-input').value = d;
+  const chk = document.getElementById('exp-is-fixed-asset');
+  if (chk) chk.checked = false;
+  const lifeEl = document.getElementById('exp-useful-life');
+  if (lifeEl) lifeEl.value = '5';
+  const salvEl = document.getElementById('exp-salvage-val');
+  if (salvEl) salvEl.value = '0';
+  const startEl = document.getElementById('exp-dep-start-year');
+  if (startEl) startEl.value = d.slice(0, 4);
   updateExpenseTotalPreview();
+  updateDepreciationPreview();
   openModal('modal-expense');
 }
 
@@ -1230,6 +1308,7 @@ function updateExpenseTotalPreview() {
   const p = Number(document.getElementById('exp-unit-price')?.value || 0);
   const t = document.getElementById('exp-total');
   if (t && q > 0 && p > 0) t.value = String(Math.round(q * p));
+  updateDepreciationPreview();
 }
 
 function updateHarvestRevenuePreview() {
@@ -1587,6 +1666,22 @@ function bindUiEvents() {
   });
 
   ['exp-qty', 'exp-unit-price'].forEach(id => document.getElementById(id)?.addEventListener('input', updateExpenseTotalPreview));
+  ['exp-total', 'exp-useful-life', 'exp-salvage-val', 'exp-dep-start-year'].forEach(id => document.getElementById(id)?.addEventListener('input', updateDepreciationPreview));
+  document.getElementById('exp-is-fixed-asset')?.addEventListener('change', updateDepreciationPreview);
+  document.getElementById('expense-date-input')?.addEventListener('change', (e) => {
+    const startEl = document.getElementById('exp-dep-start-year');
+    if (startEl && e.target.value && e.target.value.length >= 4) {
+      startEl.value = e.target.value.slice(0, 4);
+      updateDepreciationPreview();
+    }
+  });
+  document.querySelectorAll('[data-dep-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const lifeEl = document.getElementById('exp-useful-life');
+      if (lifeEl) lifeEl.value = btn.dataset.depPreset;
+      updateDepreciationPreview();
+    });
+  });
   ['harv-qty', 'harv-unit', 'harv-unit-price', 'harv-price-unit'].forEach(id => {
     document.getElementById(id)?.addEventListener('input', updateHarvestRevenuePreview);
     document.getElementById(id)?.addEventListener('change', updateHarvestRevenuePreview);
@@ -1635,11 +1730,17 @@ function bindUiEvents() {
   document.getElementById('form-expense').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const isFixed = Boolean(document.getElementById('exp-is-fixed-asset')?.checked);
     const res = await apiCall('/api/expenses', 'POST', {
       season: fd.get('season'), expense_date: fd.get('expense_date'), target_scope: fd.get('target_scope'),
       plot_id: fd.get('plot_id') || null, category: fd.get('category'), item_name: fd.get('item_name'),
       quantity: Number(fd.get('quantity') || 1), unit: fd.get('unit') || 'lần',
-      unit_price_vnd: Number(fd.get('unit_price_vnd') || 0), total_amount_vnd: Number(fd.get('total_amount_vnd') || 0), note: fd.get('note') || '',
+      unit_price_vnd: Number(fd.get('unit_price_vnd') || 0), total_amount_vnd: Number(fd.get('total_amount_vnd') || 0),
+      is_fixed_asset: isFixed,
+      useful_life_years: isFixed ? Math.max(2, Number(fd.get('useful_life_years') || 5)) : 1,
+      salvage_value_vnd: isFixed ? Math.max(0, Number(fd.get('salvage_value_vnd') || 0)) : 0,
+      depreciation_start_year: isFixed ? Number(fd.get('depreciation_start_year') || String(fd.get('expense_date') || '2027').slice(0, 4)) : 0,
+      note: fd.get('note') || '',
     });
     showToast(res.message); closeModal('modal-expense'); e.target.reset(); await loadBootstrapData();
   });

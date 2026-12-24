@@ -4,6 +4,19 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.4.0] - 2026-12-24 (`2027_01`)
+### Tính Khấu Hao Đường Thẳng Nhiều Năm Cho Vật Tư / Tài Sản Cố Định (Ống Nước, Béc, Máy Bơm...)
+- **Mở rộng SQLite `expenses` & API ([app.py](app.py)):** Bổ sung 4 cột không phá dữ liệu (`is_fixed_asset`, `useful_life_years`, `salvage_value_vnd`, `depreciation_start_year`), đồng bộ **Snapshot Backup/Restore** tương thích ngược.
+- **Tự động phân bổ khấu hao xuyên mùa vụ khi tính `Lãi / Lỗ`:**
+  - `Lãi / Lỗ Ròng = Doanh thu − (Chi phí thường xuyên + Khấu hao phân bổ vụ này + Nhật ký)`.
+  - Tách bạch minh bạch giữa **Thực chi tiền mặt** (năm mua) và **Chi phí phân bổ hàng năm** (đã kiểm thử xuyên vụ `2027 → 2028 → 2029` với ống tưới `30tr / 5 năm = 6tr/năm`, giá trị còn lại giảm dần `24tr → 18tr → 12tr`).
+- **Giao diện trực quan ([index.html](static/index.html), [styles.css](static/css/styles.css), [app.js](static/js/app.js)):**
+  - Hộp chọn **`🔄 Vật tư cố định dùng nhiều năm (tính khấu hao)`** ngay trong form **`💸 Nhập chi phí mua vào`** kèm nút chọn nhanh **`3 năm`**, **`5 năm (Dây PE / Béc)`**, **`7 năm (Máy bơm)`**, **`10 năm (Ống PVC/HDPE)`** và dòng tính thử **`₫/năm`** trực tiếp.
+  - Bấm **`+ Ghi chi`** từ tab **`🧮 Dự trù vật tư`** với **dây ống nhánh PE (5 năm)**, **béc phun (5 năm)** hoặc **ống chính PVC/HDPE (10 năm)** sẽ **tự động tick chọn khấu hao**.
+  - Thêm thẻ KPI **`Khấu hao TSCĐ vụ`**, **`🔄 Bảng Khấu Hao Vật Tư & Tài Sản Cố Định`** ngay dưới bảng Chi phí mua vào, nhãn `🔄 Khấu hao X năm` trên từng dòng và chi tiết tách rõ `CP thường xuyên / Khấu hao TSCĐ / Nhật ký` trong bảng **`Thu Hoạch & Lãi/Lỗ`**.
+
+---
+
 ## [v6.3.0] - 2026-12-24 (`2027_01`)
 ### Khoảng Cách Cây (Hàng Dọc / Ngang) & Tab `🧮 Dự Trù Vật Tư` Trong Menu `Chi Phí`
 - **Quản lý khoảng cách hàng & cây ([app.py](app.py), [seed_data.py](seed_data.py), [index.html](static/index.html), [app.js](static/js/app.js)):**
