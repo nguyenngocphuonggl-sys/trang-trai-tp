@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.8';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.9.0';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -431,7 +431,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.8.1' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.9.0' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -705,7 +705,7 @@ function populateFormSelects() {
   const expUnitSel = document.getElementById('exp-unit-select');
   if (expUnitSel && unitCats.length) {
     const prevU = expUnitSel.value || 'kg';
-    expUnitSel.innerHTML = unitCats.map(u => `<option value="${u.name}">${u.name}</option>`).join('');
+    expUnitSel.innerHTML = unitCats.map(u => `<option value="${escapeHtml(u.name)}">${escapeHtml(u.name)}</option>`).join('');
     if ([...expUnitSel.options].some(o => o.value === prevU)) expUnitSel.value = prevU;
   }
 
@@ -743,9 +743,9 @@ function renderHudPlotPills() {
   const box = document.getElementById('hud-plot-pills');
   if (!box) return;
   box.innerHTML = (state.data.plots || []).map(p => `
-    <button class="plot-pill-btn ${state.selectedPlotId === p.id ? 'active' : ''}" data-pill-plot="${p.id}">
-      <span class="status-dot ${p.status}"></span>
-      <span>${p.name} (${p.row_totals?.rows || p.row_count} hàng)</span>
+    <button class="plot-pill-btn ${state.selectedPlotId === p.id ? 'active' : ''}" data-pill-plot="${escapeHtml(p.id)}">
+      <span class="status-dot ${escapeHtml(p.status)}"></span>
+      <span>${escapeHtml(p.name)} (${p.row_totals?.rows || p.row_count} hàng)</span>
     </button>
   `).join('');
   box.querySelectorAll('[data-pill-plot]').forEach(btn => {
@@ -889,6 +889,7 @@ function renderRowsEditorModalContent(plotId) {
   }));
   tbody.querySelectorAll('[data-save-row]').forEach(btn => btn.addEventListener('click', () => saveRowChanges(Number(btn.dataset.saveRow), tbody)));
   tbody.querySelectorAll('[data-del-row]').forEach(btn => btn.addEventListener('click', async () => {
+    if (!confirm('Chuyển hàng cây này vào Thùng rác? Tổng số cây của khu sẽ tự động tính lại.')) return;
     const res = await apiCall(`/api/rows/${btn.dataset.delRow}`, 'DELETE');
     showToast(res.message);
     await loadBootstrapData();
@@ -963,6 +964,9 @@ function renderCostTab() {
 
     expTbody.querySelectorAll('[data-edit-exp]').forEach(btn => btn.addEventListener('click', () => openEditExpenseModal(btn.dataset.editExp)));
     expTbody.querySelectorAll('[data-del-exp]').forEach(btn => btn.addEventListener('click', async () => {
+      const exp = (state.data.expenses || []).find(x => x.id === btn.dataset.delExp);
+      const label = exp ? `"${exp.item_name}" (${fmtVnd(exp.total_amount_vnd)})` : 'khoản chi phí này';
+      if (!confirm(`Chuyển ${label} vào Thùng rác? (Có thể khôi phục lại trong mục Phiên bản → Thùng rác)`)) return;
       const res = await apiCall(`/api/expenses/${btn.dataset.delExp}`, 'DELETE');
       showToast(res.message);
       await loadBootstrapData();
@@ -1015,6 +1019,7 @@ function renderCostTab() {
       </tr>
     `).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--text-dim);padding:22px;">Chưa có nhật ký canh tác nào.</td></tr>`;
     logsTbody.querySelectorAll('[data-del-care]').forEach(btn => btn.addEventListener('click', async () => {
+      if (!confirm('Chuyển nhật ký chăm sóc này vào Thùng rác? (Vật tư đã xuất sẽ được hoàn kho)')) return;
       const res = await apiCall(`/api/care-logs/${btn.dataset.delCare}`, 'DELETE');
       showToast(res.message);
       await loadBootstrapData();
@@ -1031,7 +1036,7 @@ function renderCostTab() {
       supBanner.className = 'supply-alert-banner';
       supBanner.innerHTML = `
         <div><strong>⚠️ Có ${lowSupplies.length} vật tư sắp hết (dưới ngưỡng cảnh báo):</strong>
-          ${lowSupplies.map(s => `<span style="font-weight:700;">${s.name}</span> (${fmtNum(s.stock_quantity)} / ${fmtNum(s.min_threshold)} ${s.unit})`).join(', ')}
+          ${lowSupplies.map(s => `<span style="font-weight:700;">${escapeHtml(s.name)}</span> (${fmtNum(s.stock_quantity)} / ${fmtNum(s.min_threshold)} ${escapeHtml(s.unit)})`).join(', ')}
         </div>
         <span style="font-size:12px;opacity:0.9;">Bấm <strong>+ Nhập</strong> để bổ sung kho hoặc <strong>Xóa</strong> nếu không dùng.</span>
       `;
@@ -1087,7 +1092,7 @@ function renderHarvestAndPnlTab() {
       const c = hbc[cat.code] || { fresh_tons: 0, dry_tons: 0, avg_price_per_kg: 0, revenue_vnd: 0 };
       const saleTons = c.dry_tons > 0 ? c.dry_tons : c.fresh_tons;
       return `<div class="kpi-card">
-        <div class="kpi-header"><span>${cat.icon || '🌱'} ${cat.name}</span><span>⚖️</span></div>
+        <div class="kpi-header"><span>${escapeHtml(cat.icon || '🌱')} ${escapeHtml(cat.name)}</span><span>⚖️</span></div>
         <div class="kpi-value emerald" style="font-size:18px;">${fmtTons(saleTons)}</div>
         <div class="kpi-sub">Tươi: ${fmtTons(c.fresh_tons)} • TB: <strong>${fmtVnd(c.avg_price_per_kg)}/kg</strong></div>
         <div style="font-size:12.5px;font-weight:700;color:#a7f3d0;margin-top:2px;">DT: ${fmtVnd(c.revenue_vnd)}</div>
@@ -1105,7 +1110,7 @@ function renderHarvestAndPnlTab() {
   if (pnlTbody) {
     const rowsHtml = (pnl.rows || []).map(r => `
       <tr>
-        <td><strong>${r.key === 'WHOLE_FARM' ? '🌐 Chi phí dùng chung toàn trang trại' : `${r.icon || '🌱'} ${r.label}`}</strong></td>
+        <td><strong>${r.key === 'WHOLE_FARM' ? '🌐 Chi phí dùng chung toàn trang trại' : `${escapeHtml(r.icon || '🌱')} ${escapeHtml(r.label)}`}</strong></td>
         <td>${r.tons_saleable > 0 ? fmtTons(r.tons_saleable) : '—'}</td>
         <td>${r.avg_price_per_kg > 0 ? `${fmtVnd(r.avg_price_per_kg)}/kg` : '—'}</td>
         <td style="color:var(--emerald-400);font-weight:600;">${fmtVnd(r.revenue_vnd)}</td>
@@ -1149,6 +1154,9 @@ function renderHarvestAndPnlTab() {
 
     tbody.querySelectorAll('[data-edit-harv]').forEach(btn => btn.addEventListener('click', () => openEditHarvestModal(btn.dataset.editHarv)));
     tbody.querySelectorAll('[data-del-harv]').forEach(btn => btn.addEventListener('click', async () => {
+      const hv = (state.data.harvests || []).find(x => x.id === btn.dataset.delHarv);
+      const label = hv ? `bản ghi thu hoạch ${getCatLabel(hv.crop_category, 'REVENUE')} (${fmtVnd(hv.revenue_vnd)})` : 'bản ghi thu hoạch này';
+      if (!confirm(`Chuyển ${label} vào Thùng rác? (Có thể khôi phục lại)`)) return;
       const res = await apiCall(`/api/harvests/${btn.dataset.delHarv}`, 'DELETE');
       showToast(res.message);
       await loadBootstrapData();
@@ -1210,10 +1218,10 @@ function renderCategoryTable(tbodyId, items, btnWidth = 96) {
   body.innerHTML = (items || []).map(c => `
     <tr>
       <td style="text-align:center;width:60px;">
-        <button type="button" class="icon-cell-btn" data-change-icon-code="${c.code}" data-change-icon-name="${(c.name || '').replace(/"/g, '&quot;')}" title="Bấm để đổi icon">${c.icon || '📌'}</button>
+        <button type="button" class="icon-cell-btn" data-change-icon-code="${escapeHtml(c.code)}" data-change-icon-name="${escapeHtml(c.name || '')}" title="Bấm để đổi icon">${escapeHtml(c.icon || '📌')}</button>
       </td>
       <td><strong>${escapeHtml(c.name)}</strong></td>
-      <td style="width:${btnWidth}px;white-space:nowrap;"><button class="btn btn-danger btn-sm" style="white-space:nowrap;" data-del-cat="${c.code}">✕ Xóa</button></td>
+      <td style="width:${btnWidth}px;white-space:nowrap;"><button class="btn btn-danger btn-sm" style="white-space:nowrap;" data-del-cat="${escapeHtml(c.code)}" data-del-cat-name="${escapeHtml(c.name || '')}">✕ Xóa</button></td>
     </tr>
   `).join('');
 
@@ -1230,6 +1238,7 @@ function renderCategoryTable(tbodyId, items, btnWidth = 96) {
   });
 
   body.querySelectorAll('[data-del-cat]').forEach(btn => btn.addEventListener('click', async () => {
+    if (!confirm(`Xóa danh mục "${btn.dataset.delCatName || btn.dataset.delCat}"?`)) return;
     const res = await apiCall(`/api/categories/${encodeURIComponent(btn.dataset.delCat)}`, 'DELETE');
     showToast(res.message);
     await loadBootstrapData();
@@ -1277,16 +1286,82 @@ function renderSnapshotsTab() {
       </tr>`;
     }).join('');
     tbody.querySelectorAll('[data-restore-snap]').forEach(btn => btn.addEventListener('click', async () => {
+      if (!confirm('Khôi phục toàn bộ dữ liệu về bản sao lưu này? (Hệ thống sẽ tự tạo 1 bản sao lưu an toàn pre_restore trước khi ghi đè)')) return;
       const res = await apiCall(`/api/snapshots/${btn.dataset.restoreSnap}/restore`, 'POST');
       showToast(res.message);
       await loadBootstrapData();
     }));
   }
-  const cl = document.getElementById('changelog-viewer');
-  if (cl) cl.textContent = state.data.changelog_md || '';
-  const ag = document.getElementById('agents-viewer');
-  if (ag) ag.textContent = state.data.agents_md || '';
+  loadDocsLazily();
   loadSecurityAndAuditPanel();
+  loadTrashPanel();
+  renderClosedPeriodsPanel();
+}
+
+async function loadDocsLazily() {
+  const cl = document.getElementById('changelog-viewer');
+  const ag = document.getElementById('agents-viewer');
+  if (!cl && !ag) return;
+  if (cl && cl.dataset.loaded === '1' && ag && ag.dataset.loaded === '1') return;
+  try {
+    const docs = await apiCall('/api/docs');
+    if (cl) { cl.textContent = docs.changelog_md || ''; cl.dataset.loaded = '1'; }
+    if (ag) { ag.textContent = docs.agents_md || ''; ag.dataset.loaded = '1'; }
+  } catch (_) {}
+}
+
+function renderClosedPeriodsPanel() {
+  const tbody = document.getElementById('closed-periods-tbody');
+  if (!tbody) return;
+  const items = state.data?.closed_periods || [];
+  tbody.innerHTML = items.map(cp => `
+    <tr>
+      <td><strong><code>${escapeHtml(cp.period_key)}</code></strong></td>
+      <td style="font-size:12px;">${escapeHtml(cp.reason || '—')}</td>
+      <td style="font-size:11.5px;color:var(--text-dim);white-space:nowrap;">${escapeHtml(cp.locked_at)}</td>
+      <td style="white-space:nowrap;"><button type="button" class="btn btn-secondary btn-sm" data-unlock-period="${escapeHtml(cp.period_key)}">🔓 Mở</button></td>
+    </tr>
+  `).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:12px;">Chưa khóa sổ kỳ nào.</td></tr>`;
+  tbody.querySelectorAll('[data-unlock-period]').forEach(btn => btn.addEventListener('click', async () => {
+    const pkey = btn.dataset.unlockPeriod;
+    if (!confirm(`Mở khóa kỳ '${pkey}'? Sau khi mở có thể thêm/sửa/xóa lại.`)) return;
+    const res = await apiCall(`/api/closed-periods/${encodeURIComponent(pkey)}`, 'DELETE');
+    showToast(res.message);
+    await loadBootstrapData();
+  }));
+}
+
+async function loadTrashPanel() {
+  const tbody = document.getElementById('trash-tbody');
+  const badge = document.getElementById('trash-count-badge');
+  if (!tbody) return;
+  try {
+    const res = await apiCall('/api/trash');
+    if (badge) badge.textContent = String(res.count || 0);
+    const typeNames = { expenses: 'Chi phí', harvests: 'Thu hoạch', care_logs: 'Nhật ký', plot_rows: 'Hàng cây' };
+    tbody.innerHTML = (res.items || []).map(it => `
+      <tr>
+        <td style="white-space:nowrap;"><span class="badge NEEDS_CARE" style="font-size:10.5px;">${escapeHtml(typeNames[it.entity] || it.entity)}</span></td>
+        <td style="font-size:12px;"><strong>${escapeHtml(it.label)}</strong><div style="font-size:10.5px;color:var(--text-dim);">${escapeHtml(it.deleted_at)}</div></td>
+        <td style="white-space:nowrap;font-size:12px;">${it.entity === 'plot_rows' ? `${fmtNum(it.amount)} cây` : fmtVnd(it.amount)}</td>
+        <td style="white-space:nowrap;">
+          <button type="button" class="btn btn-primary btn-sm" data-restore-trash-ent="${escapeHtml(it.entity)}" data-restore-trash-id="${escapeHtml(it.id)}" title="Khôi phục">↺</button>
+          <button type="button" class="btn btn-danger btn-sm" data-purge-trash-ent="${escapeHtml(it.entity)}" data-purge-trash-id="${escapeHtml(it.id)}" title="Xóa vĩnh viễn (ADMIN)">✕</button>
+        </td>
+      </tr>
+    `).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:12px;">Thùng rác trống.</td></tr>`;
+    tbody.querySelectorAll('[data-restore-trash-id]').forEach(btn => btn.addEventListener('click', async () => {
+      const r = await apiCall(`/api/trash/${encodeURIComponent(btn.dataset.restoreTrashEnt)}/${encodeURIComponent(btn.dataset.restoreTrashId)}/restore`, 'POST');
+      showToast(r.message);
+      await loadBootstrapData();
+    }));
+    tbody.querySelectorAll('[data-purge-trash-id]').forEach(btn => btn.addEventListener('click', async () => {
+      if (!confirm('Xóa VĨNH VIỄN mục này khỏi cơ sở dữ liệu? Không thể hoàn tác!')) return;
+      const r = await apiCall(`/api/trash/${encodeURIComponent(btn.dataset.purgeTrashEnt)}/${encodeURIComponent(btn.dataset.purgeTrashId)}`, 'DELETE');
+      showToast(r.message);
+      await loadTrashPanel();
+    }));
+  } catch (_) {}
 }
 
 async function loadSecurityAndAuditPanel() {
@@ -1303,7 +1378,9 @@ async function loadSecurityAndAuditPanel() {
       pillsEl.innerHTML =
         p(`Vai trò: ${sec.current_role}`) +
         p(sec.rbac_enabled ? 'RBAC: Đang bật' : 'RBAC: Chế độ máy cá nhân', sec.rbac_enabled) +
+        p(sec.rate_limit_enabled ? 'Chống dò PIN: Bật' : 'Chống dò PIN: Tắt', Boolean(sec.rate_limit_enabled)) +
         p(sec.tls_enabled ? 'TLS/HTTPS: Bật' : 'TLS: Local HTTP', sec.tls_enabled) +
+        p(`Kỳ đã khóa: ${sec.closed_periods_count || 0}`) +
         p(`Bản mã hóa: ${sec.encrypted_snapshots_count || 0}`, (sec.encrypted_snapshots_count || 0) > 0) +
         p(`Nhật ký: ${sec.audit_log_count || 0} dòng`);
     }
@@ -1313,13 +1390,15 @@ async function loadSecurityAndAuditPanel() {
           <td style="white-space:nowrap;font-size:11.5px;">${escapeHtml(row.created_at)}</td>
           <td><span class="badge ${row.status_code >= 400 ? 'PEST_ALERT' : 'HEALTHY'}" style="font-size:11px;">${escapeHtml(row.actor_role)}</span></td>
           <td><code>${escapeHtml(row.method)}</code></td>
-          <td style="font-size:11.5px;">${escapeHtml(row.path)}</td>
+          <td style="font-size:11.5px;">${escapeHtml(row.summary || row.path)}${row.before_json ? ' <span title="Có lưu bản chụp trước sửa/xóa" style="color:var(--emerald-400);">📸</span>' : ''}</td>
           <td style="color:${row.status_code >= 400 ? '#f87171' : 'var(--emerald-400)'};font-weight:700;">${row.status_code}</td>
           <td style="font-size:11.5px;color:var(--text-dim);">${escapeHtml(row.client_ip || '')}</td>
         </tr>
       `).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--text-dim);padding:14px;">Chưa có thao tác ghi/sửa/xóa nào được ghi nhận.</td></tr>`;
     }
-  } catch (_) {}
+  } catch (err) {
+    if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text-dim);padding:14px;">${escapeHtml(err.message || 'Cần quyền ADMIN để xem nhật ký bảo mật.')}</td></tr>`;
+  }
 }
 
 function syncEstNormInputs() {
@@ -2538,19 +2617,51 @@ function bindUiEvents() {
   document.getElementById('btn-tab-add-harvest').addEventListener('click', openHarvestModal);
   document.getElementById('btn-tab-add-pest').addEventListener('click', () => { document.getElementById('pest-date-input').value = todayIn2027(); openModal('modal-pest'); });
   document.getElementById('btn-tab-create-snapshot').addEventListener('click', () => openModal('modal-backup'));
-  document.getElementById('btn-tab-enc-snapshot')?.addEventListener('click', async () => {
-    const pw = prompt('Nhập mật khẩu mã hóa bản sao lưu (tối thiểu 6 ký tự, KHÔNG lưu trong mã nguồn):');
-    if (!pw) return;
-    if (pw.trim().length < 6) {
+  document.getElementById('btn-tab-enc-snapshot')?.addEventListener('click', () => {
+    const inp = document.getElementById('enc-backup-pass');
+    if (inp) { inp.value = ''; inp.type = 'password'; }
+    const eye = document.getElementById('btn-toggle-enc-eye');
+    if (eye) eye.textContent = '👁';
+    openModal('modal-enc-backup');
+  });
+  document.getElementById('btn-toggle-enc-eye')?.addEventListener('click', (e) => {
+    const inp = document.getElementById('enc-backup-pass');
+    if (!inp) return;
+    const isPw = inp.type === 'password';
+    inp.type = isPw ? 'text' : 'password';
+    e.currentTarget.textContent = isPw ? '🙈' : '👁';
+  });
+  document.getElementById('form-enc-backup')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pw = (document.getElementById('enc-backup-pass')?.value || '').trim();
+    const note = (document.getElementById('enc-backup-note')?.value || '').trim() || 'Sao lưu mã hóa thủ công v6.9.0';
+    if (pw.length < 6) {
       showToast('Mật khẩu phải từ 6 ký tự trở lên.', true);
       return;
     }
-    const res = await apiCall('/api/snapshots/encrypted', 'POST', {
-      passphrase: pw.trim(),
-      note: 'Sao lưu mã hóa thủ công từ giao diện v6.7.0',
-    });
+    const res = await apiCall('/api/snapshots/encrypted', 'POST', { passphrase: pw, note });
     showToast(res.message);
+    closeModal('modal-enc-backup');
+    if (res.download_url) {
+      const a = document.createElement('a');
+      a.href = res.download_url;
+      a.download = res.filename || 'backup.tpbak.enc';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
     loadSecurityAndAuditPanel();
+  });
+  document.getElementById('form-lock-period')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const key = (document.getElementById('lock-period-key')?.value || '').trim();
+    const reason = (document.getElementById('lock-period-reason')?.value || '').trim();
+    if (!key) return;
+    const res = await apiCall('/api/closed-periods', 'POST', { period_key: key, reason });
+    showToast(res.message);
+    document.getElementById('lock-period-key').value = '';
+    document.getElementById('lock-period-reason').value = '';
+    await loadBootstrapData();
   });
   document.getElementById('btn-open-gps-photo')?.addEventListener('click', () => openModal('modal-gps-photo'));
   document.getElementById('btn-sidebar-version')?.addEventListener('click', () => switchTab('tab-snapshots'));
@@ -2819,8 +2930,8 @@ document.addEventListener('DOMContentLoaded', async () => {
           return;
         }
         jBar.style.display = 'flex';
-        jBar.innerHTML = `<span class="walk-junction-label">🔀 ${junction.name}:</span>` +
-          junction.exits.map((ex, idx) => `<button type="button" class="walk-turn-btn" data-j-idx="${idx}">${ex.label}</button>`).join('');
+        jBar.innerHTML = `<span class="walk-junction-label">🔀 ${escapeHtml(junction.name)}:</span>` +
+          junction.exits.map((ex, idx) => `<button type="button" class="walk-turn-btn" data-j-idx="${idx}">${escapeHtml(ex.label)}</button>`).join('');
         jBar.querySelectorAll('[data-j-idx]').forEach(btn => {
           btn.addEventListener('click', () => {
             const ex = junction.exits[Number(btn.dataset.jIdx)];

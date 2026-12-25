@@ -1,17 +1,21 @@
 # -*- coding: utf-8 -*-
 """
 Turso (libSQL) Hrana HTTP v2 Adapter — Pure Python stdlib (KHÔNG cần biên dịch C trên Render Free!).
-Cung cấp giao diện giống hệt sqlite3 (Connection / Cursor / Row) để app.py chạy song song:
-- Không có TURSO_DATABASE_URL -> dùng data/farm_management.db (local SQLite)
-- Có TURSO_DATABASE_URL + TURSO_AUTH_TOKEN -> dùng Turso Cloud SQLite 24/7 (không mất dữ liệu!)
+Nâng cấp v6.9.0:
+- Tái sử dụng kết nối HTTP Keep-Alive (http.client) để giảm hàng loạt TLS handshake tới Tokyo.
+- Hỗ trợ batch_select() gộp nhiều truy vấn SELECT trong 1 lần gọi HTTP duy nhất.
+- Retry 1 lần khi mất kết nối tạm (RemoteDisconnected / BrokenPipe / EOF).
+- Nhận diện cả CTE ghi dữ liệu (WITH ... INSERT/UPDATE/DELETE/REPLACE).
 """
 
 from __future__ import annotations
 
 import base64
+import http.client
 import json
-import urllib.error
-import urllib.request
+import re
+import ssl
+import urllib.parse
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 
@@ -92,6 +96,9 @@ def _split_sql_script(script: str) -> List[str]:
     return stmts
 
 
+_WRITE_SQL_RE = re.compile(r"^\s*(?:INSERT|UPDATE|DELETE|REPLACE)\b|^\s*WITH\b.*\b(?:INSERT|UPDATE|DELETE|REPLACE)\b", re.I | re.S)
+
+
 class TursoRow:
     """Tương thích sqlite3.Row: truy cập bằng row['ten_cot'], row[0], dict(row), row.keys()."""
 
@@ -158,14 +165,39 @@ class TursoError(RuntimeError):
 class TursoConnection:
     def __init__(self, url: str, auth_token: str, timeout: float = 20.0):
         self.pipeline_url = normalize_turso_pipeline_url(url)
+        parsed = urllib.parse.urlsplit(self.pipeline_url)
+        self._scheme = parsed.scheme.lower()
+        self._host = parsed.hostname or ""
+        self._port = parsed.port or (443 if self._scheme == "https" else 80)
+        self._path = parsed.path or "/v2/pipeline"
+        if parsed.query:
+            self._path = f"{self._path}?{parsed.query}"
         self.auth_token = (auth_token or "").strip()
         self.timeout = timeout
         self.row_factory: Any = None
         self._baton: Optional[str] = None
         self._closed = False
         self._in_tx = False
+        self._http: Optional[http.client.HTTPConnection] = None
 
-    def _send(self, requests: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def _get_http(self) -> http.client.HTTPConnection:
+        if self._http is None:
+            if self._scheme == "https":
+                ctx = ssl.create_default_context()
+                self._http = http.client.HTTPSConnection(self._host, self._port, timeout=self.timeout, context=ctx)
+            else:
+                self._http = http.client.HTTPConnection(self._host, self._port, timeout=self.timeout)
+        return self._http
+
+    def _drop_http(self) -> None:
+        if self._http is not None:
+            try:
+                self._http.close()
+            except Exception:
+                pass
+            self._http = None
+
+    def _send(self, requests: List[Dict[str, Any]], allow_retry: bool = True) -> Dict[str, Any]:
         body: Dict[str, Any] = {"requests": requests}
         if self._baton:
             body["baton"] = self._baton
@@ -173,16 +205,35 @@ class TursoConnection:
         headers = {
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self.auth_token}",
+            "Connection": "keep-alive",
+            "Content-Length": str(len(data)),
         }
-        req = urllib.request.Request(self.pipeline_url, data=data, headers=headers, method="POST")
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                parsed = json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            err_body = exc.read().decode("utf-8", errors="ignore")
-            raise TursoError(f"Turso HTTP {exc.code}: {err_body[:400]}") from exc
-        except Exception as exc:
-            raise TursoError(f"Lỗi kết nối Turso: {exc}") from exc
+        attempt = 0
+        max_attempts = 2 if allow_retry else 1
+        while True:
+            attempt += 1
+            try:
+                conn = self._get_http()
+                conn.request("POST", self._path, body=data, headers=headers)
+                resp = conn.getresponse()
+                raw = resp.read()
+                status = resp.status
+                if status >= 400:
+                    err_body = raw.decode("utf-8", errors="ignore")
+                    raise TursoError(f"Turso HTTP {status}: {err_body[:400]}")
+                parsed = json.loads(raw.decode("utf-8"))
+                break
+            except TursoError:
+                raise
+            except (http.client.RemoteDisconnected, BrokenPipeError, ConnectionResetError, EOFError, ssl.SSLEOFError, OSError) as exc:
+                self._drop_http()
+                # Không retry nếu đang ở giữa giao dịch ghi có thể đã chạy 1 phần
+                if attempt < max_attempts and not self._in_tx:
+                    continue
+                raise TursoError(f"Lỗi kết nối Turso: {exc}") from exc
+            except Exception as exc:
+                self._drop_http()
+                raise TursoError(f"Lỗi kết nối Turso: {exc}") from exc
 
         if "baton" in parsed:
             self._baton = parsed["baton"]
@@ -193,23 +244,8 @@ class TursoConnection:
                 raise TursoError(f"Turso SQL error: {msg}")
         return parsed
 
-    def _ensure_tx(self, sql: str) -> None:
-        upper = sql.strip().upper()
-        if self._in_tx:
-            return
-        if upper.startswith(("INSERT", "UPDATE", "DELETE", "REPLACE")):
-            self._send([{"type": "execute", "stmt": {"sql": "BEGIN"}}])
-            self._in_tx = True
-
-    def execute(self, sql: str, params: Sequence[Any] = ()) -> TursoCursor:
-        if self._closed:
-            raise TursoError("Kết nối Turso đã đóng.")
-        self._ensure_tx(sql)
-        stmt: Dict[str, Any] = {"sql": sql}
-        if params:
-            stmt["args"] = [_encode_arg(p) for p in params]
-        parsed = self._send([{"type": "execute", "stmt": stmt}])
-        res = parsed["results"][0]["response"]["result"]
+    def _decode_result(self, result_obj: Dict[str, Any]) -> TursoCursor:
+        res = result_obj["response"]["result"]
         cols = [c.get("name", f"col_{i}") for i, c in enumerate(res.get("cols", []))]
         raw_rows = res.get("rows", [])
         rows = [TursoRow(cols, [_decode_cell(cell) for cell in r]) for r in raw_rows]
@@ -218,16 +254,46 @@ class TursoConnection:
         affected = int(res.get("affected_row_count", -1))
         return TursoCursor(rows, lastrowid=lastrowid, rowcount=affected)
 
+    def _ensure_tx(self, sql: str) -> None:
+        if self._in_tx:
+            return
+        if _WRITE_SQL_RE.search(sql or ""):
+            self._send([{"type": "execute", "stmt": {"sql": "BEGIN"}}], allow_retry=False)
+            self._in_tx = True
+
+    def execute(self, sql: str, params: Sequence[Any] = ()) -> TursoCursor:
+        if self._closed:
+            raise TursoError("Kết nối Turso đã đóng.")
+        is_write = bool(_WRITE_SQL_RE.search(sql or ""))
+        self._ensure_tx(sql)
+        stmt: Dict[str, Any] = {"sql": sql}
+        if params:
+            stmt["args"] = [_encode_arg(p) for p in params]
+        parsed = self._send([{"type": "execute", "stmt": stmt}], allow_retry=not is_write)
+        return self._decode_result(parsed["results"][0])
+
+    def batch_select(self, queries: Sequence[Tuple[str, Sequence[Any]]]) -> List[List[TursoRow]]:
+        """Gộp nhiều câu SELECT độc lập thành 1 HTTP round-trip duy nhất tới Turso Cloud."""
+        if not queries:
+            return []
+        reqs: List[Dict[str, Any]] = []
+        for sql, params in queries:
+            stmt: Dict[str, Any] = {"sql": sql}
+            if params:
+                stmt["args"] = [_encode_arg(p) for p in params]
+            reqs.append({"type": "execute", "stmt": stmt})
+        parsed = self._send(reqs, allow_retry=True)
+        return [self._decode_result(r).fetchall() for r in parsed["results"]]
+
     def executemany(self, sql: str, seq_of_params: Iterable[Sequence[Any]]) -> TursoCursor:
         batch = list(seq_of_params)
         if not batch:
             return TursoCursor([], rowcount=0)
         self._ensure_tx(sql)
         reqs = [{"type": "execute", "stmt": {"sql": sql, "args": [_encode_arg(p) for p in params]}} for params in batch]
-        # Chia gói 80 câu để tránh payload quá lớn
         total_affected = 0
         for i in range(0, len(reqs), 80):
-            parsed = self._send(reqs[i:i + 80])
+            parsed = self._send(reqs[i:i + 80], allow_retry=False)
             for r in parsed["results"]:
                 total_affected += int(r["response"]["result"].get("affected_row_count", 0))
         return TursoCursor([], rowcount=total_affected)
@@ -238,20 +304,20 @@ class TursoConnection:
             return TursoCursor([])
         reqs = [{"type": "execute", "stmt": {"sql": s}} for s in stmts]
         for i in range(0, len(reqs), 40):
-            self._send(reqs[i:i + 40])
+            self._send(reqs[i:i + 40], allow_retry=False)
         return TursoCursor([])
 
     def commit(self) -> None:
         if self._in_tx and not self._closed:
             try:
-                self._send([{"type": "execute", "stmt": {"sql": "COMMIT"}}])
+                self._send([{"type": "execute", "stmt": {"sql": "COMMIT"}}], allow_retry=False)
             finally:
                 self._in_tx = False
 
     def rollback(self) -> None:
         if self._in_tx and not self._closed:
             try:
-                self._send([{"type": "execute", "stmt": {"sql": "ROLLBACK"}}])
+                self._send([{"type": "execute", "stmt": {"sql": "ROLLBACK"}}], allow_retry=False)
             except Exception:
                 pass
             finally:
@@ -262,10 +328,11 @@ class TursoConnection:
             return
         try:
             if self._baton:
-                self._send([{"type": "close"}])
+                self._send([{"type": "close"}], allow_retry=False)
         except Exception:
             pass
         finally:
+            self._drop_http()
             self._baton = None
             self._in_tx = False
             self._closed = True

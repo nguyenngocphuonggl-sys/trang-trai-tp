@@ -103,7 +103,7 @@ def run_audit(base_url: str) -> Dict[str, Any]:
     ]:
         ok = False
         try:
-            with urllib.request.urlopen(f"{base_url}{ep}", timeout=4) as r:
+            with urllib.request.urlopen(f"{base_url}{ep}", timeout=12) as r:
                 ok = r.status == 200
         except Exception:
             ok = False
@@ -118,16 +118,18 @@ def run_audit(base_url: str) -> Dict[str, Any]:
     c4.append({"label": "Chặn ghi/xóa ở chế độ AI chỉ đọc (X-TP-AI-Mode)", "points": 4, "ok": "X-TP-AI-Mode" in app_txt, "location": "app.py -> pin_auth_middleware"})
     c4.append({"label": "Hỗ trợ RBAC 3 vai trò (ADMIN/EDITOR/VIEWER)", "points": 4, "ok": all(r in app_txt for r in ('"ADMIN"', '"EDITOR"', '"VIEWER"')), "location": "app.py"})
     c4.append({"label": "Có mã hóa sao lưu Fernet + PBKDF2", "points": 4, "ok": "encrypt_payload_bytes" in app_txt and "TP_BACKUP_PASSWORD" in app_txt, "location": "app.py"})
+    c4.append({"label": "Chống dò mã PIN (rate limit 429) & cookie Secure proxy HTTPS", "points": 4, "ok": ("check_pin_rate_limit" in app_txt and "X-Forwarded-Proto" in app_txt), "location": "app.py"})
+    c4.append({"label": "Khóa kỳ (closed_periods) & Xóa mềm (deleted_at) + before_json", "points": 4, "ok": all(k in app_txt for k in ("closed_periods", "deleted_at", "before_json")), "location": "app.py"})
     gi_ok = all(tok in gitignore_txt for tok in ("security.json", ".env", "*.enc", "*.key"))
     c4.append({"label": ".gitignore chặn security.json / .env / *.key / *.enc", "points": 4, "ok": gi_ok, "location": ".gitignore"})
     add_cat("4. Bảo mật & Phân quyền", 20, c4)
 
-    # 5. Phiên bản, MCP & Sao lưu (20đ)
+    # 5. Phiên bản, MCP, Tests & Sao lưu (20đ)
     c5: List[Dict[str, Any]] = []
     c5.append({"label": "Có MCP Server riêng chỉ đọc (mcp_farm_server.py)", "points": 5, "ok": (ROOT / "mcp_farm_server.py").exists(), "location": "mcp_farm_server.py"})
     agents_txt = (ROOT / "AGENTS.md").read_text(encoding="utf-8") if (ROOT / "AGENTS.md").exists() else ""
     c5.append({"label": "AGENTS.md quy định dùng cả MCP Server + MCP Web", "points": 5, "ok": ("tp-farm-mcp" in agents_txt and "kd_web_" in agents_txt), "location": "AGENTS.md"})
-    c5.append({"label": "Có script sao lưu ngoài & diễn tập khôi phục", "points": 5, "ok": (ROOT / "scripts" / "backup_and_restore_drill.py").exists(), "location": "scripts/backup_and_restore_drill.py"})
+    c5.append({"label": "Có bộ kiểm thử tự động tests/test_core.py (DB tạm)", "points": 5, "ok": (ROOT / "tests" / "test_core.py").exists(), "location": "tests/test_core.py"})
     zips = sorted((ROOT / "exports").glob("TrangTraiTP_Portable_*.zip"))
     zip_ok = False
     if zips:

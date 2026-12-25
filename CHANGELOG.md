@@ -4,6 +4,26 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.9.0] - 2026-12-25 (`2027_01`)
+### Xử Lý Trọn Bộ P0 & Cải Tiến Hiệu Năng P1 Sau Kiểm Toán Toàn Diện
+- **Bảo mật (S-01, H-01, H-05, H-07):**
+  - Chống dò mã PIN (`brute-force`): khóa tạm 10 phút sau 5 lần sai/IP (`HTTP 429` + `Retry-After`).
+  - Nhận diện proxy HTTPS (`X-Forwarded-Proto` / `COOKIE_SECURE=true` trên `render.yaml`) để gắn cờ `Secure` cho cookie phiên và thêm header **`Strict-Transport-Security`**.
+  - Giới hạn chỉ **`ADMIN`** xem `/api/audit-logs`, `/api/security/status`, khóa/mở khóa kỳ, xóa vĩnh viễn Thùng rác & tải bản sao lưu mã hóa.
+  - Bọc `escapeHtml()` các vị trí còn sót trong [app.js](static/js/app.js); thay `prompt()` lộ mật khẩu bằng modal `#modal-enc-backup` có `<input type="password">` + nút `👁`.
+- **An toàn & Kiểm soát dữ liệu (S-02, S-03, H-06, H-09, L-02):**
+  - **Xác nhận trước khi xóa + Xóa mềm (`deleted_at`) + Thùng rác khôi phục** cho Chi phí, Thu hoạch, Nhật ký, Hàng cây (`GET/POST/DELETE /api/trash`); lưu `before_json`/`after_json` trong `audit_log`.
+  - **Khóa sổ kỳ / mùa vụ (`closed_periods`)** chặn thêm/sửa/xóa (`HTTP 423`) và **tự tạo snapshot `pre_restore_*`** trước khi `restore`.
+  - **Sao lưu mã hóa `.tpbak.enc`** được lưu bền vững trong `snapshot_blobs` và tải về trực tiếp qua trình duyệt.
+  - **Ràng buộc biên:** chặn tồn kho âm (`SupplyRestock`), chặn xóa danh mục đang dùng (`HTTP 409`), reset `plots` về `0` khi xóa hàng cuối, chặn `total_amount_vnd` âm/`NaN`, kiểm tra dấu `|` trong `decrypt_payload_bytes`.
+- **Hiệu năng & Báo cáo chính xác (H-02, H-03, L-01, L-03):**
+  - [turso_db.py](turso_db.py): HTTP Keep-Alive (`http.client`), retry 1 lần khi mất kết nối tạm, nhận diện CTE ghi và **`batch_select()`** gộp truy vấn.
+  - Tách `CHANGELOG.md`/`AGENTS.md` khỏi `/api/bootstrap` sang **`GET /api/docs`** → `/api/bootstrap` nhanh gấp **11,1×** (`7.495 ms → 675 ms`), nhẹ hơn **69,4%** (`134,8 KB → 41,2 KB`).
+  - Chia khấu hao `/12` khi lọc theo tháng (`month != ALL`), thêm **`target_scope`** cho `care_logs`, dùng hằng **`APP_VERSION = "6.9.0"`**, loại `backups/` khỏi ZIP di động.
+- **Kiểm thử tự động ([tests/test_core.py](tests/test_core.py)):** 8 kịch bản trên SQLite tạm (không chạm dữ liệu thật) — **`8/8 OK`**; `self_audit.py` đạt **`100.0/100 (XUẤT SẮC)`**.
+
+---
+
 ## [v6.8.1] - 2026-12-24 (`2027_01`)
 ### Sửa Lỗi Không Cuộn Được Tới Nút `Lưu Thay Đổi` Trên Điện Thoại (iOS / Android)
 - **Nguyên nhân gốc ([styles.css](static/css/styles.css)):** Thẻ `<form>` nằm trực tiếp trong `.modal-card` thiếu `display: flex; flex-direction: column; min-height: 0; overflow: hidden;` khiến phần nút **`Hủy` / `Lưu Thay Đổi`** bị đẩy xuống ngoài vùng `max-height` và bị cắt mất trên điện thoại.

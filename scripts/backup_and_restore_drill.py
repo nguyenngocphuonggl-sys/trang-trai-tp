@@ -37,6 +37,8 @@ def decrypt_bytes(enc: bytes, passphrase: str) -> bytes:
     if not enc.startswith(b"TPENC1|"):
         raise ValueError("Định dạng file mã hóa không hợp lệ.")
     rest = enc[len(b"TPENC1|"):]
+    if len(rest) <= 17 or rest[16:17] != b"|":
+        raise ValueError("Dấu phân tách dữ liệu mã hóa không hợp lệ.")
     salt, token = rest[:16], rest[17:]
     dk = hashlib.pbkdf2_hmac("sha256", passphrase.encode("utf-8"), salt, 200000, dklen=32)
     return Fernet(base64.urlsafe_b64encode(dk)).decrypt(token)

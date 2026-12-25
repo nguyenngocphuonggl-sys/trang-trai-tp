@@ -13,10 +13,14 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
+import math
 import os
 import re
 import secrets
 import sqlite3
+import time
+from collections import defaultdict, deque
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -64,9 +68,14 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
+APP_VERSION = "6.9.0"
+logger = logging.getLogger("tp_farm")
+if not logger.handlers:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+
 app = FastAPI(
-    title="Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v6.8.1 — Cloud & Local)",
-    version="6.8.1",
+    title=f"Hệ Thống Quản Lý Trang Trại Thông Minh 3D (v{APP_VERSION} — Cloud & Local)",
+    version=APP_VERSION,
 )
 
 # Nạp biến môi trường từ .env (nếu có) — không bao giờ lưu mật khẩu cứng trong mã nguồn
@@ -214,6 +223,114 @@ SESSION_COOKIE_NAME = "tp_farm_session"
 SESSION_SECRET = os.environ.get("APP_SECRET") or secrets.token_hex(32)
 TLS_ENABLED = bool((os.environ.get("TP_SSL_CERTFILE") or "").strip() and (os.environ.get("TP_SSL_KEYFILE") or "").strip())
 
+# Chống dò mã PIN (Brute-force): tối đa 5 lần sai trong 10 phút -> khóa tạm 10 phút theo IP
+PIN_MAX_FAILURES = 5
+PIN_WINDOW_SECONDS = 600
+PIN_LOCKOUT_SECONDS = 600
+_pin_failures: Dict[str, deque] = defaultdict(deque)
+_pin_locked_until: Dict[str, float] = {}
+
+
+def get_client_ip(request: Request) -> str:
+    fwd = (request.headers.get("X-Forwarded-For") or "").strip()
+    if fwd:
+        return fwd.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def is_https_request(request: Request) -> bool:
+    if TLS_ENABLED:
+        return True
+    proto = (request.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
+    if proto == "https":
+        return True
+    if (os.environ.get("COOKIE_SECURE") or "").strip().lower() in {"1", "true", "yes"}:
+        return True
+    return request.url.scheme.lower() == "https"
+
+
+def check_pin_rate_limit(client_ip: str) -> int:
+    """Trả về số giây còn bị khóa (0 nếu được phép thử đăng nhập)."""
+    now = time.time()
+    until = _pin_locked_until.get(client_ip, 0.0)
+    if until > now:
+        return int(math.ceil(until - now))
+    if client_ip in _pin_locked_until:
+        _pin_locked_until.pop(client_ip, None)
+    dq = _pin_failures[client_ip]
+    while dq and now - dq[0] > PIN_WINDOW_SECONDS:
+        dq.popleft()
+    return 0
+
+
+def record_pin_failure(client_ip: str) -> int:
+    now = time.time()
+    dq = _pin_failures[client_ip]
+    while dq and now - dq[0] > PIN_WINDOW_SECONDS:
+        dq.popleft()
+    dq.append(now)
+    if len(dq) >= PIN_MAX_FAILURES:
+        _pin_locked_until[client_ip] = now + PIN_LOCKOUT_SECONDS
+        dq.clear()
+        return PIN_LOCKOUT_SECONDS
+    return 0
+
+
+def clear_pin_failures(client_ip: str) -> None:
+    _pin_failures.pop(client_ip, None)
+    _pin_locked_until.pop(client_ip, None)
+
+
+def require_admin_role(request: Request) -> str:
+    role, ai_ro = resolve_request_role(request)
+    if is_auth_required() and role is None:
+        raise HTTPException(status_code=401, detail="Vui lòng nhập mã PIN để truy cập.")
+    if ai_ro or role != "ADMIN":
+        raise HTTPException(status_code=403, detail="Chỉ vai trò Chủ trang trại (ADMIN) mới được phép truy cập mục này.")
+    return role
+
+
+def ensure_finite_non_negative(val: Optional[float], label: str) -> float:
+    if val is None:
+        return 0.0
+    f = float(val)
+    if not math.isfinite(f):
+        raise HTTPException(status_code=400, detail=f"{label} không hợp lệ (NaN/Inf).")
+    if f < 0:
+        raise HTTPException(status_code=400, detail=f"{label} không được là số âm.")
+    return f
+
+
+def assert_period_open(conn: sqlite3.Connection, season: str = "", date_str: str = "") -> None:
+    """Chặn thêm/sửa/xóa trên kỳ/mùa vụ đã khóa sổ (closed_periods)."""
+    keys = []
+    if season and str(season).strip():
+        keys.append(str(season).strip())
+    if date_str and len(str(date_str).strip()) >= 7:
+        keys.append(str(date_str).strip()[:7])
+    if not keys:
+        return
+    placeholders = ",".join("?" for _ in keys)
+    row = conn.execute(
+        f"SELECT period_key, reason FROM closed_periods WHERE period_key IN ({placeholders}) LIMIT 1",
+        keys,
+    ).fetchone()
+    if row:
+        reason = f" ({row['reason']})" if row["reason"] else ""
+        raise HTTPException(
+            status_code=423,
+            detail=f"Kỳ '{row['period_key']}' đã khóa sổ{reason}. Vui lòng mở khóa với quyền ADMIN trước khi thêm/sửa/xóa.",
+        )
+
+
+def _compact_json(obj: Any) -> str:
+    if obj is None:
+        return ""
+    try:
+        return json.dumps(obj, ensure_ascii=False)[:4000]
+    except Exception:
+        return ""
+
 ROLE_LABELS = {
     "ADMIN": "Chủ trang trại (ADMIN)",
     "EDITOR": "Kỹ thuật / Quản lý (EDITOR)",
@@ -327,6 +444,8 @@ def decrypt_payload_bytes(enc_bytes: bytes, passphrase: str) -> bytes:
     if not enc_bytes.startswith(b"TPENC1|"):
         raise ValueError("Định dạng file mã hóa không hợp lệ.")
     rest = enc_bytes[len(b"TPENC1|"):]
+    if len(rest) <= 17 or rest[16:17] != b"|":
+        raise ValueError("Dấu phân tách dữ liệu mã hóa không hợp lệ.")
     salt, token = rest[:16], rest[17:]
     f = derive_fernet_key(passphrase, salt)
     return f.decrypt(token)
@@ -340,14 +459,18 @@ def log_audit_event(
     status_code: int,
     client_ip: str,
     summary: str = "",
+    before_obj: Any = None,
+    after_obj: Any = None,
+    conn: Any = None,
 ) -> None:
+    own_conn = conn is None
     try:
-        conn = _connect_turso(TURSO_DATABASE_URL, TURSO_AUTH_TOKEN) if USE_TURSO else sqlite3.connect(str(DB_PATH))
+        c = (_connect_turso(TURSO_DATABASE_URL, TURSO_AUTH_TOKEN) if USE_TURSO else sqlite3.connect(str(DB_PATH))) if own_conn else conn
         try:
-            conn.execute(
+            c.execute(
                 """
-                INSERT INTO audit_log (created_at, actor_role, actor_label, method, path, status_code, client_ip, summary)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO audit_log (created_at, actor_role, actor_label, method, path, status_code, client_ip, summary, before_json, after_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -358,13 +481,17 @@ def log_audit_event(
                     int(status_code),
                     client_ip or "",
                     (summary or "")[:300],
+                    _compact_json(before_obj),
+                    _compact_json(after_obj),
                 ),
             )
-            conn.commit()
+            if own_conn:
+                c.commit()
         finally:
-            conn.close()
-    except Exception:
-        pass
+            if own_conn:
+                c.close()
+    except Exception as exc:
+        logger.warning("Không ghi được audit_log cho %s %s: %s", method, path, exc)
 
 
 # Thu hẹp CORS: chỉ cho phép local / mạng LAN nội bộ (không dùng "*" kèm credentials)
@@ -381,9 +508,10 @@ app.add_middleware(
 async def pin_auth_middleware(request: Request, call_next):
     path = request.url.path
     method = request.method.upper()
-    client_ip = request.client.host if request.client else ""
+    client_ip = get_client_ip(request)
     is_write = method in {"POST", "PUT", "PATCH", "DELETE"}
     public_api = {"/api/health", "/api/auth/status", "/api/auth/login", "/api/auth/logout"}
+    request.state.audit_logged = False
 
     role, ai_ro = resolve_request_role(request)
     if path.startswith("/api/") and path not in public_api:
@@ -396,13 +524,13 @@ async def pin_auth_middleware(request: Request, call_next):
             if role == "VIEWER":
                 log_audit_event("VIEWER", ROLE_LABELS["VIEWER"], method, path, 403, client_ip, "Chặn ghi/xóa do quyền Chỉ xem")
                 return JSONResponse(status_code=403, content={"detail": "Vai trò Chỉ xem (VIEWER) không được phép sửa/xóa dữ liệu."})
-            if role == "EDITOR" and (method == "DELETE" or "/restore" in path or path == "/api/snapshots/encrypted"):
-                log_audit_event("EDITOR", ROLE_LABELS["EDITOR"], method, path, 403, client_ip, "Chặn xóa/khôi phục do thiếu quyền ADMIN")
-                return JSONResponse(status_code=403, content={"detail": "Vai trò Kỹ thuật (EDITOR) cần quyền Chủ trang trại (ADMIN) để xóa hoặc khôi phục."})
+            if role == "EDITOR" and (method == "DELETE" or "/restore" in path or path == "/api/snapshots/encrypted" or path.startswith("/api/closed-periods")):
+                log_audit_event("EDITOR", ROLE_LABELS["EDITOR"], method, path, 403, client_ip, "Chặn xóa/khôi phục/khóa kỳ do thiếu quyền ADMIN")
+                return JSONResponse(status_code=403, content={"detail": "Vai trò Kỹ thuật (EDITOR) cần quyền Chủ trang trại (ADMIN) để xóa, khôi phục hoặc khóa kỳ."})
 
     response = await call_next(request)
 
-    if path.startswith("/api/") and is_write and path not in {"/api/auth/status", "/api/auth/login", "/api/auth/logout"}:
+    if path.startswith("/api/") and is_write and not getattr(request.state, "audit_logged", False) and path not in {"/api/auth/status", "/api/auth/login", "/api/auth/logout"}:
         label = "AI (chỉ đọc)" if ai_ro else ROLE_LABELS.get(role or "ADMIN", "ADMIN")
         log_audit_event(role or "ADMIN", label, method, path, response.status_code, client_ip, f"{method} {path}")
 
@@ -411,12 +539,14 @@ async def pin_auth_middleware(request: Request, call_next):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
-    # Header bảo mật cơ bản
+    # Header bảo mật cơ bản + HSTS khi chạy qua HTTPS / Proxy TLS
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["Referrer-Policy"] = "same-origin"
+    if is_https_request(request):
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6", "6.6.1", "6.6.2", "6.7", "6.8", "6.8.1"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6", "6.6.1", "6.6.2", "6.7", "6.8", "6.8.1", "6.9", "6.9.0"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -429,6 +559,7 @@ class PinLoginRequest(BaseModel):
 def api_auth_status(request: Request):
     required = is_auth_required()
     role, ai_ro = resolve_request_role(request)
+    https_on = is_https_request(request)
     if not required:
         return {
             "pin_required": False,
@@ -436,7 +567,7 @@ def api_auth_status(request: Request):
             "role": role or "ADMIN",
             "role_label": ROLE_LABELS.get(role or "ADMIN", "ADMIN"),
             "ai_readonly": ai_ro,
-            "tls_enabled": TLS_ENABLED,
+            "tls_enabled": https_on,
         }
     return {
         "pin_required": True,
@@ -444,25 +575,44 @@ def api_auth_status(request: Request):
         "role": role,
         "role_label": ROLE_LABELS.get(role, "") if role else "",
         "ai_readonly": ai_ro,
-        "tls_enabled": TLS_ENABLED,
+        "tls_enabled": https_on,
     }
 
 
 @app.post("/api/auth/login")
 def api_auth_login(payload: PinLoginRequest, request: Request):
-    client_ip = request.client.host if request.client else ""
+    client_ip = get_client_ip(request)
     if not is_auth_required():
         return {"status": "ok", "authenticated": True, "role": "ADMIN", "role_label": ROLE_LABELS["ADMIN"]}
+    retry_after = check_pin_rate_limit(client_ip)
+    if retry_after > 0:
+        log_audit_event("ANON", "Bị khóa tạm PIN", "POST", "/api/auth/login", 429, client_ip, f"Khóa tạm {retry_after}s do thử sai quá {PIN_MAX_FAILURES} lần")
+        raise HTTPException(
+            status_code=429,
+            detail=f"Bạn đã nhập sai mã PIN quá {PIN_MAX_FAILURES} lần. Vui lòng thử lại sau {max(1, (retry_after + 59) // 60)} phút.",
+            headers={"Retry-After": str(retry_after)},
+        )
     role = verify_pin_for_role(payload.pin)
     if not role:
+        lock_s = record_pin_failure(client_ip)
+        time.sleep(0.25)
+        if lock_s > 0:
+            log_audit_event("ANON", "Khóa tạm brute-force", "POST", "/api/auth/login", 429, client_ip, f"Sai mã PIN lần {PIN_MAX_FAILURES}, khóa {lock_s}s")
+            raise HTTPException(
+                status_code=429,
+                detail=f"Đã nhập sai mã PIN {PIN_MAX_FAILURES} lần liên tiếp. Tạm khóa 10 phút để bảo vệ dữ liệu.",
+                headers={"Retry-After": str(lock_s)},
+            )
         log_audit_event("ANON", "Đăng nhập sai PIN", "POST", "/api/auth/login", 401, client_ip, "Sai mã PIN")
-        raise HTTPException(status_code=401, detail="Mã PIN không chính xác.")
+        remaining = max(0, PIN_MAX_FAILURES - len(_pin_failures[client_ip]))
+        raise HTTPException(status_code=401, detail=f"Mã PIN không chính xác (còn {remaining} lần thử trước khi tạm khóa 10 phút).")
+    clear_pin_failures(client_ip)
     resp = JSONResponse({"status": "ok", "authenticated": True, "role": role, "role_label": ROLE_LABELS[role]})
     resp.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=make_session_token(role),
         httponly=True,
-        secure=TLS_ENABLED,
+        secure=is_https_request(request),
         samesite="lax",
         max_age=60 * 60 * 24 * 7,
     )
@@ -510,7 +660,7 @@ def recalc_plot_counts_from_rows(conn: sqlite3.Connection, plot_id: str) -> None
             COALESCE(SUM(areca_count), 0) AS sum_areca,
             COALESCE(SUM(other_fruit_count), 0) AS sum_other
         FROM plot_rows
-        WHERE plot_id = ?
+        WHERE plot_id = ? AND deleted_at IS NULL
         """,
         (plot_id,),
     ).fetchone()
@@ -528,6 +678,11 @@ def recalc_plot_counts_from_rows(conn: sqlite3.Connection, plot_id: str) -> None
             WHERE id = ?
             """,
             (int(agg["cnt"]), int(agg["sum_coffee"]), intercrop_total, plot_id),
+        )
+    else:
+        conn.execute(
+            "UPDATE plots SET row_count = 0, tree_count = 0, intercrop_count = 0 WHERE id = ?",
+            (plot_id,),
         )
 
 
@@ -714,6 +869,14 @@ def init_database() -> None:
                 payload_json TEXT NOT NULL,
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS closed_periods (
+                period_key TEXT PRIMARY KEY,
+                period_type TEXT NOT NULL DEFAULT 'SEASON',
+                locked_at TEXT NOT NULL,
+                locked_by TEXT DEFAULT '',
+                reason TEXT DEFAULT ''
+            );
             """
         )
 
@@ -758,9 +921,28 @@ def init_database() -> None:
             ("salvage_value_vnd", "ALTER TABLE expenses ADD COLUMN salvage_value_vnd REAL DEFAULT 0;"),
             ("depreciation_start_year", "ALTER TABLE expenses ADD COLUMN depreciation_start_year INTEGER DEFAULT 0;"),
             ("price_unit", "ALTER TABLE expenses ADD COLUMN price_unit TEXT DEFAULT '';"),
+            ("deleted_at", "ALTER TABLE expenses ADD COLUMN deleted_at TEXT DEFAULT NULL;"),
         ]:
             if col not in exp_cols:
                 conn.execute(ddl)
+
+        # Cột xóa mềm (S-02) & phân bổ target_scope cho care_logs (H-03) & before/after audit_log
+        for tbl, cols_to_add in [
+            ("harvests", [("deleted_at", "ALTER TABLE harvests ADD COLUMN deleted_at TEXT DEFAULT NULL;")]),
+            ("plot_rows", [("deleted_at", "ALTER TABLE plot_rows ADD COLUMN deleted_at TEXT DEFAULT NULL;")]),
+            ("care_logs", [
+                ("deleted_at", "ALTER TABLE care_logs ADD COLUMN deleted_at TEXT DEFAULT NULL;"),
+                ("target_scope", "ALTER TABLE care_logs ADD COLUMN target_scope TEXT DEFAULT 'COFFEE';"),
+            ]),
+            ("audit_log", [
+                ("before_json", "ALTER TABLE audit_log ADD COLUMN before_json TEXT DEFAULT '';"),
+                ("after_json", "ALTER TABLE audit_log ADD COLUMN after_json TEXT DEFAULT '';"),
+            ]),
+        ]:
+            existing_c = {r["name"] for r in conn.execute(f"PRAGMA table_info({tbl})").fetchall()}
+            for cname, ddl in cols_to_add:
+                if cname not in existing_c:
+                    conn.execute(ddl)
 
         ver_row = conn.execute("SELECT value FROM meta WHERE key = 'map_version'").fetchone()
         current_ver = ver_row["value"] if ver_row else ""
@@ -1007,13 +1189,14 @@ def build_raw_dump(conn: sqlite3.Connection) -> Dict[str, Any]:
         "estimation_norms": get_estimation_norms(conn),
         "landmarks": LANDMARKS,
         "plots": [row_to_dict(r) for r in conn.execute("SELECT * FROM plots ORDER BY id").fetchall()],
-        "plot_rows": [row_to_dict(r) for r in conn.execute("SELECT * FROM plot_rows ORDER BY plot_id, row_number").fetchall()],
+        "plot_rows": [row_to_dict(r) for r in conn.execute("SELECT * FROM plot_rows WHERE deleted_at IS NULL ORDER BY plot_id, row_number").fetchall()],
         "soil_history": [row_to_dict(r) for r in conn.execute("SELECT * FROM soil_history ORDER BY action_date DESC, id DESC").fetchall()],
         "supplies": [row_to_dict(r) for r in conn.execute("SELECT * FROM supplies ORDER BY id").fetchall()],
-        "expenses": [row_to_dict(r) for r in conn.execute("SELECT * FROM expenses ORDER BY expense_date DESC, id DESC").fetchall()],
-        "care_logs": [row_to_dict(r) for r in conn.execute("SELECT * FROM care_logs ORDER BY log_date DESC, id DESC").fetchall()],
-        "harvests": [row_to_dict(r) for r in conn.execute("SELECT * FROM harvests ORDER BY harvest_date DESC, id DESC").fetchall()],
+        "expenses": [row_to_dict(r) for r in conn.execute("SELECT * FROM expenses WHERE deleted_at IS NULL ORDER BY expense_date DESC, id DESC").fetchall()],
+        "care_logs": [row_to_dict(r) for r in conn.execute("SELECT * FROM care_logs WHERE deleted_at IS NULL ORDER BY log_date DESC, id DESC").fetchall()],
+        "harvests": [row_to_dict(r) for r in conn.execute("SELECT * FROM harvests WHERE deleted_at IS NULL ORDER BY harvest_date DESC, id DESC").fetchall()],
         "pest_reports": [row_to_dict(r) for r in conn.execute("SELECT * FROM pest_reports ORDER BY report_date DESC, id DESC").fetchall()],
+        "closed_periods": [row_to_dict(r) for r in conn.execute("SELECT * FROM closed_periods ORDER BY period_key DESC").fetchall()],
     }
 
 
@@ -1165,6 +1348,7 @@ class CareLogCreate(BaseModel):
     season: str = "2027"
     log_date: str
     activity_type: str
+    target_scope: Optional[str] = "COFFEE"
     title: str
     supply_id: Optional[str] = None
     supply_qty: float = Field(default=0, ge=0)
@@ -1234,14 +1418,23 @@ class SnapshotCreate(BaseModel):
 @app.get("/api/health")
 def api_health():
     with get_db() as conn:
-        plots_cnt = conn.execute("SELECT COUNT(*) AS c FROM plots").fetchone()["c"]
-        rows_cnt = conn.execute("SELECT COUNT(*) AS c FROM plot_rows").fetchone()["c"]
-        exp_cnt = conn.execute("SELECT COUNT(*) AS c FROM expenses").fetchone()["c"]
-        snaps_cnt = conn.execute("SELECT COUNT(*) AS c FROM snapshots").fetchone()["c"]
+        if USE_TURSO and hasattr(conn, "batch_select"):
+            res = conn.batch_select([
+                ("SELECT COUNT(*) AS c FROM plots", ()),
+                ("SELECT COUNT(*) AS c FROM plot_rows WHERE deleted_at IS NULL", ()),
+                ("SELECT COUNT(*) AS c FROM expenses WHERE deleted_at IS NULL", ()),
+                ("SELECT COUNT(*) AS c FROM snapshots", ()),
+            ])
+            plots_cnt, rows_cnt, exp_cnt, snaps_cnt = [int(r[0]["c"]) for r in res]
+        else:
+            plots_cnt = conn.execute("SELECT COUNT(*) AS c FROM plots").fetchone()["c"]
+            rows_cnt = conn.execute("SELECT COUNT(*) AS c FROM plot_rows WHERE deleted_at IS NULL").fetchone()["c"]
+            exp_cnt = conn.execute("SELECT COUNT(*) AS c FROM expenses WHERE deleted_at IS NULL").fetchone()["c"]
+            snaps_cnt = conn.execute("SELECT COUNT(*) AS c FROM snapshots").fetchone()["c"]
     return {
         "status": "ok",
         "app": "Hệ Thống Quản Lý Trang Trại Thông Minh 3D",
-        "version": "6.8.1",
+        "version": APP_VERSION,
         "db_mode": "turso_cloud" if USE_TURSO else "local_sqlite",
         "map_version": MAP_VERSION,
         "port": 8686,
@@ -1252,102 +1445,159 @@ def api_health():
     }
 
 
+@app.get("/api/docs")
+def api_get_docs():
+    """Tải riêng tài liệu CHANGELOG.md & AGENTS.md để /api/bootstrap nhẹ hơn ~68%."""
+    return {
+        "version": APP_VERSION,
+        "changelog_md": CHANGELOG_PATH.read_text(encoding="utf-8") if CHANGELOG_PATH.exists() else "",
+        "agents_md": AGENTS_PATH.read_text(encoding="utf-8") if AGENTS_PATH.exists() else "",
+    }
+
+
 @app.get("/api/bootstrap")
 def api_bootstrap(
     season: str = Query(default="2027"),
     month: str = Query(default="ALL"),
+    include_docs: bool = Query(default=False),
 ):
-    current_year = 2027
-    with get_db() as conn:
-        raw_plots = [row_to_dict(r) for r in conn.execute("SELECT * FROM plots ORDER BY id").fetchall()]
-        all_rows = [row_to_dict(r) for r in conn.execute("SELECT * FROM plot_rows ORDER BY plot_id, row_number ASC").fetchall()]
-        soil_rows = [row_to_dict(r) for r in conn.execute("SELECT * FROM soil_history ORDER BY action_date DESC, id DESC").fetchall()]
-        supplies = [row_to_dict(r) for r in conn.execute("SELECT * FROM supplies ORDER BY category, name").fetchall()]
+    current_year = int(season) if (season != "ALL" and season.isdigit()) else datetime.now().year
+    exp_query = """
+        SELECT e.*, p.code AS plot_code, p.name AS plot_name
+        FROM expenses e
+        LEFT JOIN plots p ON p.id = e.plot_id
+        WHERE e.deleted_at IS NULL
+    """
+    exp_params: List[Any] = []
+    if season != "ALL":
+        exp_query += " AND e.season = ?"
+        exp_params.append(season)
+    if month != "ALL":
+        exp_query += " AND substr(e.expense_date, 1, 7) = ?"
+        exp_params.append(month)
+    exp_query += " ORDER BY e.expense_date DESC, e.id DESC"
 
-        exp_query = """
+    log_query = """
+        SELECT c.*, p.name AS plot_name, p.code AS plot_code, s.name AS supply_name, s.unit AS supply_unit
+        FROM care_logs c
+        JOIN plots p ON p.id = c.plot_id
+        LEFT JOIN supplies s ON s.id = c.supply_id
+        WHERE c.deleted_at IS NULL
+    """
+    log_params: List[Any] = []
+    if season != "ALL":
+        log_query += " AND c.season = ?"
+        log_params.append(season)
+    if month != "ALL":
+        log_query += " AND substr(c.log_date, 1, 7) = ?"
+        log_params.append(month)
+    log_query += " ORDER BY c.log_date DESC, c.id DESC"
+
+    harv_query = """
+        SELECT h.*, p.name AS plot_name, p.code AS plot_code
+        FROM harvests h
+        JOIN plots p ON p.id = h.plot_id
+        WHERE h.deleted_at IS NULL
+    """
+    harv_params: List[Any] = []
+    if season != "ALL":
+        harv_query += " AND h.season = ?"
+        harv_params.append(season)
+    if month != "ALL":
+        harv_query += " AND substr(h.harvest_date, 1, 7) = ?"
+        harv_params.append(month)
+    harv_query += " ORDER BY h.harvest_date DESC, h.id DESC"
+
+    pest_query = """
+        SELECT pr.*, p.name AS plot_name, p.code AS plot_code
+        FROM pest_reports pr
+        JOIN plots p ON p.id = pr.plot_id
+        WHERE 1=1
+    """
+    pest_params: List[Any] = []
+    if season != "ALL":
+        pest_query += " AND (pr.season = ? OR pr.status = 'OPEN')"
+        pest_params.append(season)
+    pest_query += " ORDER BY CASE WHEN pr.status = 'OPEN' THEN 0 ELSE 1 END, pr.report_date DESC"
+
+    batch_queries = [
+        ("SELECT * FROM plots ORDER BY id", ()),
+        ("SELECT * FROM plot_rows WHERE deleted_at IS NULL ORDER BY plot_id, row_number ASC", ()),
+        ("SELECT * FROM soil_history ORDER BY action_date DESC, id DESC", ()),
+        ("SELECT * FROM supplies ORDER BY category, name", ()),
+        (exp_query, exp_params),
+        ("""
             SELECT e.*, p.code AS plot_code, p.name AS plot_name
             FROM expenses e
             LEFT JOIN plots p ON p.id = e.plot_id
-            WHERE 1=1
-        """
-        exp_params: List[Any] = []
-        if season != "ALL":
-            exp_query += " AND e.season = ?"
-            exp_params.append(season)
-        if month != "ALL":
-            exp_query += " AND substr(e.expense_date, 1, 7) = ?"
-            exp_params.append(month)
-        exp_query += " ORDER BY e.expense_date DESC, e.id DESC"
-        expenses = [row_to_dict(r) for r in conn.execute(exp_query, exp_params).fetchall()]
+            WHERE e.deleted_at IS NULL AND COALESCE(e.is_fixed_asset, 0) = 1
+            ORDER BY e.expense_date DESC, e.id DESC
+        """, ()),
+        ("SELECT MAX(CAST(season AS INTEGER)) AS m FROM (SELECT season FROM expenses WHERE deleted_at IS NULL UNION ALL SELECT season FROM harvests WHERE deleted_at IS NULL UNION ALL SELECT season FROM care_logs WHERE deleted_at IS NULL)", ()),
+        (log_query, log_params),
+        (harv_query, harv_params),
+        (pest_query, pest_params),
+        ("SELECT * FROM snapshots ORDER BY created_at DESC, id DESC", ()),
+        ("SELECT * FROM categories ORDER BY type, sort_order, name", ()),
+        ("SELECT id, tree_type AS type, name, x, z, note, created_at FROM custom_trees ORDER BY created_at DESC", ()),
+        ("SELECT value FROM meta WHERE key = 'estimation_norms_json'", ()),
+        ("SELECT * FROM closed_periods ORDER BY period_key DESC", ()),
+        ("""
+            SELECT
+                (SELECT COUNT(*) FROM expenses WHERE deleted_at IS NOT NULL)
+                + (SELECT COUNT(*) FROM harvests WHERE deleted_at IS NOT NULL)
+                + (SELECT COUNT(*) FROM care_logs WHERE deleted_at IS NOT NULL)
+                + (SELECT COUNT(*) FROM plot_rows WHERE deleted_at IS NOT NULL) AS cnt
+        """, ()),
+    ]
 
-        # Lấy toàn bộ vật tư/tài sản cố định để tính khấu hao phân bổ nhiều năm xuyên suốt các mùa vụ
-        all_fixed_assets = [
-            row_to_dict(r)
-            for r in conn.execute(
-                """
-                SELECT e.*, p.code AS plot_code, p.name AS plot_name
-                FROM expenses e
-                LEFT JOIN plots p ON p.id = e.plot_id
-                WHERE COALESCE(e.is_fixed_asset, 0) = 1
-                ORDER BY e.expense_date DESC, e.id DESC
-                """
-            ).fetchall()
-        ]
-        max_year_row = conn.execute(
-            "SELECT MAX(CAST(season AS INTEGER)) AS m FROM (SELECT season FROM expenses UNION ALL SELECT season FROM harvests UNION ALL SELECT season FROM care_logs)"
-        ).fetchone()
-        max_active_year = max(2027, int(max_year_row["m"] or 2027))
+    with get_db() as conn:
+        if USE_TURSO and hasattr(conn, "batch_select"):
+            results = conn.batch_select(batch_queries)
+        else:
+            results = [conn.execute(q, p).fetchall() for q, p in batch_queries]
 
-        log_query = """
-            SELECT c.*, p.name AS plot_name, p.code AS plot_code, s.name AS supply_name, s.unit AS supply_unit
-            FROM care_logs c
-            JOIN plots p ON p.id = c.plot_id
-            LEFT JOIN supplies s ON s.id = c.supply_id
-            WHERE 1=1
-        """
-        log_params: List[Any] = []
-        if season != "ALL":
-            log_query += " AND c.season = ?"
-            log_params.append(season)
-        if month != "ALL":
-            log_query += " AND substr(c.log_date, 1, 7) = ?"
-            log_params.append(month)
-        log_query += " ORDER BY c.log_date DESC, c.id DESC"
-        care_logs = [row_to_dict(r) for r in conn.execute(log_query, log_params).fetchall()]
-
-        harv_query = """
-            SELECT h.*, p.name AS plot_name, p.code AS plot_code
-            FROM harvests h
-            JOIN plots p ON p.id = h.plot_id
-            WHERE 1=1
-        """
-        harv_params: List[Any] = []
-        if season != "ALL":
-            harv_query += " AND h.season = ?"
-            harv_params.append(season)
-        if month != "ALL":
-            harv_query += " AND substr(h.harvest_date, 1, 7) = ?"
-            harv_params.append(month)
-        harv_query += " ORDER BY h.harvest_date DESC, h.id DESC"
-        harvests = [row_to_dict(r) for r in conn.execute(harv_query, harv_params).fetchall()]
-
-        pest_query = """
-            SELECT pr.*, p.name AS plot_name, p.code AS plot_code
-            FROM pest_reports pr
-            JOIN plots p ON p.id = pr.plot_id
-            WHERE 1=1
-        """
-        pest_params: List[Any] = []
-        if season != "ALL":
-            pest_query += " AND (pr.season = ? OR pr.status = 'OPEN')"
-            pest_params.append(season)
-        pest_query += " ORDER BY CASE WHEN pr.status = 'OPEN' THEN 0 ELSE 1 END, pr.report_date DESC"
-        pest_reports = [row_to_dict(r) for r in conn.execute(pest_query, pest_params).fetchall()]
-
-        snapshots_raw = [row_to_dict(r) for r in conn.execute("SELECT * FROM snapshots ORDER BY created_at DESC, id DESC").fetchall()]
-        categories = [row_to_dict(r) for r in conn.execute("SELECT * FROM categories ORDER BY type, sort_order, name").fetchall()]
-        custom_trees_list = [row_to_dict(r) for r in conn.execute("SELECT id, tree_type AS type, name, x, z, note, created_at FROM custom_trees ORDER BY created_at DESC").fetchall()]
-        estimation_norms = get_estimation_norms(conn)
+    raw_plots = [row_to_dict(r) for r in results[0]]
+    all_rows = [row_to_dict(r) for r in results[1]]
+    soil_rows = [row_to_dict(r) for r in results[2]]
+    supplies = [row_to_dict(r) for r in results[3]]
+    expenses = [row_to_dict(r) for r in results[4]]
+    all_fixed_assets = [row_to_dict(r) for r in results[5]]
+    max_year_row = results[6][0] if results[6] else None
+    max_active_year = max(2027, int((max_year_row["m"] if max_year_row else None) or 2027))
+    care_logs = [row_to_dict(r) for r in results[7]]
+    harvests = [row_to_dict(r) for r in results[8]]
+    pest_reports = [row_to_dict(r) for r in results[9]]
+    snapshots_raw = [row_to_dict(r) for r in results[10]]
+    categories = [row_to_dict(r) for r in results[11]]
+    custom_trees_list = [row_to_dict(r) for r in results[12]]
+    estimation_norms = dict(DEFAULT_ESTIMATION_NORMS)
+    if results[13] and results[13][0]["value"]:
+        try:
+            saved = json.loads(results[13][0]["value"])
+            if isinstance(saved, dict):
+                for k in estimation_norms:
+                    if k in saved and saved[k] is not None:
+                        if k in ESTIMATION_UNIT_KEYS:
+                            u = str(saved[k]).strip().lower()
+                            estimation_norms[k] = u if u in ("g", "kg") else estimation_norms[k]
+                        elif k in ESTIMATION_STR_KEYS:
+                            s = str(saved[k]).strip()
+                            estimation_norms[k] = s if s else estimation_norms[k]
+                        else:
+                            estimation_norms[k] = max(0.0, float(saved[k]))
+                for new_k, old_k in [
+                    ("coffee_npk_dose", "npk_kg_per_coffee"),
+                    ("coffee_org_dose", "organic_kg_per_coffee"),
+                    ("coffee_kali_dose", "kali_kg_per_coffee"),
+                    ("coffee_lime_dose", "lime_kg_per_coffee"),
+                ]:
+                    if new_k not in saved and old_k in saved and saved[old_k] is not None:
+                        estimation_norms[new_k] = max(0.0, float(saved[old_k]))
+        except Exception as exc:
+            logger.warning("Không đọc được estimation_norms_json: %s", exc)
+    closed_periods = [row_to_dict(r) for r in results[14]]
+    trash_count = int(results[15][0]["cnt"]) if results[15] else 0
 
     for s in supplies:
         s["is_low_stock"] = float(s["stock_quantity"]) <= float(s["min_threshold"])
@@ -1436,15 +1686,25 @@ def api_bootstrap(
 
         if target_year is not None:
             is_active_this_season = start_yr <= target_year <= end_yr
-            allocated_this_season = annual_dep if is_active_this_season else 0.0
+            if month != "ALL" and len(month) >= 7 and month[:4].isdigit():
+                filter_yr = int(month[:4])
+                allocated_this_season = round(annual_dep / 12.0, 0) if (start_yr <= filter_yr <= end_yr) else 0.0
+                is_active_this_season = start_yr <= filter_yr <= end_yr
+            else:
+                allocated_this_season = annual_dep if is_active_this_season else 0.0
             years_elapsed = max(0, min(life, target_year - start_yr + 1))
             if str(fa.get("season")) == str(target_year):
                 cash_outflow_fixed_assets_vnd += orig_cost
         else:
             # Khi xem "Tất cả từ 2027": cộng khấu hao các năm đã phát sinh (không vượt số năm sử dụng)
             years_elapsed = max(0, min(life, max_active_year - start_yr + 1))
-            allocated_this_season = round(min(depreciable_base, annual_dep * years_elapsed), 0)
-            is_active_this_season = years_elapsed > 0
+            if month != "ALL" and len(month) >= 7 and month[:4].isdigit():
+                filter_yr = int(month[:4])
+                allocated_this_season = round(annual_dep / 12.0, 0) if (start_yr <= filter_yr <= end_yr) else 0.0
+                is_active_this_season = start_yr <= filter_yr <= end_yr
+            else:
+                allocated_this_season = round(min(depreciable_base, annual_dep * years_elapsed), 0)
+                is_active_this_season = years_elapsed > 0
             cash_outflow_fixed_assets_vnd += orig_cost
 
         accumulated_dep = round(min(depreciable_base, annual_dep * years_elapsed), 0)
@@ -1513,13 +1773,19 @@ def api_bootstrap(
             "records_count": len(items),
         }
 
+    # Phân bổ chi phí nhật ký chăm sóc theo đúng target_scope (mặc định COFFEE cho dữ liệu cũ)
+    care_cost_by_scope: Dict[str, float] = {sc: 0.0 for sc in scopes}
+    for cl in care_logs:
+        cl_scope = (cl.get("target_scope") or "COFFEE").strip()
+        if cl_scope not in care_cost_by_scope:
+            cl_scope = "WHOLE_FARM"
+        care_cost_by_scope[cl_scope] += float(cl.get("total_cost_vnd") or 0)
+
     # Bảng LÃI / LỖ (P&L Statement): Doanh thu - Chi phí = Lãi / Lỗ
     pnl_rows = []
     for ck in crop_keys:
         rev = harvest_by_crop[ck]["revenue_vnd"]
-        direct_cost = expense_summary.get(ck, 0.0)
-        if ck == "COFFEE":
-            direct_cost += total_care_logs_cost_vnd
+        direct_cost = expense_summary.get(ck, 0.0) + care_cost_by_scope.get(ck, 0.0)
         pnl_rows.append({
             "key": ck,
             "label": scope_labels.get(ck, ck),
@@ -1531,12 +1797,13 @@ def api_bootstrap(
             "avg_price_per_kg": harvest_by_crop[ck]["avg_price_per_kg"],
         })
 
+    shared_cost = expense_summary["WHOLE_FARM"] + care_cost_by_scope.get("WHOLE_FARM", 0.0)
     pnl_rows.append({
         "key": "WHOLE_FARM",
         "label": "Chi phí dùng chung toàn trang trại",
         "revenue_vnd": 0.0,
-        "cost_vnd": expense_summary["WHOLE_FARM"],
-        "profit_vnd": -expense_summary["WHOLE_FARM"],
+        "cost_vnd": shared_cost,
+        "profit_vnd": -shared_cost,
         "tons_saleable": 0.0,
         "avg_price_per_kg": 0.0,
     })
@@ -1635,8 +1902,11 @@ def api_bootstrap(
         "pnl_summary": pnl_summary,
         "pest_reports": pest_reports,
         "snapshots": snapshots_raw,
-        "changelog_md": CHANGELOG_PATH.read_text(encoding="utf-8") if CHANGELOG_PATH.exists() else "",
-        "agents_md": AGENTS_PATH.read_text(encoding="utf-8") if AGENTS_PATH.exists() else "",
+        "closed_periods": closed_periods,
+        "trash_count": trash_count,
+        "version": APP_VERSION,
+        "changelog_md": (CHANGELOG_PATH.read_text(encoding="utf-8") if CHANGELOG_PATH.exists() else "") if include_docs else "",
+        "agents_md": (AGENTS_PATH.read_text(encoding="utf-8") if AGENTS_PATH.exists() else "") if include_docs else "",
     }
 
 
@@ -1669,11 +1939,12 @@ def api_add_plot_row(plot_id: str, payload: PlotRowCreateOrUpdate):
 
 
 @app.put("/api/rows/{row_id}")
-def api_update_plot_row(row_id: int, payload: PlotRowCreateOrUpdate):
+def api_update_plot_row(row_id: int, payload: PlotRowCreateOrUpdate, request: Request):
     with get_db() as conn:
-        existing = conn.execute("SELECT * FROM plot_rows WHERE id = ?", (row_id,)).fetchone()
+        existing = conn.execute("SELECT * FROM plot_rows WHERE id = ? AND deleted_at IS NULL", (row_id,)).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Không tìm thấy hàng cây.")
+        before_d = row_to_dict(existing)
         conn.execute(
             """
             UPDATE plot_rows
@@ -1692,19 +1963,28 @@ def api_update_plot_row(row_id: int, payload: PlotRowCreateOrUpdate):
                 row_id,
             ),
         )
+        after_d = row_to_dict(conn.execute("SELECT * FROM plot_rows WHERE id = ?", (row_id,)).fetchone())
         recalc_plot_counts_from_rows(conn, existing["plot_id"])
+    role, ai_ro = resolve_request_role(request)
+    log_audit_event(role or "ADMIN", "AI (chỉ đọc)" if ai_ro else ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "PUT", f"/api/rows/{row_id}", 200, get_client_ip(request), f"Sửa hàng cây {after_d.get('row_label', '')}", before_obj=before_d, after_obj=after_d)
+    request.state.audit_logged = True
     return {"status": "ok", "message": "Đã cập nhật số lượng cây trên hàng và đồng bộ tổng lô."}
 
 
 @app.delete("/api/rows/{row_id}")
-def api_delete_plot_row(row_id: int):
+def api_delete_plot_row(row_id: int, request: Request):
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with get_db() as conn:
-        existing = conn.execute("SELECT plot_id, row_label FROM plot_rows WHERE id = ?", (row_id,)).fetchone()
+        existing = conn.execute("SELECT * FROM plot_rows WHERE id = ? AND deleted_at IS NULL", (row_id,)).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Không tìm thấy hàng cây.")
-        conn.execute("DELETE FROM plot_rows WHERE id = ?", (row_id,))
+        before_d = row_to_dict(existing)
+        conn.execute("UPDATE plot_rows SET deleted_at = ? WHERE id = ?", (now_str, row_id))
         recalc_plot_counts_from_rows(conn, existing["plot_id"])
-    return {"status": "ok", "message": f"Đã xóa {existing['row_label']} và cập nhật lại tổng số cây."}
+    role, ai_ro = resolve_request_role(request)
+    log_audit_event(role or "ADMIN", ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "DELETE", f"/api/rows/{row_id}", 200, get_client_ip(request), f"Xóa mềm hàng cây {before_d.get('row_label', '')}", before_obj=before_d)
+    request.state.audit_logged = True
+    return {"status": "ok", "message": f"Đã chuyển {existing['row_label']} vào Thùng rác và cập nhật lại tổng số cây."}
 
 
 # ---------- QUẢN LÝ DANH MỤC ĐỘNG (CHI PHÍ & DOANH THU) ----------
@@ -1745,39 +2025,55 @@ def api_update_category(code: str, payload: CategoryCreateOrUpdate):
 @app.delete("/api/categories/{code}")
 def api_delete_category(code: str):
     with get_db() as conn:
+        existing = conn.execute("SELECT code, name, type FROM categories WHERE code = ?", (code,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Không tìm thấy danh mục.")
+        exp_ref = conn.execute("SELECT COUNT(*) AS c FROM expenses WHERE deleted_at IS NULL AND (category = ? OR target_scope = ?)", (code, code)).fetchone()["c"]
+        harv_ref = conn.execute("SELECT COUNT(*) AS c FROM harvests WHERE deleted_at IS NULL AND crop_category = ?", (code,)).fetchone()["c"]
+        sup_ref = conn.execute("SELECT COUNT(*) AS c FROM supplies WHERE category = ?", (code,)).fetchone()["c"]
+        care_ref = conn.execute("SELECT COUNT(*) AS c FROM care_logs WHERE deleted_at IS NULL AND target_scope = ?", (code,)).fetchone()["c"]
+        total_ref = int(exp_ref) + int(harv_ref) + int(sup_ref) + int(care_ref)
+        if total_ref > 0:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Không thể xóa '{existing['name']}' vì đang được dùng trong {total_ref} bản ghi (chi phí/thu hoạch/vật tư/nhật ký). Hãy đổi nhóm cho các bản ghi đó trước.",
+            )
         conn.execute("DELETE FROM categories WHERE code = ?", (code,))
-    return {"status": "ok", "message": "Đã xóa danh mục."}
+    return {"status": "ok", "message": f"Đã xóa danh mục '{existing['name']}'."}
 
 
 # ---------- QUẢN LÝ CHI PHÍ MUA VÀO (THEO LOẠI CÂY / TOÀN TRANG TRẠI) ----------
 
 @app.post("/api/expenses")
-def api_create_expense(payload: ExpenseCreate):
+def api_create_expense(payload: ExpenseCreate, request: Request):
     unit_to_kg = {"kg": 1.0, "yến": 10.0, "tạ": 100.0, "tấn": 1000.0}
+    qty = ensure_finite_non_negative(payload.quantity, "Số lượng")
+    unit_price = ensure_finite_non_negative(payload.unit_price_vnd, "Đơn giá")
     u_clean = (payload.unit or "lần").strip()
     p_unit = (payload.price_unit or u_clean).strip()
     u_key = u_clean.lower()
     p_key = p_unit.lower()
     if u_key in unit_to_kg and p_key in unit_to_kg:
-        calc_total = round(float(payload.quantity) * (unit_to_kg[u_key] / unit_to_kg[p_key]) * float(payload.unit_price_vnd), 0)
+        calc_total = round(qty * (unit_to_kg[u_key] / unit_to_kg[p_key]) * unit_price, 0)
     else:
-        calc_total = round(float(payload.quantity) * float(payload.unit_price_vnd), 0)
-    total = (
-        float(payload.total_amount_vnd)
-        if payload.total_amount_vnd is not None and payload.total_amount_vnd > 0
-        else calc_total
-    )
+        calc_total = round(qty * unit_price, 0)
+    if payload.total_amount_vnd is not None:
+        raw_total = ensure_finite_non_negative(payload.total_amount_vnd, "Tổng thành tiền")
+        total = raw_total if raw_total > 0 else calc_total
+    else:
+        total = calc_total
     is_fixed = 1 if (payload.is_fixed_asset and int(payload.useful_life_years or 1) >= 2) else 0
     life_years = int(payload.useful_life_years or 1) if is_fixed else 1
-    salvage = max(0.0, min(total, float(payload.salvage_value_vnd or 0))) if is_fixed else 0.0
+    salvage = max(0.0, min(total, ensure_finite_non_negative(payload.salvage_value_vnd, "Giá trị thanh lý"))) if is_fixed else 0.0
     try:
         start_yr = int(payload.depreciation_start_year or 0)
         if start_yr < 1990:
             start_yr = int(str(payload.expense_date or payload.season)[:4])
     except Exception:
-        start_yr = int(payload.season) if str(payload.season).isdigit() else 2027
+        start_yr = int(payload.season) if str(payload.season).isdigit() else datetime.now().year
     exp_id = make_unique_id("EXP")
     with get_db() as conn:
+        assert_period_open(conn, payload.season, payload.expense_date)
         conn.execute(
             """
             INSERT INTO expenses (
@@ -1794,9 +2090,9 @@ def api_create_expense(payload: ExpenseCreate):
                 payload.plot_id or None,
                 payload.category,
                 payload.item_name,
-                payload.quantity,
+                qty,
                 u_clean,
-                payload.unit_price_vnd,
+                unit_price,
                 p_unit,
                 total,
                 is_fixed,
@@ -1806,6 +2102,10 @@ def api_create_expense(payload: ExpenseCreate):
                 payload.note or "",
             ),
         )
+        after_d = row_to_dict(conn.execute("SELECT * FROM expenses WHERE id = ?", (exp_id,)).fetchone())
+    role, ai_ro = resolve_request_role(request)
+    log_audit_event(role or "ADMIN", ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "POST", "/api/expenses", 200, get_client_ip(request), f"Thêm chi phí '{payload.item_name}' ({int(total):,} ₫)".replace(",", "."), after_obj=after_d)
+    request.state.audit_logged = True
     if is_fixed:
         annual = round(max(0.0, total - salvage) / life_years, 0)
         msg = f"Đã ghi nhận '{payload.item_name}' (Khấu hao {life_years} năm • {int(annual):,} ₫/năm).".replace(",", ".")
@@ -1815,34 +2115,39 @@ def api_create_expense(payload: ExpenseCreate):
 
 
 @app.put("/api/expenses/{expense_id}")
-def api_update_expense(expense_id: str, payload: ExpenseCreate):
+def api_update_expense(expense_id: str, payload: ExpenseCreate, request: Request):
     unit_to_kg = {"kg": 1.0, "yến": 10.0, "tạ": 100.0, "tấn": 1000.0}
+    qty = ensure_finite_non_negative(payload.quantity, "Số lượng")
+    unit_price = ensure_finite_non_negative(payload.unit_price_vnd, "Đơn giá")
     u_clean = (payload.unit or "lần").strip()
     p_unit = (payload.price_unit or u_clean).strip()
     u_key = u_clean.lower()
     p_key = p_unit.lower()
     if u_key in unit_to_kg and p_key in unit_to_kg:
-        calc_total = round(float(payload.quantity) * (unit_to_kg[u_key] / unit_to_kg[p_key]) * float(payload.unit_price_vnd), 0)
+        calc_total = round(qty * (unit_to_kg[u_key] / unit_to_kg[p_key]) * unit_price, 0)
     else:
-        calc_total = round(float(payload.quantity) * float(payload.unit_price_vnd), 0)
-    total = (
-        float(payload.total_amount_vnd)
-        if payload.total_amount_vnd is not None and payload.total_amount_vnd > 0
-        else calc_total
-    )
+        calc_total = round(qty * unit_price, 0)
+    if payload.total_amount_vnd is not None:
+        raw_total = ensure_finite_non_negative(payload.total_amount_vnd, "Tổng thành tiền")
+        total = raw_total if raw_total > 0 else calc_total
+    else:
+        total = calc_total
     is_fixed = 1 if (payload.is_fixed_asset and int(payload.useful_life_years or 1) >= 2) else 0
     life_years = int(payload.useful_life_years or 1) if is_fixed else 1
-    salvage = max(0.0, min(total, float(payload.salvage_value_vnd or 0))) if is_fixed else 0.0
+    salvage = max(0.0, min(total, ensure_finite_non_negative(payload.salvage_value_vnd, "Giá trị thanh lý"))) if is_fixed else 0.0
     try:
         start_yr = int(payload.depreciation_start_year or 0)
         if start_yr < 1990:
             start_yr = int(str(payload.expense_date or payload.season)[:4])
     except Exception:
-        start_yr = int(payload.season) if str(payload.season).isdigit() else 2027
+        start_yr = int(payload.season) if str(payload.season).isdigit() else datetime.now().year
     with get_db() as conn:
-        exists = conn.execute("SELECT id FROM expenses WHERE id = ?", (expense_id,)).fetchone()
+        exists = conn.execute("SELECT * FROM expenses WHERE id = ? AND deleted_at IS NULL", (expense_id,)).fetchone()
         if not exists:
             raise HTTPException(status_code=404, detail="Không tìm thấy khoản chi phí.")
+        before_d = row_to_dict(exists)
+        assert_period_open(conn, before_d.get("season", ""), before_d.get("expense_date", ""))
+        assert_period_open(conn, payload.season, payload.expense_date)
         conn.execute(
             """
             UPDATE expenses
@@ -1853,19 +2158,32 @@ def api_update_expense(expense_id: str, payload: ExpenseCreate):
             """,
             (
                 payload.season, payload.expense_date, payload.target_scope, payload.plot_id or None,
-                payload.category, payload.item_name, payload.quantity, u_clean,
-                payload.unit_price_vnd, p_unit, total,
+                payload.category, payload.item_name, qty, u_clean,
+                unit_price, p_unit, total,
                 is_fixed, life_years, salvage, start_yr, payload.note or "", expense_id,
             ),
         )
+        after_d = row_to_dict(conn.execute("SELECT * FROM expenses WHERE id = ?", (expense_id,)).fetchone())
+    role, ai_ro = resolve_request_role(request)
+    log_audit_event(role or "ADMIN", ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "PUT", f"/api/expenses/{expense_id}", 200, get_client_ip(request), f"Sửa chi phí '{payload.item_name}'", before_obj=before_d, after_obj=after_d)
+    request.state.audit_logged = True
     return {"status": "ok", "id": expense_id, "total_amount_vnd": total, "message": f"Đã cập nhật chi phí '{payload.item_name}'."}
 
 
 @app.delete("/api/expenses/{expense_id}")
-def api_delete_expense(expense_id: str):
+def api_delete_expense(expense_id: str, request: Request):
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with get_db() as conn:
-        conn.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
-    return {"status": "ok", "message": "Đã xóa khoản chi phí."}
+        existing = conn.execute("SELECT * FROM expenses WHERE id = ? AND deleted_at IS NULL", (expense_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Không tìm thấy khoản chi phí.")
+        before_d = row_to_dict(existing)
+        assert_period_open(conn, before_d.get("season", ""), before_d.get("expense_date", ""))
+        conn.execute("UPDATE expenses SET deleted_at = ? WHERE id = ?", (now_str, expense_id))
+    role, ai_ro = resolve_request_role(request)
+    log_audit_event(role or "ADMIN", ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "DELETE", f"/api/expenses/{expense_id}", 200, get_client_ip(request), f"Xóa mềm chi phí '{before_d.get('item_name', '')}' ({int(before_d.get('total_amount_vnd', 0)):,} ₫)".replace(",", "."), before_obj=before_d)
+    request.state.audit_logged = True
+    return {"status": "ok", "message": f"Đã chuyển '{before_d.get('item_name', '')}' vào Thùng rác (có thể khôi phục)."}
 
 
 # ---------- CÁC API LÔ ĐẤT, NHẬT KÝ, VẬT TƯ, THU HOẠCH, SÂU BỆNH, SNAPSHOT ----------
@@ -1919,14 +2237,16 @@ def api_add_soil_improvement(plot_id: str, payload: SoilImprovementCreate):
 
 
 @app.post("/api/care-logs")
-def api_create_care_log(payload: CareLogCreate):
+def api_create_care_log(payload: CareLogCreate, request: Request):
+    labor_cost = ensure_finite_non_negative(payload.labor_cost_vnd, "Chi phí nhân công")
     with get_db() as conn:
+        assert_period_open(conn, payload.season, payload.log_date)
         plot = conn.execute("SELECT * FROM plots WHERE id = ?", (payload.plot_id,)).fetchone()
         if not plot:
             raise HTTPException(status_code=404, detail="Không tìm thấy lô đất.")
         supply_cost = 0.0
         supply_id = payload.supply_id if payload.supply_id else None
-        supply_qty = float(payload.supply_qty or 0)
+        supply_qty = ensure_finite_non_negative(payload.supply_qty, "Số lượng vật tư")
         if supply_id and supply_qty > 0:
             sup = conn.execute("SELECT * FROM supplies WHERE id = ?", (supply_id,)).fetchone()
             if not sup:
@@ -1938,19 +2258,20 @@ def api_create_care_log(payload: CareLogCreate):
         else:
             supply_id = None
             supply_qty = 0.0
-        total_cost = round(supply_cost + float(payload.labor_cost_vnd or 0), 0)
+        total_cost = round(supply_cost + labor_cost, 0)
         log_id = make_unique_id("LOG")
+        target_scope = (payload.target_scope or "COFFEE").strip() or "COFFEE"
         conn.execute(
             """
             INSERT INTO care_logs (
-                id, plot_id, season, log_date, activity_type, title,
+                id, plot_id, season, log_date, activity_type, target_scope, title,
                 supply_id, supply_qty, supply_cost_vnd, labor_cost_vnd,
                 total_cost_vnd, performer, notes
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                log_id, payload.plot_id, payload.season, payload.log_date, payload.activity_type,
-                payload.title, supply_id, supply_qty, supply_cost, payload.labor_cost_vnd,
+                log_id, payload.plot_id, payload.season, payload.log_date, payload.activity_type, target_scope,
+                payload.title, supply_id, supply_qty, supply_cost, labor_cost,
                 total_cost, payload.performer or "Đội kỹ thuật", payload.notes or "",
             ),
         )
@@ -1965,15 +2286,21 @@ def api_create_care_log(payload: CareLogCreate):
 
 
 @app.delete("/api/care-logs/{log_id}")
-def api_delete_care_log(log_id: str):
+def api_delete_care_log(log_id: str, request: Request):
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with get_db() as conn:
-        row = conn.execute("SELECT * FROM care_logs WHERE id = ?", (log_id,)).fetchone()
+        row = conn.execute("SELECT * FROM care_logs WHERE id = ? AND deleted_at IS NULL", (log_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Không tìm thấy nhật ký.")
+        before_d = row_to_dict(row)
+        assert_period_open(conn, before_d.get("season", ""), before_d.get("log_date", ""))
         if row["supply_id"] and float(row["supply_qty"] or 0) > 0:
             conn.execute("UPDATE supplies SET stock_quantity = ROUND(stock_quantity + ?, 3) WHERE id = ?", (float(row["supply_qty"]), row["supply_id"]))
-        conn.execute("DELETE FROM care_logs WHERE id = ?", (log_id,))
-    return {"status": "ok", "message": "Đã xóa nhật ký và hoàn trả vật tư."}
+        conn.execute("UPDATE care_logs SET deleted_at = ? WHERE id = ?", (now_str, log_id))
+    role, ai_ro = resolve_request_role(request)
+    log_audit_event(role or "ADMIN", ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "DELETE", f"/api/care-logs/{log_id}", 200, get_client_ip(request), f"Xóa mềm nhật ký '{before_d.get('title', '')}'", before_obj=before_d)
+    request.state.audit_logged = True
+    return {"status": "ok", "message": "Đã chuyển nhật ký vào Thùng rác và hoàn trả vật tư."}
 
 
 @app.post("/api/supplies")
@@ -1989,12 +2316,16 @@ def api_create_supply(payload: SupplyCreateOrUpdate):
 
 @app.post("/api/supplies/{supply_id}/restock")
 def api_restock_supply(supply_id: str, payload: SupplyRestock):
+    if not math.isfinite(float(payload.added_quantity)):
+        raise HTTPException(status_code=400, detail="Số lượng nhập/xuất không hợp lệ.")
     with get_db() as conn:
         sup = conn.execute("SELECT * FROM supplies WHERE id = ?", (supply_id,)).fetchone()
         if not sup:
             raise HTTPException(status_code=404, detail="Không tìm thấy vật tư.")
         new_qty = round(float(sup["stock_quantity"]) + float(payload.added_quantity), 3)
-        price = float(payload.new_unit_price_vnd) if payload.new_unit_price_vnd is not None else float(sup["unit_price_vnd"])
+        if new_qty < 0:
+            raise HTTPException(status_code=400, detail=f"Tồn kho không đủ (hiện còn {sup['stock_quantity']} {sup['unit']}, không thể âm).")
+        price = ensure_finite_non_negative(payload.new_unit_price_vnd, "Đơn giá mới") if payload.new_unit_price_vnd is not None else float(sup["unit_price_vnd"])
         conn.execute("UPDATE supplies SET stock_quantity = ?, unit_price_vnd = ? WHERE id = ?", (new_qty, price, supply_id))
     return {"status": "ok", "message": f"Đã cập nhật tồn kho '{sup['name']}' thành {new_qty} {sup['unit']}."}
 
@@ -2011,20 +2342,22 @@ def api_delete_supply(supply_id: str):
 
 
 @app.post("/api/harvests")
-def api_create_harvest(payload: HarvestCreate):
+def api_create_harvest(payload: HarvestCreate, request: Request):
     unit_to_kg = {"kg": 1.0, "yến": 10.0, "tạ": 100.0, "tấn": 1000.0}
+    unit_price = ensure_finite_non_negative(payload.unit_price_vnd, "Đơn giá bán")
     with get_db() as conn:
+        assert_period_open(conn, payload.season, payload.harvest_date)
         plot = conn.execute("SELECT * FROM plots WHERE id = ?", (payload.plot_id,)).fetchone()
         if not plot:
             raise HTTPException(status_code=404, detail="Không tìm thấy lô đất.")
 
-        qty = float(payload.quantity or 0)
+        qty = ensure_finite_non_negative(payload.quantity, "Sản lượng")
         u_key = (payload.unit or "kg").lower().strip()
         p_key = (payload.price_unit or "kg").lower().strip()
 
         if qty > 0:
             total_kg = qty * unit_to_kg.get(u_key, 1.0)
-            price_per_kg = float(payload.unit_price_vnd) / unit_to_kg.get(p_key, 1.0)
+            price_per_kg = unit_price / unit_to_kg.get(p_key, 1.0)
             if (payload.product_state or "").lower() in ("tươi", "trái tươi", "quả tươi"):
                 fresh_kg = total_kg
                 dry_kg = 0.0
@@ -2036,7 +2369,7 @@ def api_create_harvest(payload: HarvestCreate):
             fresh_kg = float(payload.fresh_weight_kg or 0)
             dry_kg = float(payload.dry_weight_kg or 0)
             billable_kg = dry_kg if dry_kg > 0 else fresh_kg
-            price_per_kg = float(payload.unit_price_vnd)
+            price_per_kg = unit_price
             revenue_vnd = round(billable_kg * price_per_kg, 0)
 
         harv_id = make_unique_id("HARV")
@@ -2055,27 +2388,35 @@ def api_create_harvest(payload: HarvestCreate):
                 fresh_kg, dry_kg, round(price_per_kg, 0), revenue_vnd, payload.quality_note or "",
             ),
         )
+        after_d = row_to_dict(conn.execute("SELECT * FROM harvests WHERE id = ?", (harv_id,)).fetchone())
+    role, ai_ro = resolve_request_role(request)
+    log_audit_event(role or "ADMIN", ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "POST", "/api/harvests", 200, get_client_ip(request), f"Thêm thu hoạch {payload.crop_category} ({int(revenue_vnd):,} ₫)".replace(",", "."), after_obj=after_d)
+    request.state.audit_logged = True
     return {"status": "ok", "id": harv_id, "revenue_vnd": revenue_vnd, "message": "Đã ghi nhận sản lượng và doanh thu thu hoạch."}
 
 
 @app.put("/api/harvests/{harvest_id}")
-def api_update_harvest(harvest_id: str, payload: HarvestCreate):
+def api_update_harvest(harvest_id: str, payload: HarvestCreate, request: Request):
     unit_to_kg = {"kg": 1.0, "yến": 10.0, "tạ": 100.0, "tấn": 1000.0}
+    unit_price = ensure_finite_non_negative(payload.unit_price_vnd, "Đơn giá bán")
     with get_db() as conn:
-        exists = conn.execute("SELECT id FROM harvests WHERE id = ?", (harvest_id,)).fetchone()
+        exists = conn.execute("SELECT * FROM harvests WHERE id = ? AND deleted_at IS NULL", (harvest_id,)).fetchone()
         if not exists:
             raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi thu hoạch.")
+        before_d = row_to_dict(exists)
+        assert_period_open(conn, before_d.get("season", ""), before_d.get("harvest_date", ""))
+        assert_period_open(conn, payload.season, payload.harvest_date)
         plot = conn.execute("SELECT * FROM plots WHERE id = ?", (payload.plot_id,)).fetchone()
         if not plot:
             raise HTTPException(status_code=404, detail="Không tìm thấy lô đất.")
 
-        qty = float(payload.quantity or 0)
+        qty = ensure_finite_non_negative(payload.quantity, "Sản lượng")
         u_key = (payload.unit or "kg").lower().strip()
         p_key = (payload.price_unit or "kg").lower().strip()
 
         if qty > 0:
             total_kg = qty * unit_to_kg.get(u_key, 1.0)
-            price_per_kg = float(payload.unit_price_vnd) / unit_to_kg.get(p_key, 1.0)
+            price_per_kg = unit_price / unit_to_kg.get(p_key, 1.0)
             if (payload.product_state or "").lower() in ("tươi", "trái tươi", "quả tươi"):
                 fresh_kg = total_kg
                 dry_kg = 0.0
@@ -2087,7 +2428,7 @@ def api_update_harvest(harvest_id: str, payload: HarvestCreate):
             fresh_kg = float(payload.fresh_weight_kg or 0)
             dry_kg = float(payload.dry_weight_kg or 0)
             billable_kg = dry_kg if dry_kg > 0 else fresh_kg
-            price_per_kg = float(payload.unit_price_vnd)
+            price_per_kg = unit_price
             revenue_vnd = round(billable_kg * price_per_kg, 0)
 
         conn.execute(
@@ -2105,14 +2446,27 @@ def api_update_harvest(harvest_id: str, payload: HarvestCreate):
                 fresh_kg, dry_kg, round(price_per_kg, 0), revenue_vnd, payload.quality_note or "", harvest_id,
             ),
         )
+        after_d = row_to_dict(conn.execute("SELECT * FROM harvests WHERE id = ?", (harvest_id,)).fetchone())
+    role, ai_ro = resolve_request_role(request)
+    log_audit_event(role or "ADMIN", ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "PUT", f"/api/harvests/{harvest_id}", 200, get_client_ip(request), f"Sửa thu hoạch {payload.crop_category}", before_obj=before_d, after_obj=after_d)
+    request.state.audit_logged = True
     return {"status": "ok", "id": harvest_id, "revenue_vnd": revenue_vnd, "message": "Đã cập nhật bản ghi thu hoạch / doanh thu."}
 
 
 @app.delete("/api/harvests/{harvest_id}")
-def api_delete_harvest(harvest_id: str):
+def api_delete_harvest(harvest_id: str, request: Request):
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with get_db() as conn:
-        conn.execute("DELETE FROM harvests WHERE id = ?", (harvest_id,))
-    return {"status": "ok", "message": "Đã xóa bản ghi thu hoạch."}
+        existing = conn.execute("SELECT * FROM harvests WHERE id = ? AND deleted_at IS NULL", (harvest_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi thu hoạch.")
+        before_d = row_to_dict(existing)
+        assert_period_open(conn, before_d.get("season", ""), before_d.get("harvest_date", ""))
+        conn.execute("UPDATE harvests SET deleted_at = ? WHERE id = ?", (now_str, harvest_id))
+    role, ai_ro = resolve_request_role(request)
+    log_audit_event(role or "ADMIN", ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "DELETE", f"/api/harvests/{harvest_id}", 200, get_client_ip(request), f"Xóa mềm thu hoạch {before_d.get('crop_category', '')} ({int(before_d.get('revenue_vnd', 0)):,} ₫)".replace(",", "."), before_obj=before_d)
+    request.state.audit_logged = True
+    return {"status": "ok", "message": "Đã chuyển bản ghi thu hoạch vào Thùng rác (có thể khôi phục)."}
 
 
 @app.post("/api/pest-reports")
@@ -2156,7 +2510,7 @@ def api_create_snapshot(payload: SnapshotCreate):
     now = datetime.now()
     with get_db() as conn:
         cnt = conn.execute("SELECT COUNT(*) AS c FROM snapshots").fetchone()["c"]
-        version_tag = f"v6.8.0.{cnt}_{now.strftime('%Y-%m-%d_%H%M%S')}"
+        version_tag = f"v{APP_VERSION}.{cnt}_{now.strftime('%Y-%m-%d_%H%M%S')}"
         period_code = payload.custom_period or "2027_01"
         snap = export_snapshot_internal(conn, version_tag=version_tag, period_code=period_code, note=payload.note or "Bản sao lưu nhanh", update_changelog=True)
     return {"status": "ok", "snapshot": snap, "message": f"Đã lưu phiên bản {version_tag}."}
@@ -2177,6 +2531,16 @@ def api_restore_snapshot(snapshot_id: str):
                 raise HTTPException(status_code=404, detail="File JSON và bản lưu Cloud không tồn tại.")
             raw_json = json.loads(blob["payload_json"])
         data = raw_json.get("data", {})
+
+        # Tự động tạo bản sao lưu an toàn TRƯỚC KHI ghi đè khôi phục (S-03)
+        pre_tag = f"pre_restore_{datetime.now().strftime('%Y-%m-%d_%H%M%S')}"
+        export_snapshot_internal(
+            conn,
+            version_tag=pre_tag,
+            period_code="PRE_RESTORE",
+            note=f"Tự động sao lưu trước khi khôi phục về {snap['version_tag']}",
+            update_changelog=False,
+        )
 
         for tbl in ["plot_rows", "soil_history", "care_logs", "expenses", "harvests", "pest_reports", "supplies", "plots"]:
             conn.execute(f"DELETE FROM {tbl}")
@@ -2295,11 +2659,121 @@ class EncryptedBackupRequest(BaseModel):
     note: Optional[str] = "Bản sao lưu mã hóa (Fernet PBKDF2-SHA256)"
 
 
+class ClosedPeriodCreate(BaseModel):
+    period_key: str
+    period_type: str = "SEASON"  # SEASON | MONTH
+    reason: Optional[str] = ""
+
+
+# ---------- KHÓA KỲ / KHÓA MÙA VỤ (S-03) ----------
+
+@app.get("/api/closed-periods")
+def api_list_closed_periods():
+    with get_db() as conn:
+        rows = conn.execute("SELECT * FROM closed_periods ORDER BY period_key DESC").fetchall()
+    return {"items": [row_to_dict(r) for r in rows]}
+
+
+@app.post("/api/closed-periods")
+def api_lock_period(payload: ClosedPeriodCreate, request: Request):
+    role = require_admin_role(request)
+    pkey = (payload.period_key or "").strip()
+    if not re.match(r"^(\d{4}|\d{4}-\d{2})$", pkey):
+        raise HTTPException(status_code=400, detail="Mã kỳ phải là năm (VD: 2027) hoặc tháng (VD: 2027-12).")
+    ptype = "MONTH" if "-" in pkey else "SEASON"
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with get_db() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO closed_periods (period_key, period_type, locked_at, locked_by, reason) VALUES (?, ?, ?, ?, ?)",
+            (pkey, ptype, now_str, ROLE_LABELS.get(role, role), (payload.reason or "").strip()),
+        )
+    return {"status": "ok", "period_key": pkey, "message": f"Đã khóa sổ kỳ '{pkey}'. Không thể thêm/sửa/xóa cho tới khi ADMIN mở khóa."}
+
+
+@app.delete("/api/closed-periods/{period_key}")
+def api_unlock_period(period_key: str, request: Request):
+    require_admin_role(request)
+    with get_db() as conn:
+        row = conn.execute("SELECT period_key FROM closed_periods WHERE period_key = ?", (period_key,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Kỳ này hiện không bị khóa.")
+        conn.execute("DELETE FROM closed_periods WHERE period_key = ?", (period_key,))
+    return {"status": "ok", "message": f"Đã mở khóa kỳ '{period_key}'."}
+
+
+# ---------- THÙNG RÁC XÓA MỀM & KHÔI PHỤC (S-02) ----------
+
+_TRASH_TABLES = {
+    "expenses": ("expenses", "item_name", "total_amount_vnd"),
+    "harvests": ("harvests", "crop_category", "revenue_vnd"),
+    "care_logs": ("care_logs", "title", "total_cost_vnd"),
+    "plot_rows": ("plot_rows", "row_label", "coffee_count"),
+}
+
+
+@app.get("/api/trash")
+def api_list_trash():
+    items: List[Dict[str, Any]] = []
+    with get_db() as conn:
+        for ent, (tbl, label_col, val_col) in _TRASH_TABLES.items():
+            rows = conn.execute(f"SELECT * FROM {tbl} WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 100").fetchall()
+            for r in rows:
+                d = row_to_dict(r)
+                items.append({
+                    "entity": ent,
+                    "id": str(d["id"]),
+                    "label": str(d.get(label_col) or d["id"]),
+                    "amount": float(d.get(val_col) or 0),
+                    "season": str(d.get("season") or ""),
+                    "deleted_at": d.get("deleted_at") or "",
+                })
+    items.sort(key=lambda x: x["deleted_at"], reverse=True)
+    return {"count": len(items), "items": items}
+
+
+@app.post("/api/trash/{entity}/{item_id}/restore")
+def api_restore_trash_item(entity: str, item_id: str, request: Request):
+    if entity not in _TRASH_TABLES:
+        raise HTTPException(status_code=400, detail="Loại dữ liệu không hợp lệ.")
+    tbl = _TRASH_TABLES[entity][0]
+    with get_db() as conn:
+        row = conn.execute(f"SELECT * FROM {tbl} WHERE id = ? AND deleted_at IS NOT NULL", (item_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Không tìm thấy mục trong Thùng rác.")
+        d = row_to_dict(row)
+        if entity == "expenses":
+            assert_period_open(conn, d.get("season", ""), d.get("expense_date", ""))
+        elif entity == "harvests":
+            assert_period_open(conn, d.get("season", ""), d.get("harvest_date", ""))
+        elif entity == "care_logs":
+            assert_period_open(conn, d.get("season", ""), d.get("log_date", ""))
+            if d.get("supply_id") and float(d.get("supply_qty") or 0) > 0:
+                sup = conn.execute("SELECT stock_quantity FROM supplies WHERE id = ?", (d["supply_id"],)).fetchone()
+                if sup and float(sup["stock_quantity"]) >= float(d["supply_qty"]):
+                    conn.execute("UPDATE supplies SET stock_quantity = ROUND(stock_quantity - ?, 3) WHERE id = ?", (float(d["supply_qty"]), d["supply_id"]))
+        conn.execute(f"UPDATE {tbl} SET deleted_at = NULL WHERE id = ?", (item_id,))
+        if entity == "plot_rows":
+            recalc_plot_counts_from_rows(conn, d["plot_id"])
+    return {"status": "ok", "message": "Đã khôi phục dữ liệu từ Thùng rác!"}
+
+
+@app.delete("/api/trash/{entity}/{item_id}")
+def api_purge_trash_item(entity: str, item_id: str, request: Request):
+    require_admin_role(request)
+    if entity not in _TRASH_TABLES:
+        raise HTTPException(status_code=400, detail="Loại dữ liệu không hợp lệ.")
+    tbl = _TRASH_TABLES[entity][0]
+    with get_db() as conn:
+        conn.execute(f"DELETE FROM {tbl} WHERE id = ? AND deleted_at IS NOT NULL", (item_id,))
+    return {"status": "ok", "message": "Đã xóa vĩnh viễn khỏi Thùng rác."}
+
+
 @app.get("/api/audit-logs")
-def api_list_audit_logs(limit: int = Query(default=100, ge=1, le=500)):
+def api_list_audit_logs(request: Request, limit: int = Query(default=100, ge=1, le=500)):
+    require_admin_role(request)
     with get_db() as conn:
         rows = conn.execute(
-            "SELECT id, created_at, actor_role, actor_label, method, path, status_code, client_ip, summary FROM audit_log ORDER BY id DESC LIMIT ?",
+            "SELECT id, created_at, actor_role, actor_label, method, path, status_code, client_ip, summary, before_json, after_json FROM audit_log ORDER BY id DESC LIMIT ?",
             (limit,),
         ).fetchall()
     return {"items": [row_to_dict(r) for r in rows]}
@@ -2307,51 +2781,92 @@ def api_list_audit_logs(limit: int = Query(default=100, ge=1, le=500)):
 
 @app.get("/api/security/status")
 def api_security_status(request: Request):
+    require_admin_role(request)
     role, ai_ro = resolve_request_role(request)
     with get_db() as conn:
         audit_cnt = conn.execute("SELECT COUNT(*) AS c FROM audit_log").fetchone()["c"]
-        enc_files = len(list(SNAPSHOT_DIR.glob("*.enc")))
+        enc_blobs = conn.execute("SELECT COUNT(*) AS c FROM snapshot_blobs WHERE snapshot_id LIKE 'enc:%'").fetchone()["c"]
+        closed_cnt = conn.execute("SELECT COUNT(*) AS c FROM closed_periods").fetchone()["c"]
+    enc_files = len(list(SNAPSHOT_DIR.glob("*.enc")))
     return {
         "rbac_enabled": is_auth_required(),
         "roles_configured": sorted(get_configured_role_credentials().keys()) or (["ADMIN"] if is_auth_required() else ["LOCAL_ADMIN"]),
         "current_role": role or "ANON",
         "ai_readonly": ai_ro,
-        "tls_enabled": TLS_ENABLED,
+        "tls_enabled": is_https_request(request),
+        "rate_limit_enabled": True,
         "backup_encryption_env_set": bool((os.environ.get("TP_BACKUP_PASSWORD") or "").strip()),
-        "encrypted_snapshots_count": enc_files,
+        "encrypted_snapshots_count": max(enc_files, int(enc_blobs)),
         "audit_log_count": audit_cnt,
+        "closed_periods_count": closed_cnt,
         "offsite_dir_configured": bool((os.environ.get("TP_OFFSITE_BACKUP_DIR") or "").strip()),
     }
 
 
 @app.post("/api/snapshots/encrypted")
-def api_create_encrypted_snapshot(payload: EncryptedBackupRequest):
+def api_create_encrypted_snapshot(payload: EncryptedBackupRequest, request: Request):
+    require_admin_role(request)
     pw = (payload.passphrase or os.environ.get("TP_BACKUP_PASSWORD") or "").strip()
     if len(pw) < 6:
         raise HTTPException(status_code=400, detail="Mật khẩu mã hóa sao lưu phải từ 6 ký tự trở lên (hoặc đặt biến môi trường TP_BACKUP_PASSWORD).")
     now = datetime.now()
     with get_db() as conn:
         cnt = conn.execute("SELECT COUNT(*) AS c FROM snapshots").fetchone()["c"]
-        version_tag = f"v6.7.0.{cnt}_enc_{now.strftime('%Y-%m-%d_%H%M%S')}"
+        version_tag = f"v{APP_VERSION}.{cnt}_enc_{now.strftime('%Y-%m-%d_%H%M%S')}"
         dump_data = build_raw_dump(conn)
-    raw_json = json.dumps(
-        {
-            "snapshot_meta": {
-                "version_tag": version_tag,
-                "period_code": payload.custom_period or "2027_01",
-                "created_at": now.strftime("%Y-%m-%d %H:%M:%S"),
-                "note": payload.note or "Bản sao lưu mã hóa",
-                "encrypted": True,
+        raw_json = json.dumps(
+            {
+                "snapshot_meta": {
+                    "version_tag": version_tag,
+                    "period_code": payload.custom_period or "2027_01",
+                    "created_at": now.strftime("%Y-%m-%d %H:%M:%S"),
+                    "note": payload.note or "Bản sao lưu mã hóa",
+                    "encrypted": True,
+                },
+                "data": dump_data,
             },
-            "data": dump_data,
-        },
-        ensure_ascii=False,
-        indent=2,
-    ).encode("utf-8")
-    enc_bytes = encrypt_payload_bytes(raw_json, pw)
-    filename = f"{version_tag}.tpbak.enc"
-    (SNAPSHOT_DIR / filename).write_bytes(enc_bytes)
-    return {"status": "ok", "filename": filename, "size_bytes": len(enc_bytes), "message": f"Đã xuất bản sao lưu mã hóa {filename} (Fernet + PBKDF2-SHA256)."}
+            ensure_ascii=False,
+            indent=2,
+        ).encode("utf-8")
+        enc_bytes = encrypt_payload_bytes(raw_json, pw)
+        filename = f"{version_tag}.tpbak.enc"
+        try:
+            (SNAPSHOT_DIR / filename).write_bytes(enc_bytes)
+        except Exception as exc:
+            logger.warning("Không ghi được file .enc ra đĩa tạm: %s", exc)
+        # Lưu kèm base64 vào snapshot_blobs để không mất khi Render restart & tải về được mọi lúc (H-06)
+        conn.execute(
+            "INSERT OR REPLACE INTO snapshot_blobs (snapshot_id, filename, payload_json, created_at) VALUES (?, ?, ?, ?)",
+            (f"enc:{filename}", filename, base64.b64encode(enc_bytes).decode("ascii"), now.strftime("%Y-%m-%d %H:%M:%S")),
+        )
+    return {
+        "status": "ok",
+        "filename": filename,
+        "download_url": f"/api/snapshots/encrypted/{filename}/download",
+        "size_bytes": len(enc_bytes),
+        "message": f"Đã xuất & lưu Cloud bản sao lưu mã hóa {filename} (Fernet + PBKDF2-SHA256).",
+    }
+
+
+@app.get("/api/snapshots/encrypted/{filename}/download")
+def api_download_encrypted_snapshot(filename: str, request: Request):
+    require_admin_role(request)
+    safe_name = Path(filename).name
+    if not safe_name.endswith(".tpbak.enc"):
+        raise HTTPException(status_code=400, detail="Tên file không hợp lệ.")
+    fp = SNAPSHOT_DIR / safe_name
+    if fp.exists():
+        return FileResponse(path=str(fp), filename=safe_name, media_type="application/octet-stream")
+    with get_db() as conn:
+        blob = conn.execute("SELECT payload_json FROM snapshot_blobs WHERE snapshot_id = ?", (f"enc:{safe_name}",)).fetchone()
+        if blob:
+            raw = base64.b64decode(blob["payload_json"])
+            return Response(
+                content=raw,
+                media_type="application/octet-stream",
+                headers={"Content-Disposition": f'attachment; filename="{safe_name}"'},
+            )
+    raise HTTPException(status_code=404, detail="Không tìm thấy bản sao lưu mã hóa.")
 
 
 @app.get("/api/snapshots/{snapshot_id}/download")

@@ -25,7 +25,7 @@ $stage = Join-Path $env:TEMP \"TrangTraiTP_Stage_$ts\"; ^
 if(Test-Path $stage){ Remove-Item $stage -Recurse -Force }; ^
 $pkgRoot = Join-Path $stage 'TrangTraiTP'; ^
 New-Item -ItemType Directory -Path $pkgRoot -Force | Out-Null; ^
-$excludeDirs = @('.git', '__pycache__', '.venv', 'venv', 'exports'); ^
+$excludeDirs = @('.git', '__pycache__', '.venv', 'venv', 'exports', 'backups'); ^
 Get-ChildItem -LiteralPath $root -Force | Where-Object { $excludeDirs -notcontains $_.Name } | ForEach-Object { ^
   Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $pkgRoot $_.Name) -Recurse -Force ^
 }; ^

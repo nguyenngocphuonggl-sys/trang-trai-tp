@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=6.8.1" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=6.9.0" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -76,7 +76,7 @@
 
       <div class="sidebar-footer">
         <button class="version-pill-btn" id="btn-sidebar-version" title="Xem lịch sử phiên bản & bản sao lưu">
-          <span>🔖 <strong id="sidebar-version-label">v6.8.1</strong></span>
+          <span>🔖 <strong id="sidebar-version-label">v6.9.0</strong></span>
           <span id="sidebar-version-sub" style="font-size:10.5px;opacity:0.8;">Bản mới nhất</span>
         </button>
       </div>
@@ -957,6 +957,43 @@
             </div>
           </div>
 
+          <!-- Khóa Sổ Kỳ / Mùa Vụ (S-03) & Thùng Rác Khôi Phục Dữ Liệu (S-02) -->
+          <div class="grid-2" style="margin-bottom:14px;">
+            <div class="panel-card" style="border-color:rgba(245,158,11,0.35);">
+              <div class="section-header" style="flex-wrap:wrap;gap:8px;">
+                <div>
+                  <h2>🔒 Khóa Sổ Kỳ / Mùa Vụ</h2>
+                  <p style="font-size:12px;color:var(--text-dim);">Chặn thêm/sửa/xóa trên mùa vụ hoặc tháng đã chốt sổ (chỉ ADMIN mới khóa/mở khóa).</p>
+                </div>
+              </div>
+              <form id="form-lock-period" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                <input type="text" id="lock-period-key" class="form-control" placeholder="VD: 2027 hoặc 2027-12" style="max-width:160px;" required />
+                <input type="text" id="lock-period-reason" class="form-control" placeholder="Lý do khóa sổ..." style="flex:1 1 140px;" />
+                <button type="submit" class="btn btn-amber btn-sm">🔒 Khóa kỳ</button>
+              </form>
+              <div class="data-table-wrap" style="max-height:180px;overflow-y:auto;">
+                <table class="data-table">
+                  <thead><tr><th>Mã kỳ</th><th>Lý do</th><th>Thời gian</th><th>Mở</th></tr></thead>
+                  <tbody id="closed-periods-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="panel-card" style="border-color:rgba(239,68,68,0.35);">
+              <div class="section-header" style="flex-wrap:wrap;gap:8px;">
+                <div>
+                  <h2>🗑️ Thùng Rác (Xóa Mềm) <span class="nav-badge" id="trash-count-badge" style="margin-left:4px;">0</span></h2>
+                  <p style="font-size:12px;color:var(--text-dim);">Dữ liệu xóa nhầm được giữ lại tại đây để khôi phục an toàn.</p>
+                </div>
+              </div>
+              <div class="data-table-wrap" style="max-height:228px;overflow-y:auto;">
+                <table class="data-table">
+                  <thead><tr><th>Loại</th><th>Nội dung</th><th>Giá trị</th><th>Thao tác</th></tr></thead>
+                  <tbody id="trash-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
           <!-- Bảo mật, Phân quyền (RBAC) & Nhật ký thao tác (Audit Log) -->
           <div class="panel-card" style="margin-bottom:14px;border-color:rgba(56,189,248,0.35);">
             <div class="section-header" style="flex-wrap:wrap;gap:8px;">
@@ -1311,6 +1348,16 @@
             </div>
           </div>
           <div class="form-group">
+            <label>Phân bổ chi phí cho loại cây (Lãi / Lỗ)</label>
+            <select name="target_scope" id="care-scope-select" class="form-control">
+              <option value="COFFEE">☕ Cà phê</option>
+              <option value="PEPPER">🌶️ Hồ tiêu</option>
+              <option value="DURIAN">🌳 Sầu riêng</option>
+              <option value="FRUIT_OTHER">🍊 Cam / Ổi / Khác</option>
+              <option value="WHOLE_FARM">🌐 Dùng chung toàn trang trại</option>
+            </select>
+          </div>
+          <div class="form-group">
             <label>Nội dung công việc *</label>
             <input type="text" name="title" class="form-control" placeholder="VD: Tưới nhỏ giọt đợt 2..." required />
           </div>
@@ -1498,6 +1545,33 @@
     </div>
   </div>
 
+  <!-- 8b. Modal Sao Lưu Mã Hóa (thay prompt() lộ mật khẩu) -->
+  <div class="modal-backdrop" id="modal-enc-backup">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-header"><h3>🔐 Sao Lưu Mã Hóa (Fernet + PBKDF2)</h3><button class="drawer-close" data-close-modal="modal-enc-backup">✕</button></div>
+      <form id="form-enc-backup">
+        <div class="modal-body">
+          <p style="font-size:12.5px;color:var(--text-dim);">Mật khẩu KHÔNG được lưu trên máy chủ. Hãy ghi nhớ để giải mã khi cần khôi phục.</p>
+          <div class="form-group">
+            <label for="enc-backup-pass">Mật khẩu mã hóa (tối thiểu 6 ký tự) *</label>
+            <div style="display:flex;gap:6px;align-items:stretch;">
+              <input type="password" id="enc-backup-pass" class="form-control" autocomplete="new-password" minlength="6" required style="flex:1 1 auto;" />
+              <button type="button" id="btn-toggle-enc-eye" class="btn btn-secondary" title="Hiện / Ẩn mật khẩu">👁</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="enc-backup-note">Ghi chú</label>
+            <input type="text" id="enc-backup-note" class="form-control" value="Sao lưu mã hóa thủ công v6.9.0" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-enc-backup">Hủy</button>
+          <button type="submit" class="btn btn-primary">🔐 Mã hóa &amp; Tải về</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 9. Modal Đối Chiếu Phác Thảo Giấy + Ảnh Vệ Tinh + 27 Mốc GPS -->
   <div class="modal-backdrop" id="modal-gps-photo">
     <div class="modal-card wide" style="max-width:1040px;">
@@ -1617,6 +1691,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=6.8.1"></script>
+  <script type="module" src="/static/js/app.js?v=6.9.0"></script>
 </body>
 </html>
