@@ -4,6 +4,16 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.10.2] - 2026-12-25 (`2027_01`)
+### Đóng Toàn Bộ Hạng Mục Kỹ Thuật Sau Kiểm Tra Trước Phát Hành (Pre-Release Gate)
+- **Quét lỗ hổng thư viện (`R-01`):** Chạy **`pip-audit -r requirements.txt`** → **`No known vulnerabilities found`**.
+- **An toàn XSS (`R-02`, `R-08`):** Bọc nốt `escapeHtml()` ở `app.js:249, 420, 929, 1822` (sạch toàn bộ các điểm `innerHTML`).
+- **Diễn tập khôi phục toàn diện (`R-03`):** Mở rộng [scripts/backup_and_restore_drill.py](scripts/backup_and_restore_drill.py) kiểm tra đầy đủ **`10` bảng dữ liệu + `PRAGMA foreign_key_check = 0`** (`passed: true`).
+- **Đồng bộ & đóng gói (`R-04`, `R-06`):** Đồng bộ an toàn `data/farm_management.db` từ Turso Cloud (tự lưu `backups/local_before_pull_*.db`), tái đóng gói ZIP sạch **`v6.10.2`**, đồng bộ `APP_VERSION = "6.10.2"` và gắn tag **`v6.10.2-stable`**.
+- **Tài liệu vận hành (`R-07`):** Bổ sung hướng dẫn Khóa sổ kỳ / Thùng rác / Xuất Excel CSV / `cai_tu_dong_sao_luu.bat` và **Runbook khôi phục sự cố 1 trang** vào [README.md](README.md).
+
+---
+
 ## [v6.10.1] - 2026-12-25 (`2027_01`)
 ### Tự Động Sao Lưu Turso Cloud Về Máy Tính Sau Mỗi Thay Đổi Dữ Liệu
 - **Watcher chạy ngầm thông minh ([scripts/auto_backup_watcher.py](scripts/auto_backup_watcher.py)):** Theo dõi dấu vân tay siêu nhẹ trên Turso Cloud mỗi `60` giây (bắt trọn cả thay đổi từ **điện thoại / Render Cloud** lẫn máy tính). Khi có bất kỳ thay đổi mới nào, tự kéo bản sao lưu SQLite vào `backups/turso_backup_YYYYMMDD_HHMMSS.db` + `backups/latest_turso_backup.db`, kiểm tra `PRAGMA integrity_check = ok`, tự dọn giữ `30` bản mới nhất.

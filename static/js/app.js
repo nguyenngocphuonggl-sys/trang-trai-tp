@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.10.0';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.10.2';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -246,7 +246,7 @@ function renderIconPickerContents() {
     totalShown += filtered.length;
     return `
       <div>
-        <div class="icon-group-title">${g.title} <span style="opacity:0.65;font-weight:500;">(${filtered.length})</span></div>
+        <div class="icon-group-title">${escapeHtml(g.title)} <span style="opacity:0.65;font-weight:500;">(${filtered.length})</span></div>
         <div class="icon-picker-grid">
           ${filtered.map(it => `<button type="button" class="icon-grid-choice" data-icon-val="${it.e}" title="${escapeHtml(it.k)}">${it.e}</button>`).join('')}
         </div>
@@ -417,7 +417,7 @@ function getCatLabel(code, type = null) {
       ? (state.data?.revenue_categories || [])
       : (state.data?.categories || []);
   const found = list.find(c => c.code === code);
-  return found ? `${found.icon || '📌'} ${found.name}` : code;
+  return found ? `${escapeHtml(found.icon || '📌')} ${escapeHtml(found.name)}` : escapeHtml(code);
 }
 
 function showToast(msg, isError = false) {
@@ -431,7 +431,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.10.0' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.10.2' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -558,7 +558,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.10.0'}`;
+  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.10.2'}`;
   if (verSub) verSub.textContent = `${snapshots.length} bản lưu`;
   const catBadge = document.getElementById('badge-categories-count');
   if (catBadge) catBadge.textContent = String((categories || []).length);
@@ -926,7 +926,7 @@ function renderCostTab() {
   if (cardsBox) {
     const cropCards = revCats.slice(0, 3).map(c => {
       const extra = c.code === 'COFFEE' ? (pnl.total_care_logs_cost_vnd || 0) : 0;
-      return `<div class="kpi-card"><div class="kpi-header"><span>${c.name}</span><span>${c.icon || '🌱'}</span></div><div class="kpi-value" style="font-size:16.5px;">${fmtVnd((es[c.code] || 0) + extra)}</div><div class="kpi-sub">Tính Lãi/Lỗ vụ (đã gồm khấu hao)</div></div>`;
+      return `<div class="kpi-card"><div class="kpi-header"><span>${escapeHtml(c.name)}</span><span>${escapeHtml(c.icon || '🌱')}</span></div><div class="kpi-value" style="font-size:16.5px;">${fmtVnd((es[c.code] || 0) + extra)}</div><div class="kpi-sub">Tính Lãi/Lỗ vụ (đã gồm khấu hao)</div></div>`;
     }).join('');
     cardsBox.innerHTML = cropCards + `
       <div class="kpi-card"><div class="kpi-header"><span>Khấu hao TSCĐ vụ</span><span>🔄</span></div><div class="kpi-value" style="font-size:16.5px;color:#38bdf8;">${fmtVnd(dep.total_allocated_season_vnd || 0)}</div><div class="kpi-sub">${dep.count || 0} tài sản • Còn lại ${fmtVnd(dep.total_remaining_value_vnd || 0)}</div></div>
@@ -1819,7 +1819,7 @@ function renderMaterialEstimateTab() {
   const getScopeShort = (sc) => {
     if (sc === 'WHOLE_FARM') return 'Dùng chung';
     const found = (state.data?.revenue_categories || []).find(c => c.code === sc);
-    return found ? `${found.icon || ''} ${found.name}`.trim() : sc;
+    return found ? `${escapeHtml(found.icon || '')} ${escapeHtml(found.name)}`.trim() : escapeHtml(sc);
   };
   const getPlotShort = (pid) => {
     if (!pid || pid === 'ALL') return 'Tất cả khu';

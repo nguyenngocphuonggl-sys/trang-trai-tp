@@ -1,4 +1,4 @@
-# Trang trại T&P — Hệ Thống Quản Lý Trang Trại Thông Minh 5D (v6.10.0)
+# Trang trại T&P — Hệ Thống Quản Lý Trang Trại Thông Minh 5D (v6.10.2)
 
 Ứng dụng web quản lý trang trại cà phê, hồ tiêu, sầu riêng, cau & cây ăn trái xen canh tích hợp bản đồ địa hình 5D (**Three.js**: địa hình Google Maps đất đỏ Bazan, `Đi dạo 5D` Street View, `Tới hàng cây`, **`📍 Ghim cây` tự do**, **khoảng cách hàng/cây, `🧮 Dự trù vật tư` & khấu hao TSCĐ nhiều năm**) theo 27 mốc GPS thực địa (`2.87 ha`, `66` hàng cây: 31 hàng cà già, 16 hàng cà trung, 19 hàng cà nhỏ).
 
@@ -40,3 +40,20 @@
 - `static/`: Giao diện Web Responsive (PC + Điện thoại), mô hình 3D Three.js, ảnh phác thảo/GPS & thư viện vendor.
 - `cai_dat_lan_dau.bat`, `khoi_dong.bat`, `chia_se_dien_thoai.bat`, `dong_goi_chuyen_may.bat`: Bộ script tự động 1 chạm.
 - `AGENTS.md`, `.cursorrules`, `CHANGELOG.md`: Quy tắc vận hành MCP và lịch sử phiên bản.
+
+---
+
+## 5. Hướng Dẫn Nhanh Tính Năng Mới (`v6.9` – `v6.10.2`)
+- **🔒 Khóa sổ kỳ / mùa vụ:** Bấm nhãn phiên bản góc dưới trái (`v6.10.2`) → nhập mã kỳ (VD `2027` hoặc `2027-12`) → **Khóa kỳ** để chặn thêm/sửa/xóa nhầm (`HTTP 423`). Chỉ `ADMIN` mở khóa được.
+- **🗑️ Thùng rác (Xóa mềm):** Mọi thao tác xóa Chi phí, Thu hoạch, Nhật ký, Hàng cây đều hỏi xác nhận và chuyển vào **Thùng rác** (mục Phiên bản góc dưới trái) để khôi phục 1 chạm (`↺`). Chỉ `ADMIN` mới xóa vĩnh viễn.
+- **⬇ Xuất Excel / CSV:** Bấm nút **`⬇ Excel/CSV`** / **`⬇ Thu hoạch`** / **`⬇ Lãi/Lỗ`** (chuẩn UTF-8 BOM mở thẳng bằng Microsoft Excel giữ nguyên dấu tiếng Việt).
+- **🔄 Tự động sao lưu Turso Cloud về máy tính:** Bấm đúp **`cai_tu_dong_sao_luu.bat`** → chọn `1` để chạy ngầm khi mở Windows (kiểm tra mỗi `60s`, giữ `30` bản mới nhất tại `backups\`, tự sao lưu tức thì `6s` sau mỗi thay đổi trên PC).
+
+## 6. Runbook Khôi Phục Sự Cố (1 Trang)
+1. **Xóa nhầm 1 bản ghi:** Mở nhãn phiên bản góc dưới trái → **🗑️ Thùng rác** → bấm **`↺`** để khôi phục ngay.
+2. **Sửa nhầm hàng loạt / muốn quay về mốc cũ:** Mở nhãn phiên bản → **Snapshots** → bấm **`↺ Khôi phục`** (hệ thống tự tạo bản `pre_restore_*` an toàn trước khi ghi đè).
+3. **Mất kết nối Cloud / lỗi Render Free:**
+   - Kiểm tra `https://trang-trai-tp.onrender.com/api/health` (đợi ~40s nếu Render vừa thức dậy).
+   - Nếu cần chạy khẩn cấp ngoại tuyến trên PC: tạm đổi tên `.env` → `.env.off`, sao chép `backups\latest_turso_backup.db` đè vào `data\farm_management.db`, rồi chạy `khoi_dong.bat`.
+4. **Cảnh báo tự động & Người phụ trách:** Khuyến nghị thêm monitor miễn phí **UptimeRobot** trỏ `https://trang-trai-tp.onrender.com/api/health` (nhận email ngay khi web gián đoạn).
+5. **Quay lại phiên bản phần mềm cũ:** `git checkout v6.10.0-stable` (hoặc tag `*-stable` trước đó), sau đó push hoặc restart dịch vụ.
