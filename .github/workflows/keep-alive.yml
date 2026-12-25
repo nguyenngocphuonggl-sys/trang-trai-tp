@@ -3,8 +3,8 @@ name: Keep Render Free Awake (07:00-18:00 VN)
 on:
   schedule:
     # 00:00-10:59 UTC = 07:00-17:59 gio Viet Nam (UTC+7)
-    # 5 lan/gio * 11 gio/ngay * 31 ngay = 1,705 phut/thang (< 2,000 phut mien phi repo Private)
-    - cron: '0,12,24,36,48 0-10 * * *'
+    # 4-5 lan/gio (chu ky 14 phut < 15 phut sleep cua Render Free) => giam ~250 phut GitHub Actions/thang
+    - cron: '*/14 0-10 * * *'
   workflow_dispatch:
 
 jobs:

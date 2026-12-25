@@ -130,7 +130,20 @@ def tp_inspect_db(sql_select: str = "") -> Dict[str, Any]:
         integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
         tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").fetchall()]
         counts = {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tables}
-        out: Dict[str, Any] = {"mode": "READ_ONLY", "integrity": integrity, "counts": counts}
+        out: Dict[str, Any] = {"mode": "READ_ONLY", "db_source": "local_sqlite_file", "integrity": integrity, "counts": counts}
+        env_file = BASE_DIR / ".env"
+        if env_file.exists():
+            try:
+                env_txt = env_file.read_text(encoding="utf-8", errors="ignore")
+                if any(ln.strip().startswith("TURSO_DATABASE_URL=") and len(ln.split("=", 1)[1].strip()) > 5 for ln in env_txt.splitlines()):
+                    out["warning"] = (
+                        "CẢNH BÁO (LOCAL_STALE): .env đang kết nối Turso Cloud! "
+                        "File data/farm_management.db trên máy có thể cũ hơn dữ liệu Cloud thật. "
+                        "Hãy kiểm tra dữ liệu live qua kd-web-mcp (http://127.0.0.1:8686/api/bootstrap) "
+                        "hoặc chạy 'python scripts/sync_db_to_turso.py --pull' để tải bản sao lưu mới."
+                    )
+            except Exception:
+                pass
         if sql_select.strip():
             clean = sql_select.strip().rstrip(";")
             if not re.match(r"^(SELECT|WITH|PRAGMA)\b", clean, re.I) or re.search(r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|ATTACH|VACUUM)\b", clean, re.I):

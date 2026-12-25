@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=6.9.0" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=6.10.0" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -76,7 +76,7 @@
 
       <div class="sidebar-footer">
         <button class="version-pill-btn" id="btn-sidebar-version" title="Xem lịch sử phiên bản & bản sao lưu">
-          <span>🔖 <strong id="sidebar-version-label">v6.9.0</strong></span>
+          <span>🔖 <strong id="sidebar-version-label">v6.10.0</strong></span>
           <span id="sidebar-version-sub" style="font-size:10.5px;opacity:0.8;">Bản mới nhất</span>
         </button>
       </div>
@@ -310,6 +310,7 @@
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button class="btn btn-primary" id="btn-open-expense-modal">➕ Nhập chi phí mua vào</button>
+              <button class="btn btn-secondary btn-sm" id="btn-export-expenses-csv" title="Xuất Excel / CSV (UTF-8 tiếng Việt)">⬇ Excel/CSV</button>
               <button class="btn btn-secondary btn-sm" id="btn-tab-add-care">+ Ghi nhật ký</button>
               <button class="btn btn-secondary btn-sm" id="btn-add-supply">+ Thêm vật tư</button>
             </div>
@@ -706,7 +707,11 @@
               <h2>Thu Hoạch Theo Từng Loại Cây (Tấn • Đơn Giá) &amp; Bảng Lãi / Lỗ</h2>
               <p style="font-size:12.5px;color:var(--text-dim);">Tổng hợp tự động số tấn thu hoạch, đơn giá bán bình quân của <strong>Cà phê, Hồ tiêu, Sầu riêng, Cam/Ổi</strong> và tính <strong>Lãi / Lỗ = Doanh thu − Chi phí</strong>.</p>
             </div>
-            <button class="btn btn-primary" id="btn-tab-add-harvest">⚖️ + Ghi nhận thu hoạch (Tấn &amp; Giá)</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary" id="btn-tab-add-harvest">⚖️ + Ghi nhận thu hoạch (Tấn &amp; Giá)</button>
+              <button class="btn btn-secondary btn-sm" id="btn-export-harvests-csv" title="Xuất Sổ Thu Hoạch Excel / CSV">⬇ Thu hoạch</button>
+              <button class="btn btn-secondary btn-sm" id="btn-export-pnl-csv" title="Xuất Bảng Lãi/Lỗ Excel / CSV">⬇ Lãi/Lỗ</button>
+            </div>
           </div>
 
           <!-- Thẻ tóm tắt thu hoạch từng loại cây -->
@@ -743,6 +748,31 @@
             <div class="panel-card">
               <div class="section-header"><h2>Sản Lượng Thu Hoạch Thực Tế (Tấn)</h2></div>
               <div class="chart-box"><canvas id="chart-yield-by-plot"></canvas></div>
+            </div>
+          </div>
+
+          <!-- So sánh nhiều mùa vụ (M-03) & Đối chiếu Thực chi vs Dự trù (M-03) -->
+          <div class="grid-2" style="margin-top:14px;">
+            <div class="panel-card">
+              <div class="section-header"><h2>📆 So Sánh Nhiều Mùa Vụ (2027 – 2029)</h2></div>
+              <div class="data-table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Vụ</th>
+                      <th>Doanh thu</th>
+                      <th>Tổng chi</th>
+                      <th>Lãi / Lỗ</th>
+                      <th>Biên %</th>
+                    </tr>
+                  </thead>
+                  <tbody id="multi-season-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="panel-card">
+              <div class="section-header"><h2>🧮 Đối Chiếu Thực Chi vs Dự Trù</h2></div>
+              <div id="budget-variance-box" style="font-size:13px;line-height:1.65;color:var(--text-secondary);">Đang tính toán...</div>
             </div>
           </div>
 
@@ -1691,6 +1721,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=6.9.0"></script>
+  <script type="module" src="/static/js/app.js?v=6.10.0"></script>
 </body>
 </html>

@@ -68,7 +68,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
-APP_VERSION = "6.9.0"
+APP_VERSION = "6.10.0"
 logger = logging.getLogger("tp_farm")
 if not logger.handlers:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -539,14 +539,25 @@ async def pin_auth_middleware(request: Request, call_next):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
-    # Header bảo mật cơ bản + HSTS khi chạy qua HTTPS / Proxy TLS
+    # Header bảo mật cơ bản + CSP + HSTS khi chạy qua HTTPS / Proxy TLS
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: blob:; "
+        "font-src 'self' data:; "
+        "connect-src 'self'; "
+        "object-src 'none'; "
+        "frame-ancestors 'self'; "
+        "base-uri 'self'"
+    )
     if is_https_request(request):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6", "6.6.1", "6.6.2", "6.7", "6.8", "6.8.1", "6.9", "6.9.0"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6", "6.6.1", "6.6.2", "6.7", "6.8", "6.8.1", "6.9", "6.9.0", "6.10", "6.10.0"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -938,11 +949,18 @@ def init_database() -> None:
                 ("before_json", "ALTER TABLE audit_log ADD COLUMN before_json TEXT DEFAULT '';"),
                 ("after_json", "ALTER TABLE audit_log ADD COLUMN after_json TEXT DEFAULT '';"),
             ]),
+            ("plots", [("updated_at", "ALTER TABLE plots ADD COLUMN updated_at TEXT DEFAULT '';")]),
         ]:
             existing_c = {r["name"] for r in conn.execute(f"PRAGMA table_info({tbl})").fetchall()}
             for cname, ddl in cols_to_add:
                 if cname not in existing_c:
                     conn.execute(ddl)
+
+        # Cột updated_at chống ghi đè đồng thời giữa PC & điện thoại (HTTP 409 Conflict)
+        for tbl in ("expenses", "harvests", "plot_rows"):
+            ec = {r["name"] for r in conn.execute(f"PRAGMA table_info({tbl})").fetchall()}
+            if "updated_at" not in ec:
+                conn.execute(f"ALTER TABLE {tbl} ADD COLUMN updated_at TEXT DEFAULT '';")
 
         ver_row = conn.execute("SELECT value FROM meta WHERE key = 'map_version'").fetchone()
         current_ver = ver_row["value"] if ver_row else ""
@@ -1304,6 +1322,7 @@ class PlotUpdateModel(BaseModel):
     tree_spacing_m: Optional[float] = Field(default=3.0, gt=0.2, le=20.0)
     irrigation_mode: Optional[str] = ""
     notes: Optional[str] = ""
+    expected_updated_at: Optional[str] = None
 
 
 class PlotRowCreateOrUpdate(BaseModel):
@@ -1315,6 +1334,7 @@ class PlotRowCreateOrUpdate(BaseModel):
     areca_count: int = Field(default=0, ge=0)
     other_fruit_count: int = Field(default=0, ge=0)
     note: Optional[str] = ""
+    expected_updated_at: Optional[str] = None
 
 
 class ExpenseCreate(BaseModel):
@@ -1334,6 +1354,7 @@ class ExpenseCreate(BaseModel):
     salvage_value_vnd: Optional[float] = Field(default=0, ge=0)
     depreciation_start_year: Optional[int] = Field(default=0, ge=0, le=2100)
     note: Optional[str] = ""
+    expected_updated_at: Optional[str] = None
 
 
 class SoilImprovementCreate(BaseModel):
@@ -1394,6 +1415,7 @@ class HarvestCreate(BaseModel):
     dry_weight_kg: float = Field(default=0, ge=0)
     unit_price_vnd: float = Field(default=0, ge=0)
     quality_note: Optional[str] = ""
+    expected_updated_at: Optional[str] = None
 
 
 class PestReportCreate(BaseModel):
@@ -1453,6 +1475,111 @@ def api_get_docs():
         "changelog_md": CHANGELOG_PATH.read_text(encoding="utf-8") if CHANGELOG_PATH.exists() else "",
         "agents_md": AGENTS_PATH.read_text(encoding="utf-8") if AGENTS_PATH.exists() else "",
     }
+
+
+@app.get("/api/analytics/multi-season")
+def api_multi_season_analytics():
+    """So sánh Doanh thu, Chi phí thường xuyên, Khấu hao, Nhật ký & Lãi/Lỗ giữa nhiều mùa vụ (M-03)."""
+    with get_db() as conn:
+        q_exps = "SELECT season, total_amount_vnd, COALESCE(is_fixed_asset, 0) AS is_fa, COALESCE(useful_life_years, 1) AS life, COALESCE(salvage_value_vnd, 0) AS salv, COALESCE(depreciation_start_year, 0) AS start_yr, expense_date FROM expenses WHERE deleted_at IS NULL"
+        q_harvs = "SELECT season, revenue_vnd, fresh_weight_kg, dry_weight_kg, crop_category FROM harvests WHERE deleted_at IS NULL"
+        q_care = "SELECT season, total_cost_vnd FROM care_logs WHERE deleted_at IS NULL"
+        if USE_TURSO and hasattr(conn, "batch_select"):
+            exps, harvs, cares = conn.batch_select([(q_exps, ()), (q_harvs, ()), (q_care, ())])
+        else:
+            exps = conn.execute(q_exps).fetchall()
+            harvs = conn.execute(q_harvs).fetchall()
+            cares = conn.execute(q_care).fetchall()
+
+    seasons = sorted({"2027", "2028", "2029"} | {str(r["season"]) for r in exps if r["season"]} | {str(r["season"]) for r in harvs if r["season"]} | {str(r["season"]) for r in cares if r["season"]})
+    rows = []
+    for s in seasons:
+        yr = int(s) if s.isdigit() else 2027
+        rev = sum(float(h["revenue_vnd"] or 0) for h in harvs if str(h["season"]) == s)
+        op_cost = sum(float(e["total_amount_vnd"] or 0) for e in exps if str(e["season"]) == s and not (int(e["is_fa"]) == 1 and int(e["life"]) >= 2))
+        dep_cost = 0.0
+        for e in exps:
+            if int(e["is_fa"]) == 1 and int(e["life"]) >= 2:
+                orig = float(e["total_amount_vnd"] or 0)
+                salv = max(0.0, min(orig, float(e["salv"] or 0)))
+                life = max(2, int(e["life"] or 2))
+                try:
+                    sy = int(e["start_yr"] or 0)
+                    if sy < 1990:
+                        sy = int(str(e["expense_date"] or e["season"])[:4])
+                except Exception:
+                    sy = 2027
+                if sy <= yr <= sy + life - 1:
+                    dep_cost += round(max(0.0, orig - salv) / life, 0)
+        care_cost = sum(float(c["total_cost_vnd"] or 0) for c in cares if str(c["season"]) == s)
+        tot_cost = op_cost + dep_cost + care_cost
+        coffee_tons = sum((float(h["dry_weight_kg"] or 0) or float(h["fresh_weight_kg"] or 0)) for h in harvs if str(h["season"]) == s and h["crop_category"] == "COFFEE") / 1000.0
+        rows.append({
+            "season": s,
+            "revenue_vnd": rev,
+            "operating_cost_vnd": op_cost,
+            "depreciation_cost_vnd": dep_cost,
+            "care_cost_vnd": care_cost,
+            "total_cost_vnd": tot_cost,
+            "net_profit_vnd": rev - tot_cost,
+            "margin_percent": round(((rev - tot_cost) / rev) * 100, 1) if rev > 0 else 0.0,
+            "coffee_tons": round(coffee_tons, 3),
+        })
+    return {"seasons": rows}
+
+
+@app.get("/api/export/csv")
+def api_export_csv(
+    kind: str = Query(default="expenses"),
+    season: str = Query(default="2027"),
+    month: str = Query(default="ALL"),
+):
+    """Xuất CSV UTF-8 BOM (mở trực tiếp bằng Microsoft Excel giữ nguyên dấu tiếng Việt) (M-08)."""
+    import csv
+    import io
+
+    kind_c = (kind or "expenses").strip().lower()
+    if kind_c not in {"expenses", "harvests", "pnl"}:
+        raise HTTPException(status_code=400, detail="kind phải là expenses, harvests hoặc pnl.")
+
+    bs = api_bootstrap(season=season, month=month, include_docs=False)
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    cat_map = {c["code"]: c["name"] for c in bs.get("categories", [])}
+
+    if kind_c == "expenses":
+        writer.writerow(["Mã", "Mùa vụ", "Ngày chi", "Loại cây / Phạm vi", "Danh mục", "Khoản mua", "Số lượng", "Đơn vị SL", "Đơn giá (VNĐ)", "Đơn giá theo", "Thành tiền (VNĐ)", "TSCĐ khấu hao", "Số năm KH", "Ghi chú"])
+        for e in bs.get("expenses", []):
+            scope_lbl = "Dùng chung toàn trang trại" if e["target_scope"] == "WHOLE_FARM" else cat_map.get(e["target_scope"], e["target_scope"])
+            writer.writerow([
+                e["id"], e["season"], e["expense_date"], scope_lbl, cat_map.get(e["category"], e["category"]),
+                e["item_name"], e["quantity"], e["unit"], e["unit_price_vnd"], e.get("price_unit") or e["unit"],
+                e["total_amount_vnd"], "Có" if e.get("is_fixed_asset") else "Không", e.get("useful_life_years", 1), e.get("note", ""),
+            ])
+        fname = f"TrangTraiTP_ChiPhi_{season}_{month}.csv"
+    elif kind_c == "harvests":
+        writer.writerow(["Mã", "Mùa vụ", "Ngày thu", "Khu", "Loại cây", "Trạng thái", "Số lượng", "Đơn vị", "Tươi (kg)", "Khô/Nhân (kg)", "Đơn giá (VNĐ/kg)", "Doanh thu (VNĐ)", "Ghi chú"])
+        for h in bs.get("harvests", []):
+            writer.writerow([
+                h["id"], h["season"], h["harvest_date"], h.get("plot_code", ""), cat_map.get(h["crop_category"], h["crop_category"]),
+                h.get("product_state", ""), h.get("quantity", 0), h.get("unit", "kg"),
+                h.get("fresh_weight_kg", 0), h.get("dry_weight_kg", 0), h.get("unit_price_vnd", 0), h.get("revenue_vnd", 0), h.get("quality_note", ""),
+            ])
+        fname = f"TrangTraiTP_ThuHoach_{season}_{month}.csv"
+    else:
+        pnl = bs["pnl_summary"]
+        writer.writerow(["Loại cây / Khoản mục", "Sản lượng bán (tấn)", "Đơn giá TB (VNĐ/kg)", "Doanh thu (VNĐ)", "Chi phí (VNĐ)", "Lãi / Lỗ (VNĐ)"])
+        for r in pnl["rows"]:
+            writer.writerow([r["label"], r["tons_saleable"], r["avg_price_per_kg"], r["revenue_vnd"], r["cost_vnd"], r["profit_vnd"]])
+        writer.writerow(["TỔNG KẾT", "", "", pnl["total_revenue_vnd"], pnl["total_all_cost_vnd"], pnl["net_profit_vnd"]])
+        fname = f"TrangTraiTP_LaiLo_{season}_{month}.csv"
+
+    csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )
 
 
 @app.get("/api/bootstrap")
@@ -1945,11 +2072,14 @@ def api_update_plot_row(row_id: int, payload: PlotRowCreateOrUpdate, request: Re
         if not existing:
             raise HTTPException(status_code=404, detail="Không tìm thấy hàng cây.")
         before_d = row_to_dict(existing)
+        if payload.expected_updated_at is not None and (before_d.get("updated_at") or "") != payload.expected_updated_at:
+            raise HTTPException(status_code=409, detail="Hàng cây này vừa được sửa trên thiết bị khác. Vui lòng tải lại trước khi lưu.")
+        now_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:23]
         conn.execute(
             """
             UPDATE plot_rows
             SET row_label = ?, coffee_count = ?, pepper_count = ?, durian_count = ?,
-                areca_count = ?, other_fruit_count = ?, note = ?
+                areca_count = ?, other_fruit_count = ?, note = ?, updated_at = ?
             WHERE id = ?
             """,
             (
@@ -1960,6 +2090,7 @@ def api_update_plot_row(row_id: int, payload: PlotRowCreateOrUpdate, request: Re
                 payload.areca_count,
                 payload.other_fruit_count,
                 payload.note if payload.note is not None else existing["note"],
+                now_ts,
                 row_id,
             ),
         )
@@ -2146,21 +2277,24 @@ def api_update_expense(expense_id: str, payload: ExpenseCreate, request: Request
         if not exists:
             raise HTTPException(status_code=404, detail="Không tìm thấy khoản chi phí.")
         before_d = row_to_dict(exists)
+        if payload.expected_updated_at is not None and (before_d.get("updated_at") or "") != payload.expected_updated_at:
+            raise HTTPException(status_code=409, detail="Khoản chi phí này vừa được sửa trên thiết bị khác. Vui lòng tải lại trang trước khi lưu.")
         assert_period_open(conn, before_d.get("season", ""), before_d.get("expense_date", ""))
         assert_period_open(conn, payload.season, payload.expense_date)
+        now_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:23]
         conn.execute(
             """
             UPDATE expenses
             SET season = ?, expense_date = ?, target_scope = ?, plot_id = ?, category = ?,
                 item_name = ?, quantity = ?, unit = ?, unit_price_vnd = ?, price_unit = ?, total_amount_vnd = ?,
-                is_fixed_asset = ?, useful_life_years = ?, salvage_value_vnd = ?, depreciation_start_year = ?, note = ?
+                is_fixed_asset = ?, useful_life_years = ?, salvage_value_vnd = ?, depreciation_start_year = ?, note = ?, updated_at = ?
             WHERE id = ?
             """,
             (
                 payload.season, payload.expense_date, payload.target_scope, payload.plot_id or None,
                 payload.category, payload.item_name, qty, u_clean,
                 unit_price, p_unit, total,
-                is_fixed, life_years, salvage, start_yr, payload.note or "", expense_id,
+                is_fixed, life_years, salvage, start_yr, payload.note or "", now_ts, expense_id,
             ),
         )
         after_d = row_to_dict(conn.execute("SELECT * FROM expenses WHERE id = ?", (expense_id,)).fetchone())
@@ -2194,9 +2328,12 @@ def api_update_plot(plot_id: str, payload: PlotUpdateModel):
     if payload.status not in valid_statuses:
         raise HTTPException(status_code=400, detail="Trạng thái lô đất không hợp lệ.")
     with get_db() as conn:
-        exists = conn.execute("SELECT id FROM plots WHERE id = ?", (plot_id,)).fetchone()
+        exists = conn.execute("SELECT id, updated_at FROM plots WHERE id = ?", (plot_id,)).fetchone()
         if not exists:
             raise HTTPException(status_code=404, detail="Không tìm thấy lô đất.")
+        if payload.expected_updated_at is not None and (exists["updated_at"] or "") != payload.expected_updated_at:
+            raise HTTPException(status_code=409, detail="Thông tin khu đất vừa được sửa trên thiết bị khác. Vui lòng tải lại trước khi lưu.")
+        now_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:23]
         conn.execute(
             """
             UPDATE plots
@@ -2205,7 +2342,7 @@ def api_update_plot(plot_id: str, payload: PlotUpdateModel):
                 status = ?, moisture_percent = ?, soil_ph = ?,
                 elevation_m = ?, slope_percent = ?,
                 row_orientation = ?, row_spacing_m = ?, tree_spacing_m = ?,
-                irrigation_mode = ?, notes = ?
+                irrigation_mode = ?, notes = ?, updated_at = ?
             WHERE id = ?
             """,
             (
@@ -2216,7 +2353,7 @@ def api_update_plot(plot_id: str, payload: PlotUpdateModel):
                 (payload.row_orientation or "HORIZONTAL").upper(),
                 float(payload.row_spacing_m or 3.0),
                 float(payload.tree_spacing_m or 3.0),
-                payload.irrigation_mode or "", payload.notes or "", plot_id,
+                payload.irrigation_mode or "", payload.notes or "", now_ts, plot_id,
             ),
         )
     return {"status": "ok", "message": f"Đã cập nhật thông tin {payload.name}."}
@@ -2404,6 +2541,8 @@ def api_update_harvest(harvest_id: str, payload: HarvestCreate, request: Request
         if not exists:
             raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi thu hoạch.")
         before_d = row_to_dict(exists)
+        if payload.expected_updated_at is not None and (before_d.get("updated_at") or "") != payload.expected_updated_at:
+            raise HTTPException(status_code=409, detail="Bản ghi thu hoạch này vừa được sửa trên thiết bị khác. Vui lòng tải lại trang trước khi lưu.")
         assert_period_open(conn, before_d.get("season", ""), before_d.get("harvest_date", ""))
         assert_period_open(conn, payload.season, payload.harvest_date)
         plot = conn.execute("SELECT * FROM plots WHERE id = ?", (payload.plot_id,)).fetchone()
@@ -2431,19 +2570,20 @@ def api_update_harvest(harvest_id: str, payload: HarvestCreate, request: Request
             price_per_kg = unit_price
             revenue_vnd = round(billable_kg * price_per_kg, 0)
 
+        now_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:23]
         conn.execute(
             """
             UPDATE harvests
             SET plot_id = ?, season = ?, harvest_date = ?, crop_category = ?,
                 product_state = ?, product_form = ?, quantity = ?, unit = ?, price_unit = ?,
-                fresh_weight_kg = ?, dry_weight_kg = ?, unit_price_vnd = ?, revenue_vnd = ?, quality_note = ?
+                fresh_weight_kg = ?, dry_weight_kg = ?, unit_price_vnd = ?, revenue_vnd = ?, quality_note = ?, updated_at = ?
             WHERE id = ?
             """,
             (
                 payload.plot_id, payload.season, payload.harvest_date, payload.crop_category,
                 payload.product_state or "Nhân", payload.product_form or payload.product_state or "Nông sản",
                 qty, payload.unit or "kg", payload.price_unit or "kg",
-                fresh_kg, dry_kg, round(price_per_kg, 0), revenue_vnd, payload.quality_note or "", harvest_id,
+                fresh_kg, dry_kg, round(price_per_kg, 0), revenue_vnd, payload.quality_note or "", now_ts, harvest_id,
             ),
         )
         after_d = row_to_dict(conn.execute("SELECT * FROM harvests WHERE id = ?", (harvest_id,)).fetchone())

@@ -2648,8 +2648,53 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     align-items: center;
     justify-content: center;
     gap: 6px;
+    min-height: 38px;
   }
   #kpi-strip.mobile-collapsed {
     display: none;
+  }
+  /* V6.10.0 — Tối ưu thao tác chạm Mobile (>= 40-44px), gọn Topbar & bảng không gập header */
+  .topbar-right {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #btn-theme-toggle {
+    width: auto !important;
+    flex: 0 0 auto;
+    min-height: 38px;
+    padding: 6px 12px;
+  }
+  .harvest-crop-cards-grid > .kpi-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .data-table th {
+    white-space: nowrap;
+  }
+  .data-table .btn-sm,
+  .section-header .btn {
+    min-height: 38px;
+    min-width: 38px;
+    padding: 6px 10px;
+  }
+  .modal-footer .btn {
+    min-height: 42px;
+    padding: 8px 16px;
+  }
+  .hud-btn {
+    min-height: 36px;
+  }
+  #btn-mobile-menu,
+  .drawer-close {
+    min-width: 42px;
+    min-height: 42px;
+  }
+  .quick-action-bar .quick-btn {
+    min-height: 38px;
+  }
+  .hud-compass {
+    transform: scale(0.84);
+    transform-origin: bottom left;
+    bottom: 8px !important;
+    left: 8px !important;
   }
 }

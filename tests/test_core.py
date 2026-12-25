@@ -224,6 +224,44 @@ class TestFarmSecurityAndIntegrity(unittest.TestCase):
         self.assertIsNotNone(turso_db._WRITE_SQL_RE.search("WITH cte AS (SELECT 1) INSERT INTO t VALUES (1)"))
         self.assertIsNone(turso_db._WRITE_SQL_RE.search("SELECT * FROM expenses"))
 
+    def test_09_optimistic_locking_csv_export_multiseason_and_csp(self):
+        self._login("202768", {"X-Forwarded-For": "203.0.113.90"})
+        # CSP header present
+        h = self.client.get("/api/health")
+        self.assertIn("content-security-policy", {k.lower() for k in h.headers.keys()})
+        # Create expense and test stale updated_at -> 409 Conflict
+        c = self.client.post("/api/expenses", json={
+            "season": "2027", "expense_date": "2027-07-01", "target_scope": "COFFEE",
+            "category": "FERTILIZER", "item_name": "Test Conflict", "quantity": 1, "unit": "kg", "unit_price_vnd": 20000,
+        })
+        eid = c.json()["id"]
+        # First update with matching expected_updated_at="" succeeds
+        u1 = self.client.put(f"/api/expenses/{eid}", json={
+            "season": "2027", "expense_date": "2027-07-01", "target_scope": "COFFEE",
+            "category": "FERTILIZER", "item_name": "Test Conflict v1", "quantity": 1, "unit": "kg", "unit_price_vnd": 25000,
+            "expected_updated_at": "",
+        })
+        self.assertEqual(u1.status_code, 200)
+        # Second update with stale expected_updated_at="" fails with 409 Conflict!
+        u2 = self.client.put(f"/api/expenses/{eid}", json={
+            "season": "2027", "expense_date": "2027-07-01", "target_scope": "COFFEE",
+            "category": "FERTILIZER", "item_name": "Stale Overwrite", "quantity": 1, "unit": "kg", "unit_price_vnd": 30000,
+            "expected_updated_at": "",
+        })
+        self.assertEqual(u2.status_code, 409)
+        # CSV export returns UTF-8 BOM + Vietnamese header
+        for kind in ("expenses", "harvests", "pnl"):
+            csv_r = self.client.get(f"/api/export/csv?kind={kind}&season=2027&month=ALL")
+            self.assertEqual(csv_r.status_code, 200)
+            self.assertTrue(csv_r.content.startswith(b"\xef\xbb\xbf"))
+            self.assertIn("text/csv", csv_r.headers.get("content-type", ""))
+        # Multi-season analytics returns 2027/2028/2029
+        ms = self.client.get("/api/analytics/multi-season").json()
+        season_keys = [r["season"] for r in ms["seasons"]]
+        self.assertTrue({"2027", "2028", "2029"}.issubset(set(season_keys)))
+        # Cleanup
+        self.client.delete(f"/api/expenses/{eid}")
+
 
 if __name__ == "__main__":
     unittest.main()

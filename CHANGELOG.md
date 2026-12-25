@@ -4,6 +4,17 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.10.0] - 2026-12-25 (`2027_01`)
+### Hoàn Thiện Đợt P1/P2: Chống Ghi Đè Đồng Thời, Xuất Excel/CSV, So Sánh Nhiều Vụ, CSP & Tối Ưu Mobile
+- **Chống ghi đè đồng thời (`H-04`):** Bổ sung cột `updated_at` trên `expenses`, `harvests`, `plots`, `plot_rows` và kiểm tra `expected_updated_at` khi `PUT` (trả `HTTP 409 Conflict` nếu thiết bị khác vừa sửa trước).
+- **Xuất báo cáo & Bỏ cứng năm `2027` (`M-08`):** Thêm **`GET /api/export/csv?kind=expenses|harvests|pnl`** (UTF-8 BOM mở chuẩn Excel tiếng Việt) + 3 nút **`⬇ Excel/CSV`**; `todayIn2027()` lấy động theo mùa vụ đang chọn hoặc năm hiện tại.
+- **Báo cáo hỗ trợ ra quyết định (`M-03`):** Thêm **`GET /api/analytics/multi-season`** + bảng **`📆 So Sánh Nhiều Mùa Vụ (2027–2029)`** và khối **`🧮 Đối Chiếu Thực Chi vs Dự Trù`**.
+- **Bảo mật & Vận hành (`M-04`, `M-05`, `H-08`):** Bổ sung header **`Content-Security-Policy`**, cảnh báo **`LOCAL_STALE`** trong [mcp_farm_server.py](mcp_farm_server.py) khi `.env` dùng Turso Cloud, và tối ưu [keep-alive.yml](.github/workflows/keep-alive.yml) sang chu kỳ `14` phút.
+- **Giao diện Mobile `390×844` (`M-02`):** Thu gọn nút `🌙 Tối` (`64×38 px`), cho thẻ thứ 5 (`Cau`) trải đều 2 cột (`363 px`), tiêu đề bảng 1 dòng (`white-space: nowrap`), nâng nút chạm (`✏️`/`✕`/`⬇ Excel/CSV`/footer modal) lên `38–42 px`, và đồng bộ động nhãn `#sidebar-version-label` từ `state.data.version`.
+- **Kiểm thử:** [tests/test_core.py](tests/test_core.py) đạt **`9/9 PASS` (`2,40s`)**; `self_audit.py` đạt **`100,0/100`**; `0` lỗi CSP/JS/HTTP.
+
+---
+
 ## [v6.9.0] - 2026-12-25 (`2027_01`)
 ### Xử Lý Trọn Bộ P0 & Cải Tiến Hiệu Năng P1 Sau Kiểm Toán Toàn Diện
 - **Bảo mật (S-01, H-01, H-05, H-07):**

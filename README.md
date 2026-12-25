@@ -1,4 +1,4 @@
-# Trang trại T&P — Hệ Thống Quản Lý Trang Trại Thông Minh 5D (v6.9.0)
+# Trang trại T&P — Hệ Thống Quản Lý Trang Trại Thông Minh 5D (v6.10.0)
 
 Ứng dụng web quản lý trang trại cà phê, hồ tiêu, sầu riêng, cau & cây ăn trái xen canh tích hợp bản đồ địa hình 5D (**Three.js**: địa hình Google Maps đất đỏ Bazan, `Đi dạo 5D` Street View, `Tới hàng cây`, **`📍 Ghim cây` tự do**, **khoảng cách hàng/cây, `🧮 Dự trù vật tư` & khấu hao TSCĐ nhiều năm**) theo 27 mốc GPS thực địa (`2.87 ha`, `66` hàng cây: 31 hàng cà già, 16 hàng cà trung, 19 hàng cà nhỏ).
 
