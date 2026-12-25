@@ -19,6 +19,9 @@ import os
 import re
 import secrets
 import sqlite3
+import subprocess
+import sys
+import threading
 import time
 from collections import defaultdict, deque
 from contextlib import contextmanager
@@ -451,6 +454,40 @@ def decrypt_payload_bytes(enc_bytes: bytes, passphrase: str) -> bytes:
     return f.decrypt(token)
 
 
+_auto_pull_lock = threading.Lock()
+_auto_pull_timer: Optional[threading.Timer] = None
+
+
+def _run_local_auto_backup_once() -> None:
+    try:
+        script = BASE_DIR / "scripts" / "auto_backup_watcher.py"
+        if not script.exists():
+            return
+        creationflags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
+        subprocess.Popen(
+            [sys.executable, str(script), "--once", "--keep", "30"],
+            cwd=str(BASE_DIR),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=creationflags,
+        )
+    except Exception as exc:
+        logger.warning("Không thể kích hoạt sao lưu tự động Turso: %s", exc)
+
+
+def schedule_local_auto_backup(delay_sec: float = 6.0) -> None:
+    """Chạy sao lưu Turso -> backups/ ngầm sau mỗi thay đổi dữ liệu (chỉ khi chạy trên máy tính cá nhân)."""
+    if not USE_TURSO or os.environ.get("RENDER"):
+        return
+    global _auto_pull_timer
+    with _auto_pull_lock:
+        if _auto_pull_timer is not None:
+            _auto_pull_timer.cancel()
+        _auto_pull_timer = threading.Timer(delay_sec, _run_local_auto_backup_once)
+        _auto_pull_timer.daemon = True
+        _auto_pull_timer.start()
+
+
 def log_audit_event(
     actor_role: str,
     actor_label: str,
@@ -533,6 +570,10 @@ async def pin_auth_middleware(request: Request, call_next):
     if path.startswith("/api/") and is_write and not getattr(request.state, "audit_logged", False) and path not in {"/api/auth/status", "/api/auth/login", "/api/auth/logout"}:
         label = "AI (chỉ đọc)" if ai_ro else ROLE_LABELS.get(role or "ADMIN", "ADMIN")
         log_audit_event(role or "ADMIN", label, method, path, response.status_code, client_ip, f"{method} {path}")
+
+    # Tự động sao lưu Turso Cloud -> backups/ sau mỗi thay đổi dữ liệu (debounce 6s, chỉ trên PC)
+    if path.startswith("/api/") and is_write and response.status_code < 400 and path not in {"/api/auth/status", "/api/auth/login", "/api/auth/logout"}:
+        schedule_local_auto_backup(delay_sec=6.0)
 
     # Ngăn trình duyệt giữ bản cũ index.html / js / css khi mở lại bằng F5 hoặc shortcut Desktop
     if path == "/" or path.startswith("/api/") or (path.startswith("/static/") and not path.startswith("/static/vendor/") and not path.startswith("/static/assets/")):

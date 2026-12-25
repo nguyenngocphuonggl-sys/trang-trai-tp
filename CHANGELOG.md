@@ -4,6 +4,14 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.10.1] - 2026-12-25 (`2027_01`)
+### Tự Động Sao Lưu Turso Cloud Về Máy Tính Sau Mỗi Thay Đổi Dữ Liệu
+- **Watcher chạy ngầm thông minh ([scripts/auto_backup_watcher.py](scripts/auto_backup_watcher.py)):** Theo dõi dấu vân tay siêu nhẹ trên Turso Cloud mỗi `60` giây (bắt trọn cả thay đổi từ **điện thoại / Render Cloud** lẫn máy tính). Khi có bất kỳ thay đổi mới nào, tự kéo bản sao lưu SQLite vào `backups/turso_backup_YYYYMMDD_HHMMSS.db` + `backups/latest_turso_backup.db`, kiểm tra `PRAGMA integrity_check = ok`, tự dọn giữ `30` bản mới nhất.
+- **Kích hoạt tức thì khi sửa trên máy tính ([app.py](app.py)):** Debounce `6s` chạy ngầm sau mỗi lệnh `POST/PUT/PATCH/DELETE` thành công trên `127.0.0.1:8686` (không chạy trên container Render).
+- **Khởi động ngầm cùng Windows ([cai_tu_dong_sao_luu.bat](cai_tu_dong_sao_luu.bat), [scripts/run_watcher_hidden.vbs](scripts/run_watcher_hidden.vbs)):** Đã đăng ký lịch Task Scheduler **`TrangTraiTP_AutoBackup`** (chạy ẩn không hiện cửa sổ CMD đen).
+
+---
+
 ## [v6.10.0] - 2026-12-25 (`2027_01`)
 ### Hoàn Thiện Đợt P1/P2: Chống Ghi Đè Đồng Thời, Xuất Excel/CSV, So Sánh Nhiều Vụ, CSP & Tối Ưu Mobile
 - **Chống ghi đè đồng thời (`H-04`):** Bổ sung cột `updated_at` trên `expenses`, `harvests`, `plots`, `plot_rows` và kiểm tra `expected_updated_at` khi `PUT` (trả `HTTP 409 Conflict` nếu thiết bị khác vừa sửa trước).
