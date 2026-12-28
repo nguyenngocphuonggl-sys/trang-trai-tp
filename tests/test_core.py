@@ -495,6 +495,88 @@ class TestFarmSecurityAndIntegrity(unittest.TestCase):
         # Cleanup
         self.client.delete(f"/api/inventory/purchases/{pid}")
 
+    def test_14_asset_hold_broken_and_monthly_schedule(self):
+        """Kiểm chứng v6.14.0: trạng thái BROKEN -> REPAIR -> ACTIVE, tiến độ % & lịch khấu hao từng tháng, phân bổ sửa chữa đã/còn lại."""
+        self._login("202768", {"X-Forwarded-For": "203.0.113.131"})
+        # Mua + xuất máy bơm 6.000.000 đ, 60 tháng bắt đầu từ 2026-01
+        pur = self.client.post("/api/inventory/purchases", json={
+            "purchase_date": "2026-01-02",
+            "item_name": "Máy bơm mẫu v614",
+            "item_type": "LONG_TERM_ASSET",
+            "unit": "cái",
+            "quantity": 1,
+            "unit_price_vnd": 6000000,
+            "category": "EQUIPMENT",
+        })
+        self.assertEqual(pur.status_code, 200)
+        pid = pur.json()["id"]
+        iss = self.client.post("/api/inventory/issues", json={
+            "issue_date": "2026-01-05",
+            "item_name": "Máy bơm mẫu v614",
+            "item_type": "LONG_TERM_ASSET",
+            "useful_life_months": 60,
+            "unit": "cái",
+            "quantity": 1,
+            "target_type": "GENERAL",
+        })
+        self.assertEqual(iss.status_code, 200)
+        iid = iss.json()["id"]
+        aid = iss.json()["created_asset_id"]
+
+        # Sau 24 tháng (đến hết 2027-12): đã KH 2.400.000, còn 3.600.000 (36 tháng), 40%
+        bs24 = self.client.get("/api/bootstrap?season=2027&month=2027-12").json()
+        fa = next(x for x in bs24["depreciation_summary"]["items"] if x["id"] == aid)
+        self.assertEqual(fa["asset_status"], "ACTIVE")
+        self.assertEqual(fa["monthly_depreciation_vnd"], 100000.0)
+        self.assertEqual(fa["months_depreciated"], 24)
+        self.assertEqual(fa["months_remaining"], 36)
+        self.assertEqual(fa["depreciated_pct"], 40)
+        self.assertEqual(fa["accumulated_depreciation_vnd"], 2400000.0)
+        self.assertEqual(fa["remaining_value_vnd"], 3600000.0)
+        self.assertEqual(len(fa["monthly_schedule"]), 60)
+        self.assertTrue(any(r["ym"] == "2027-12" and r["is_current"] for r in fa["monthly_schedule"]))
+
+        # Báo hỏng (chờ sửa) -> trạng thái chuyển sang BROKEN
+        hb = self.client.post(f"/api/assets/{aid}/events", json={
+            "event_type": "HOLD_BROKEN",
+            "event_date": "2027-11-10",
+            "quantity_damaged": 1,
+            "reason": "Kẹt cánh bơm",
+        })
+        self.assertEqual(hb.status_code, 200)
+        hb_id = hb.json()["id"]
+        bs_brk = self.client.get("/api/bootstrap?season=2027&month=2027-12").json()
+        fa_brk = next(x for x in bs_brk["depreciation_summary"]["items"] if x["id"] == aid)
+        self.assertEqual(fa_brk["asset_status"], "BROKEN")
+
+        # Sửa chữa 600.000 đ, phân bổ 6 tháng từ 2027-11 -> quay lại ACTIVE; tại 2027-12 (qua 2 tháng): đã phân bổ 200.000, còn 400.000
+        rp = self.client.post(f"/api/assets/{aid}/events", json={
+            "event_type": "REPAIR",
+            "event_date": "2027-11-12",
+            "repair_date": "2027-11-12",
+            "repair_content": "Thay phớt & vòng bi",
+            "repair_cost_vnd": 600000,
+            "allocation_months": 6,
+            "reason": "Hỏng phớt",
+            "note": "Bảo hành 6 tháng",
+        })
+        self.assertEqual(rp.status_code, 200)
+        rp_id = rp.json()["id"]
+        bs_rep = self.client.get("/api/bootstrap?season=2027&month=2027-12").json()
+        fa_rep = next(x for x in bs_rep["depreciation_summary"]["items"] if x["id"] == aid)
+        self.assertEqual(fa_rep["asset_status"], "ACTIVE")
+        self.assertEqual(fa_rep["total_repair_spent_vnd"], 600000.0)
+        rep_item = next(r for r in bs_rep["depreciation_summary"]["repair_items"] if r["id"] == rp_id)
+        self.assertEqual(rep_item["months_amortized"], 2)
+        self.assertEqual(rep_item["accumulated_amortized_vnd"], 200000.0)
+        self.assertEqual(rep_item["remaining_value_vnd"], 400000.0)
+
+        # Cleanup
+        self.client.delete(f"/api/asset-events/{rp_id}")
+        self.client.delete(f"/api/asset-events/{hb_id}")
+        self.client.delete(f"/api/inventory/issues/{iid}")
+        self.client.delete(f"/api/inventory/purchases/{pid}")
+
 
 if __name__ == "__main__":
     unittest.main()

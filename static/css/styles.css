@@ -3244,3 +3244,189 @@ details.norm-accordion[open] .norm-acc-arrow {
     min-width: 230px;
   }
 }
+
+/* ==================== v6.14.0 TÀI SẢN & KHẤU HAO ==================== */
+.asset-kpi-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.asset-kpi-4 .kpi-header,
+.asset-kpi-4 .kpi-sub {
+  font-size: 14px;
+}
+.asset-filter-bar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.asset-search-input {
+  flex: 1 1 220px;
+  min-width: 180px;
+  min-height: 40px;
+  font-size: 14px !important;
+}
+.asset-status-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.asset-pill-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.asset-pill-btn.active {
+  background: var(--tp-accent);
+  border-color: var(--tp-accent);
+  color: #ffffff;
+}
+.asset-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+.asset-status-badge.ACTIVE {
+  background: var(--tp-accent-soft);
+  color: var(--tp-accent);
+  border-color: var(--tp-accent-border);
+}
+.asset-status-badge.BROKEN {
+  background: var(--tp-warn-bg);
+  color: var(--tp-warn);
+  border-color: var(--tp-warn-border);
+}
+.asset-status-badge.DONE {
+  background: rgba(148, 163, 184, 0.2);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+.asset-status-badge.DISPOSED {
+  background: var(--tp-danger-bg);
+  color: var(--tp-danger);
+  border-color: var(--tp-danger-border);
+}
+.asset-prog-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 5px;
+}
+.asset-prog-track {
+  width: 84px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.28);
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+.asset-prog-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--tp-accent);
+}
+.asset-prog-fill.BROKEN { background: var(--tp-warn); }
+.asset-prog-fill.DISPOSED { background: var(--tp-danger); }
+.asset-prog-fill.DONE { background: #64748b; }
+.asset-prog-pct {
+  font-size: 14px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  min-width: 36px;
+  text-align: right;
+}
+.asset-mobile-cards {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+.asset-m-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--bg-card);
+  cursor: pointer;
+}
+.asset-m-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.asset-m-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.asset-m-grid .k { color: var(--text-dim); }
+.asset-m-grid .v { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.asset-m-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.asset-m-actions .btn { flex: 1; min-height: 40px; }
+
+.cost-drawer-panel.wide {
+  max-width: 660px;
+}
+.drawer-subtabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 2px solid var(--border-subtle);
+  margin-bottom: 12px;
+}
+.drawer-subtab {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  background: transparent;
+  color: var(--text-dim);
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.drawer-subtab.active {
+  color: var(--tp-accent);
+  border-bottom-color: var(--tp-accent);
+}
+tr.sched-cur td {
+  background: var(--tp-accent-soft) !important;
+  font-weight: 700;
+}
+tr.sched-stopped td {
+  color: var(--text-dim);
+  opacity: 0.7;
+}
+@media (max-width: 900px) {
+  .asset-kpi-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .asset-desktop-wrap {
+    display: none;
+  }
+  .asset-mobile-cards {
+    display: flex;
+  }
+  .cost-drawer-panel.wide {
+    max-width: 100%;
+  }
+}

@@ -342,6 +342,9 @@ def compute_fixed_assets_schedule(
         fa_loss_period = 0.0
         fa_gain_period = 0.0
         fa_repair_period = 0.0
+        total_repair_spent_vnd = 0.0
+        latest_hold_broken_key = ""
+        latest_repair_key = ""
         sc = fa.get("target_scope") if fa.get("target_scope") in depreciation_by_scope else "WHOLE_FARM"
 
         for ev in evs:
@@ -349,6 +352,7 @@ def compute_fixed_assets_schedule(
             ev_date = str(ev.get("event_date") or "")
             ev_ym = ev_date[:7] if len(ev_date) >= 7 else f"{ev.get('season', start_yr)}-01"
             ev_yr = int(ev_ym[:4]) if ev_ym[:4].isdigit() else start_yr
+            ev_sort_key = f"{ev_date}|{ev.get('created_at') or ''}|{ev.get('id') or ''}"
             in_period = (ev_ym == filter_ym) if is_month_view else (target_year is None or ev_yr == target_year)
 
             if ev.get("event_type") == "DAMAGE":
@@ -374,8 +378,17 @@ def compute_fixed_assets_schedule(
                     damage_loss_by_scope[sc] += loss_v
                     total_damage_loss_vnd += loss_v
                     disposal_gain_total += gain_v
+            elif ev.get("event_type") == "HOLD_BROKEN":
+                ev_copy["loss_vnd"] = 0.0
+                ev_copy["gain_vnd"] = 0.0
+                if ev_sort_key >= latest_hold_broken_key:
+                    latest_hold_broken_key = ev_sort_key
             else:
                 rep_cost = max(0.0, float(ev.get("repair_cost_vnd") or 0))
+                total_repair_spent_vnd += rep_cost
+                rep_sort_key = f"{str(ev.get('repair_date') or ev_date)}|{ev.get('created_at') or ''}|{ev.get('id') or ''}"
+                if rep_sort_key >= latest_repair_key:
+                    latest_repair_key = rep_sort_key
                 alloc_m = max(1, int(ev.get("allocation_months") or 1))
                 rep_date = str(ev.get("repair_date") or ev_date or "")
                 rep_start_ym = rep_date[:7] if len(rep_date) >= 7 and rep_date[4] == "-" else ev_ym
@@ -507,9 +520,53 @@ def compute_fixed_assets_schedule(
         )
         years_elapsed = max(0, min(life, (cutoff_m_int // 12) - start_yr + 1)) if cutoff_m_int >= start_ym_int else 0
 
+        # Trạng thái hiển thị: DISPOSED | BROKEN | DONE | ACTIVE
+        active_qty_now = max(0.0, orig_qty - damaged_qty_total)
+        if active_qty_now <= 1e-9:
+            asset_status = "DISPOSED"
+            months_remaining = 0
+        elif latest_hold_broken_key and latest_hold_broken_key > latest_repair_key:
+            asset_status = "BROKEN"
+            months_remaining = max(0, total_months - months_up_to_cutoff)
+        elif months_up_to_cutoff >= total_months:
+            asset_status = "DONE"
+            months_remaining = 0
+        else:
+            asset_status = "ACTIVE"
+            months_remaining = max(0, total_months - months_up_to_cutoff)
+        depreciated_pct = int(min(100, round((months_up_to_cutoff / total_months) * 100))) if total_months > 0 else 0
+
+        # Lịch khấu hao từng tháng (tối đa 120 tháng để nhẹ payload)
+        monthly_schedule = []
+        running_acc = 0.0
+        sched_len = min(total_months, 120)
+        ref_ym = filter_ym if is_month_view else _int_to_ym(cutoff_m_int)
+        for idx_m in range(sched_len):
+            mi = start_ym_int + idx_m
+            ym_s = _int_to_ym(mi)
+            act_u_m = active_units_in_month(ym_s)
+            ch_m = round(act_u_m * monthly_dep_per_unit, 0)
+            running_acc = min(orig_cost - salvage, running_acc + ch_m)
+            rem_m = 0.0 if act_u_m <= 1e-9 else round(max(act_u_m * per_unit_salvage, act_u_m * (per_unit_orig - monthly_dep_per_unit * (idx_m + 1))), 0)
+            monthly_schedule.append({
+                "index": idx_m + 1,
+                "ym": ym_s,
+                "charge_vnd": ch_m,
+                "accumulated_vnd": round(running_acc, 0),
+                "remaining_vnd": rem_m,
+                "stopped": act_u_m <= 1e-9,
+                "is_current": ym_s == ref_ym,
+            })
+
         fa["orig_quantity"] = orig_qty
         fa["damaged_quantity"] = round(damaged_qty_total, 4)
-        fa["active_quantity"] = round(max(0.0, orig_qty - damaged_qty_total), 4)
+        fa["active_quantity"] = round(active_qty_now, 4)
+        fa["asset_status"] = asset_status
+        fa["months_depreciated"] = months_up_to_cutoff
+        fa["months_remaining"] = months_remaining
+        fa["depreciated_pct"] = depreciated_pct
+        fa["total_repair_spent_vnd"] = round(total_repair_spent_vnd, 0)
+        fa["monthly_schedule"] = monthly_schedule
         fa["annual_depreciation_vnd"] = annual_dep_initial if damaged_qty_total == 0 else round(max(0.0, orig_qty - damaged_qty_total) * monthly_dep_per_unit * 12, 0)
         fa["monthly_depreciation_vnd"] = round(max(0.0, orig_qty - damaged_qty_total) * monthly_dep_per_unit, 0)
         fa["depreciation_start_year"] = start_yr

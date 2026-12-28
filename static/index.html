@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=6.13.0" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=6.14.0" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -76,7 +76,7 @@
 
       <div class="sidebar-footer">
         <button class="version-pill-btn" id="btn-sidebar-version" title="Xem lịch sử phiên bản & bản sao lưu">
-          <span>🔖 <strong id="sidebar-version-label">v6.13.0</strong></span>
+          <span>🔖 <strong id="sidebar-version-label">v6.14.0</strong></span>
           <span id="sidebar-version-sub" style="font-size:10.5px;opacity:0.8;">Bản mới nhất</span>
         </button>
       </div>
@@ -433,38 +433,79 @@
             </div>
           </div>
 
-          <!-- Tab 3: TÀI SẢN & KHẤU HAO (Tài sản cố định • Lịch sử báo hỏng/sửa • Chi phí dùng ngay) -->
+          <!-- Tab 3: TÀI SẢN & KHẤU HAO (v6.14.0: 4 thẻ, tiến độ %, tìm/lọc, 2 nút Sửa chữa/Báo hỏng, lịch từng tháng) -->
           <div id="sub-expenses" class="cost-subpanel" style="display:none;">
+            <!-- 4 thẻ tổng hợp đầu tab -->
+            <div class="kpi-grid asset-kpi-4" id="assets-kpi-grid" style="margin-bottom:16px;">
+              <div class="kpi-card">
+                <div class="kpi-header"><span>Tổng nguyên giá</span></div>
+                <div class="kpi-value kpi-num-right" id="akpi-orig">0 ₫</div>
+                <div class="kpi-sub kpi-sub-right" id="akpi-orig-sub">0 tài sản</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-header"><span>Đã khấu hao</span></div>
+                <div class="kpi-value kpi-num-right" id="akpi-acc">0 ₫</div>
+                <div class="kpi-sub kpi-sub-right" id="akpi-acc-sub">Lũy kế đến kỳ xem</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-header"><span>Giá trị còn lại</span></div>
+                <div class="kpi-value emerald kpi-num-right" id="akpi-rem">0 ₫</div>
+                <div class="kpi-sub kpi-sub-right">Đang tiếp tục khấu hao</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-header"><span>Khấu hao tháng này</span></div>
+                <div class="kpi-value emerald kpi-num-right" id="akpi-month">0 ₫</div>
+                <div class="kpi-sub kpi-sub-right" id="akpi-month-sub">Tài sản + sửa chữa</div>
+              </div>
+            </div>
+
+            <!-- Danh sách tài sản cố định -->
             <div class="panel-card cost-panel-clean" id="depreciation-card" style="margin-bottom:16px;">
               <div class="section-header" style="flex-wrap:wrap;gap:8px;">
                 <div>
-                  <h2>Tài sản cố định &amp; khấu hao</h2>
-                  <p class="cost-desc">Khấu hao đường thẳng theo từng tháng. Bấm vào dòng để xem chi tiết, báo hỏng thanh lý hoặc ghi sửa chữa.</p>
+                  <h2>Danh sách tài sản cố định</h2>
+                  <p class="cost-desc">Mỗi tài sản một dòng, kèm thanh tiến độ % đã khấu hao. Bấm vào dòng để xem lịch khấu hao từng tháng &amp; lịch sử sửa chữa.</p>
                 </div>
-                <span id="depreciation-total-pill" class="cost-pill-primary">Khấu hao vụ này: 0 ₫</span>
+                <span id="depreciation-total-pill" class="cost-pill-primary">Khấu hao kỳ này: 0 ₫</span>
               </div>
-              <div class="data-table-wrap">
+
+              <div class="asset-filter-bar">
+                <input type="search" id="asset-search-input" class="form-control asset-search-input" placeholder="Tìm theo tên tài sản..." />
+                <div class="asset-status-pills" id="asset-status-filter">
+                  <button type="button" class="asset-pill-btn active" data-ast-st="ALL">Tất cả</button>
+                  <button type="button" class="asset-pill-btn" data-ast-st="ACTIVE">Đang dùng</button>
+                  <button type="button" class="asset-pill-btn" data-ast-st="BROKEN">Đang hỏng</button>
+                  <button type="button" class="asset-pill-btn" data-ast-st="DONE">Đã khấu hao hết</button>
+                  <button type="button" class="asset-pill-btn" data-ast-st="DISPOSED">Đã thanh lý</button>
+                </div>
+              </div>
+
+              <div class="data-table-wrap asset-desktop-wrap">
                 <table class="data-table cost-table-clean">
                   <thead>
                     <tr>
-                      <th>Tài sản</th>
-                      <th class="col-hide-sm">SL dùng / gốc</th>
-                      <th class="num-col col-hide-sm">Phân bổ kỳ</th>
-                      <th class="num-col">Còn lại (₫)</th>
+                      <th>Tên tài sản</th>
+                      <th>Ngày bắt đầu</th>
+                      <th class="num-col">Thời gian</th>
+                      <th class="num-col">Mỗi tháng</th>
+                      <th class="num-col">Đã khấu hao</th>
+                      <th class="num-col">Còn lại</th>
+                      <th>Trạng thái</th>
                       <th class="num-col">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody id="depreciation-tbody"></tbody>
                 </table>
               </div>
+              <div class="asset-mobile-cards" id="depreciation-mobile-list"></div>
             </div>
 
-            <!-- Mục riêng: Khấu hao sửa chữa máy móc thiết bị (v6.13.0) -->
+            <!-- Mục riêng: Khấu hao sửa chữa máy móc thiết bị -->
             <div class="panel-card cost-panel-clean" id="repair-amort-card" style="margin-bottom:16px;">
               <div class="section-header" style="flex-wrap:wrap;gap:8px;">
                 <div>
                   <h2>Khấu hao sửa chữa máy móc thiết bị</h2>
-                  <p class="cost-desc">Các khoản sửa chữa tài sản được phân bổ riêng, gắn với tài sản được sửa. Tài sản gốc vẫn khấu hao như cũ.</p>
+                  <p class="cost-desc">Các khoản sửa chữa được ghi riêng và phân bổ theo số tháng. Tài sản gốc vẫn khấu hao như cũ.</p>
                 </div>
                 <span id="repair-amort-total-pill" class="cost-pill-primary">Phân bổ kỳ này: 0 ₫</span>
               </div>
@@ -473,15 +514,17 @@
                   <thead>
                     <tr>
                       <th>Tài sản &amp; nội dung sửa</th>
-                      <th class="col-hide-sm">Ngày / Kỳ</th>
-                      <th class="num-col col-hide-sm">Phân bổ kỳ</th>
+                      <th class="col-hide-sm">Ngày sửa</th>
+                      <th class="num-col col-hide-sm">Số tiền</th>
+                      <th class="num-col col-hide-sm">Mỗi tháng</th>
+                      <th class="num-col">Đã phân bổ</th>
                       <th class="num-col">Còn lại (₫)</th>
                     </tr>
                   </thead>
                   <tbody id="repair-amort-tbody"></tbody>
                 </table>
               </div>
-              <p class="cost-row-hint">Bấm vào dòng để xem tổng tiền sửa, mức phân bổ mỗi tháng và thời gian còn lại.</p>
+              <p class="cost-row-hint">Bấm vào dòng để xem chi tiết ngày sửa, mức phân bổ mỗi tháng và lịch sử tài sản.</p>
             </div>
 
             <div class="panel-card cost-panel-clean" style="margin-bottom:16px;">
@@ -1826,12 +1869,17 @@
           <div class="form-group">
             <label>Chọn cách xử lý *</label>
             <div class="cost-segmented" style="width:100%;" id="ae-action-toggle">
-              <button type="button" class="active" style="flex:1;" data-ae-choice="REPAIR">a) Sửa để dùng tiếp</button>
-              <button type="button" style="flex:1;" data-ae-choice="DAMAGE">b) Thanh lý</button>
+              <button type="button" class="active" style="flex:1;" data-ae-choice="HOLD_BROKEN">Đang hỏng (chờ sửa)</button>
+              <button type="button" style="flex:1;" data-ae-choice="REPAIR">Sửa dùng tiếp</button>
+              <button type="button" style="flex:1;" data-ae-choice="DAMAGE">Thanh lý</button>
             </div>
           </div>
 
-          <div id="ae-repair-fields">
+          <div id="ae-hold-broken-note" style="font-size:14px;color:var(--tp-warn);background:var(--tp-warn-bg);border:1px solid var(--tp-warn-border);border-radius:8px;padding:10px 12px;">
+            Tài sản sẽ chuyển sang trạng thái <strong>Đang hỏng</strong> (chờ sửa). Bạn có thể bấm nút <strong>Sửa chữa</strong> sau khi sửa xong để đưa tài sản trở lại <strong>Đang dùng</strong>.
+          </div>
+
+          <div id="ae-repair-fields" style="display:none;">
             <div class="form-row">
               <div class="form-group">
                 <label>Ngày sửa *</label>
@@ -1841,7 +1889,7 @@
                 </div>
               </div>
               <div class="form-group">
-                <label>Số tháng phân bổ *</label>
+                <label>Số tháng phân bổ (mặc định 1) *</label>
                 <input type="number" step="1" min="1" id="ae-alloc-months" class="form-control" value="1" />
               </div>
             </div>
@@ -1852,6 +1900,10 @@
             <div class="form-group">
               <label>Số tiền sửa chữa (VNĐ) *</label>
               <input type="text" inputmode="numeric" data-money-input="1" id="ae-repair-cost" class="form-control" value="0" />
+            </div>
+            <div class="form-group">
+              <label>Ghi chú</label>
+              <input type="text" id="ae-repair-note" class="form-control" placeholder="Tùy chọn..." />
             </div>
             <div id="ae-repair-preview" style="font-size:14px;color:var(--text-dim);margin-top:4px;"></div>
           </div>
@@ -2074,6 +2126,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=6.13.0"></script>
+  <script type="module" src="/static/js/app.js?v=6.14.0"></script>
 </body>
 </html>

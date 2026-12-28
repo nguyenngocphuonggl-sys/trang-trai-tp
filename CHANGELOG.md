@@ -4,6 +4,18 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.14.0] - 2026-12-28 (`2027_01`)
+### Cải Tiến Tab "Tài Sản & Khấu Hao" (4 Thẻ KPI, Tiến Độ %, Tìm/Lọc, 2 Nút Sửa Chữa / Báo Hỏng & Lịch Từng Tháng)
+- **4 thẻ tổng hợp đầu tab ([index.html](static/index.html), [app.js](static/js/app.js), [styles.css](static/css/styles.css)):** `Tổng nguyên giá`, `Đã khấu hao`, `Giá trị còn lại`, `Khấu hao tháng này` (tách `TS + SC`).
+- **Danh sách tài sản 1 dòng/tài sản + tìm kiếm/lọc & thẻ Mobile:**
+  - Cột `Tên`, `Ngày bắt đầu`, `Thời gian (tháng)`, `Mỗi tháng`, `Đã khấu hao` (số tiền + số tháng + thanh tiến độ `%`), `Còn lại` (số tiền + số tháng), `Trạng thái` (`Đang dùng` / `Đang hỏng` / `Đã khấu hao hết` / `Đã thanh lý`), `Thao tác` (**2 nút rõ ràng: `Sửa chữa` và `Báo hỏng`**).
+  - Ô tìm kiếm theo tên tài sản + bộ lọc trạng thái dạng nút pill + giao diện thẻ riêng trên điện thoại (`<= 900px`).
+- **Drawer chi tiết tài sản mở rộng (`openAssetDetailDrawer`):** 8 thông tin chính + `Tổng đã sửa`, gồm 2 tab con **`Khấu hao từng tháng`** (`Tháng`, `Số trích`, `Lũy kế`, `Còn lại`, làm nổi bật kỳ đang xem & làm mờ tháng đã dừng) và **`Hỏng & sửa chữa`** (banner tổng chi phí đã sửa + lịch sử sửa chữa + lịch sử báo hỏng/thanh lý).
+- **Báo hỏng 3 lựa chọn & Khấu hao sửa chữa MMTB ([accounting_engine.py](accounting_engine.py), [app.py](app.py)):** Bổ sung `HOLD_BROKEN` (`Đang hỏng (chờ sửa)`) bên cạnh `REPAIR` (`Sửa dùng tiếp`, có ô `Ghi chú` & xem trước `Số tiền ÷ Số tháng`) và `DAMAGE` (`Thanh lý`). Bảng `Khấu hao sửa chữa máy móc thiết bị` hiển thị rõ **`Đã phân bổ`** & **`Còn lại`**.
+- **Kiểm thử:** Bổ sung `test_14_asset_hold_broken_and_monthly_schedule` kiểm chứng chính xác mẫu **máy bơm `6.000.000 ₫` / `60 tháng` (đã KH `24 tháng` = `2.400.000 ₫`, còn `3.600.000 ₫` / `36 tháng`, `40%`)**, chuyển `ACTIVE → BROKEN → ACTIVE`, và **sửa `600.000 ₫` / `6 tháng` sau `2 tháng` (đã phân bổ `200.000 ₫`, còn `400.000 ₫`)**.
+
+---
+
 ## [v6.13.0] - 2026-12-28 (`2027_01`)
 ### Phân Loại Tài Sản Dùng Lâu Khi Xuất Kho, Báo Hỏng 2 Hướng & Khấu Hao Sửa Chữa MMTB
 - **Kho vật tư ([accounting_engine.py](accounting_engine.py), [app.py](app.py), [index.html](static/index.html), [app.js](static/js/app.js)):**

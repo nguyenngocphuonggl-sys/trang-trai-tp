@@ -77,7 +77,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
-APP_VERSION = "6.13.0"
+APP_VERSION = "6.14.0"
 logger = logging.getLogger("tp_farm")
 if not logger.handlers:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -604,7 +604,7 @@ async def pin_auth_middleware(request: Request, call_next):
     if is_https_request(request):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6", "6.6.1", "6.6.2", "6.7", "6.8", "6.8.1", "6.9", "6.9.0", "6.10", "6.10.0", "6.10.1", "6.10.2", "6.11", "6.11.0", "6.11.1", "6.11.2", "6.12", "6.12.0", "6.13", "6.13.0"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6", "6.6.1", "6.6.2", "6.7", "6.8", "6.8.1", "6.9", "6.9.0", "6.10", "6.10.0", "6.10.1", "6.10.2", "6.11", "6.11.0", "6.11.1", "6.11.2", "6.12", "6.12.0", "6.13", "6.13.0", "6.14", "6.14.0"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -3512,8 +3512,8 @@ def api_delete_issue(issue_id: str, request: Request):
 @app.post("/api/assets/{asset_id}/events")
 def api_create_asset_event(asset_id: str, payload: AssetEventCreate, request: Request):
     ev_type = (payload.event_type or "").upper().strip()
-    if ev_type not in {"DAMAGE", "REPAIR"}:
-        raise HTTPException(status_code=400, detail="Loại sự kiện phải là DAMAGE (Báo hỏng) hoặc REPAIR (Sửa chữa dùng tiếp).")
+    if ev_type not in {"DAMAGE", "REPAIR", "HOLD_BROKEN"}:
+        raise HTTPException(status_code=400, detail="Loại sự kiện phải là DAMAGE (Thanh lý), REPAIR (Sửa chữa dùng tiếp) hoặc HOLD_BROKEN (Đang hỏng chờ sửa).")
     season = payload.event_date[:4] if len(payload.event_date) >= 4 else str(datetime.now().year)
     ev_id = make_unique_id("AEV")
     now_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -3539,6 +3539,10 @@ def api_create_asset_event(asset_id: str, payload: AssetEventCreate, request: Re
             if already_dmg + dq > orig_qty + 1e-9:
                 raise HTTPException(status_code=400, detail=f"Số lượng hỏng vượt quá số lượng đang sử dụng (còn lại {round(orig_qty - already_dmg, 4):g}).")
             rec_amt = ensure_finite_non_negative(payload.recovery_amount_vnd, "Tiền thanh lý / bồi thường")
+        elif ev_type == "HOLD_BROKEN":
+            dq = ensure_finite_non_negative(payload.quantity_damaged, "Số lượng hỏng")
+            if dq <= 0:
+                dq = 1.0
         else:
             rep_cost = ensure_finite_non_negative(payload.repair_cost_vnd, "Chi phí sửa chữa")
             if rep_cost <= 0:
@@ -3576,6 +3580,8 @@ def api_create_asset_event(asset_id: str, payload: AssetEventCreate, request: Re
             + (f"Lỗ ghi chi phí tháng {payload.event_date[:7]}: {int(loss_v):,} ₫" if loss_v > 0 else (f"Thu nhập khác tháng {payload.event_date[:7]}: {int(gain_v):,} ₫" if gain_v > 0 else "Hòa vốn (0 ₫)"))
             + ". Ngừng khấu hao phần đã thanh lý từ tháng sau."
         ).replace(",", ".")
+    elif ev_type == "HOLD_BROKEN":
+        summary_msg = f"Đã báo hỏng '{asset_d['item_name']}' (trạng thái: Đang hỏng — chờ sửa chữa hoặc thanh lý)."
     else:
         m_fmt = f"{int(round(rep_cost / alloc_m)):,}".replace(",", ".")
         summary_msg = f"Đã ghi sửa chữa '{asset_d['item_name']}': {int(rep_cost):,} ₫ phân bổ {alloc_m} tháng ({m_fmt} ₫/tháng từ {rep_date[:7]}). Tài sản trở lại Đang dùng & khấu hao như cũ.".replace(",", ".")
