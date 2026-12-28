@@ -4,6 +4,13 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.11.2] - 2026-12-28 (`2027_01`)
+### Bố Trí Trụ Tiêu Xen Canh Chính Giữa 2 Hàng Cà Phê (Quincunx)
+- **Điều chỉnh thuật toán xếp trụ tiêu ([farm3d.js](static/js/farm3d.js)):** Tính lưới cây cà phê **trước** (giữ nguyên **100%** các hàng cà, không xóa/bỏ gốc cà quanh trụ tiêu), gom các hàng cà phê thực tế thành từng khe giữa 2 hàng liền kề, rồi đặt trụ tiêu tại **chính giữa khe 2 hàng cà phê & so le giữa 2 gốc cà liền kề** (kiểu xen canh *quincunx*).
+- **Tối ưu tỉ lệ trụ tiêu:** Thu gọn nhẹ bán kính tán trụ tiêu 3D (`0.76–0.92m`) & chấm đỏ 2.5D để nhìn rõ cả 2 hàng cà phê nằm gọn hai bên mỗi trụ tiêu; expose `pepperLayoutMode: "INTERCROP_BETWEEN_ROWS"`.
+
+---
+
 ## [v6.11.1] - 2026-12-28 (`2027_01`)
 ### Hiển Thị Đầy Đủ Cây Tiêu (`pepper_count`) Từ `plot_rows` Lên Bản Đồ 3D/2.5D
 - **Khắc phục lỗi thêm cây tiêu nhưng bản đồ chưa thể hiện ([farm3d.js](static/js/farm3d.js)):** Bổ sung `computePepperPositionsForPlot()` và `buildPlotPepperTrees3D()` đọc trực tiếp `plot.plot_rows` (`pepper_count > 0`), dựng trụ tiêu cao `4.3m` có giàn lá xanh, 6 chùm tiêu đỏ nổi bật và vòng tròn đỏ định vị dưới gốc tại đúng từng hàng (`LOT-CF-NHO`: `5` trụ tiêu ở hàng 1–5; `LOT-CF-GIA`: `6` trụ tiêu ở hàng 3, 7, 11 → tổng `11` trụ khớp KPI).
