@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.11.2';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.12.0';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -320,7 +320,7 @@ const CROP_TYPE_LABELS = {
 const TAB_TITLES = {
   'tab-overview': 'Trang trại T&P',
   'tab-plots': 'Trang trại T&P — Khu Cà Phê & Hàng Cây',
-  'tab-care': 'Trang trại T&P — Chi Phí Mua Vào, Nhật Ký & Kho',
+  'tab-care': 'Trang trại T&P — Chi phí',
   'tab-harvest': 'Trang trại T&P — Thu Hoạch & Bảng Lãi / Lỗ',
   'tab-pests': 'Trang trại T&P — Cảnh Báo Sâu Bệnh',
   'tab-categories': 'Trang trại T&P — Danh Mục Chi Phí, Doanh Thu & Đơn Vị',
@@ -381,13 +381,14 @@ const state = {
   season: '2027',
   month: 'ALL',
   activeTab: 'tab-overview',
-  costSubTab: 'sub-ledger',
+  costSubTab: 'sub-overview',
+  invView: 'ledger',
   ledgerPeriod: 'MONTH',
   expenseScopeFilter: 'ALL',
   carePlotFilter: 'ALL',
   estPlotFilter: 'ALL',
   estCropFilter: 'ALL',
-  estViewMode: 'all',
+  estViewMode: 'summary',
   estNorms: { ...DEFAULT_EST_NORMS },
   estNormsLoaded: false,
   selectedPlotId: null,
@@ -432,7 +433,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.11.2' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.12.0' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -497,7 +498,7 @@ function switchTab(tabId) {
 
 function switchCostSubTab(subId) {
   state.costSubTab = subId;
-  ['sub-ledger', 'sub-expenses', 'sub-carelogs', 'sub-supplies', 'sub-estimate'].forEach(id => {
+  ['sub-overview', 'sub-ledger', 'sub-expenses', 'sub-carelogs', 'sub-estimate'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = id === subId ? '' : 'none';
   });
@@ -505,6 +506,41 @@ function switchCostSubTab(subId) {
     btn.classList.toggle('active', btn.dataset.costSubtab === subId);
   });
   if (subId === 'sub-estimate' && state.data) renderMaterialEstimateTab();
+}
+
+function switchInventoryView(view) {
+  state.invView = view;
+  ['ledger', 'purchases', 'issues', 'alerts'].forEach(v => {
+    const el = document.getElementById(`inv-view-${v}`);
+    if (el) el.style.display = v === view ? '' : 'none';
+  });
+  document.querySelectorAll('#inv-sub-toggle [data-inv-view]').forEach(b => {
+    b.classList.toggle('active', b.dataset.invView === view);
+  });
+  const pWrap = document.getElementById('inv-period-wrap');
+  if (pWrap) pWrap.style.display = view === 'ledger' ? 'flex' : 'none';
+}
+
+function openCostDrawer(title, pairs, note = '', extraFooterHtml = '') {
+  const ov = document.getElementById('cost-detail-drawer');
+  if (!ov) return;
+  document.getElementById('cost-drawer-title').textContent = title;
+  const body = document.getElementById('cost-drawer-body');
+  if (body) {
+    body.innerHTML =
+      `<div class="cost-drawer-kv">${pairs.map(([k, v]) => `<div class="k">${escapeHtml(k)}</div><div class="v">${escapeHtml(String(v ?? '—'))}</div>`).join('')}</div>` +
+      (note ? `<div class="cost-callout-note" style="margin:0;">${escapeHtml(note)}</div>` : '');
+  }
+  const footer = document.getElementById('cost-drawer-footer');
+  if (footer) {
+    footer.innerHTML = `${extraFooterHtml}<button type="button" class="btn btn-secondary" id="btn-cost-drawer-ok">Đóng</button>`;
+    document.getElementById('btn-cost-drawer-ok')?.addEventListener('click', closeCostDrawer);
+  }
+  ov.classList.add('open');
+}
+
+function closeCostDrawer() {
+  document.getElementById('cost-detail-drawer')?.classList.remove('open');
 }
 
 async function loadBootstrapData(preserveSelection = true) {
@@ -559,11 +595,11 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.11.2'}`;
+  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.12.0'}`;
   const pondBadge = document.getElementById('kpi-pond-area-badge');
   if (pondBadge && state.data?.pond_areas) {
     const pa = state.data.pond_areas;
-    pondBadge.textContent = `💧 Ao 1: ${pa.pond_1.width_m}×${pa.pond_1.length_m}m = ${pa.pond_1.area_m2} m² • Ao 2: ${pa.pond_2.width_m}×${pa.pond_2.length_m}m = ${pa.pond_2.area_m2} m² • Tổng: ${pa.total_m2} m²`;
+    pondBadge.textContent = `Ao 1: ${pa.pond_1.width_m}×${pa.pond_1.length_m}m = ${pa.pond_1.area_m2} m² • Ao 2: ${pa.pond_2.width_m}×${pa.pond_2.length_m}m = ${pa.pond_2.area_m2} m² • Tổng: ${pa.total_m2} m²`;
   }
   if (verSub) verSub.textContent = `${snapshots.length} bản lưu`;
   const catBadge = document.getElementById('badge-categories-count');
@@ -575,18 +611,21 @@ function renderKpisAndBadges() {
 
   const stockBadge = document.getElementById('badge-low-stock');
   const subtabStockBadge = document.getElementById('badge-subtab-low-stock');
+  const invAlertTag = document.getElementById('inv-alerts-count-tag');
   if (kpis.low_stock_supplies > 0) {
     stockBadge.style.display = '';
-    stockBadge.className = 'nav-badge danger';
+    stockBadge.className = 'nav-badge warn-badge';
     stockBadge.textContent = `${kpis.low_stock_supplies} sắp hết`;
-    stockBadge.title = 'Bấm để mở ngay Kho vật tư sắp hết';
+    stockBadge.title = 'Bấm để mở ngay Kho vật tư → Mức cảnh báo';
     if (subtabStockBadge) {
       subtabStockBadge.style.display = '';
-      subtabStockBadge.textContent = `${kpis.low_stock_supplies} sắp hết`;
+      subtabStockBadge.textContent = String(kpis.low_stock_supplies);
     }
+    if (invAlertTag) invAlertTag.textContent = `(${kpis.low_stock_supplies})`;
   } else {
     stockBadge.style.display = 'none';
     if (subtabStockBadge) subtabStockBadge.style.display = 'none';
+    if (invAlertTag) invAlertTag.textContent = '';
   }
 
   document.getElementById('kpi-area-trees').textContent = `${kpis.farm_total_area_ha} ha (${fmtNum(kpis.total_trees)} cây)`;
@@ -607,13 +646,13 @@ function renderKpisAndBadges() {
   document.getElementById('kpi-cost').textContent = fmtVnd(kpis.season_cost_vnd);
   document.getElementById('kpi-cost-sub').textContent =
     (pnl_summary.depreciation_cost_vnd || 0) > 0
-      ? `TX: ${fmtVnd(pnl_summary.operating_expenses_vnd || 0)} • KH: ${fmtVnd(pnl_summary.depreciation_cost_vnd)} • NK: ${fmtVnd(pnl_summary.total_care_logs_cost_vnd)}`
-      : `Mua vào: ${fmtVnd(pnl_summary.total_expenses_vnd)} • Nhật ký: ${fmtVnd(pnl_summary.total_care_logs_cost_vnd)}`;
+      ? `TX: ${fmtVnd(pnl_summary.operating_expenses_vnd || 0)} • KH: ${fmtVnd(pnl_summary.depreciation_cost_vnd)}`
+      : `Xuất dùng + CP trực tiếp + Nhật ký`;
 
   const profitEl = document.getElementById('kpi-profit');
   const isProfit = pnl_summary.is_profit;
   profitEl.textContent = (pnl_summary.net_profit_vnd > 0 ? '+' : '') + fmtVnd(pnl_summary.net_profit_vnd);
-  profitEl.className = `kpi-value ${isProfit ? 'emerald' : 'danger'}`;
+  profitEl.className = `kpi-value kpi-num-right ${isProfit ? 'emerald' : 'danger'}`;
   document.getElementById('kpi-margin-sub').textContent =
     `${isProfit ? 'LÃI RÒNG' : 'LỖ RÒNG'} ${pnl_summary.margin_percent}% (Vụ ${state.season === 'ALL' ? 'từ 2027' : state.season})`;
 
@@ -927,93 +966,172 @@ function renderCostTab() {
   const es = state.data.expense_summary || {};
   const pnl = state.data.pnl_summary || {};
   const dep = state.data.depreciation_summary || { items: [], total_allocated_season_vnd: 0, total_original_cost_vnd: 0, total_remaining_value_vnd: 0 };
-  const revCats = state.data.revenue_categories || [];
+  const led = state.data.inventory_ledger || { total_stock_value_vnd: 0 };
+  const totalCost = Number(pnl.total_all_cost_vnd || 0);
+
+  // Tab 1: TỔNG QUAN (4 nhóm: Cà phê, Hồ tiêu, Sầu riêng, Dùng chung)
+  const overviewPill = document.getElementById('cost-overview-total-pill');
+  if (overviewPill) overviewPill.textContent = `Tổng: ${fmtVnd(totalCost)}`;
+
+  // Tính chi tiết tách 3 khu cà phê + cà phê chung
+  const coffeeSub = { SHARED: 0, 'LOT-CF-GIA': 0, 'LOT-CF-TRUNG': 0, 'LOT-CF-NHO': 0 };
+  const addCoffeePart = (plotId, amt) => {
+    const v = Number(amt || 0);
+    if (plotId && Object.prototype.hasOwnProperty.call(coffeeSub, plotId)) coffeeSub[plotId] += v;
+    else coffeeSub.SHARED += v;
+  };
+  (state.data.material_issues || []).forEach(i => {
+    const tt = String(i.target_type || '').toUpperCase();
+    if (tt === 'PLOT') addCoffeePart(i.target_ref, i.total_cost_vnd);
+    else if (tt === 'CROP' && i.target_ref === 'COFFEE') addCoffeePart('SHARED', i.total_cost_vnd);
+  });
+  (state.data.expenses || []).forEach(e => {
+    if (Number(e.migrated_to_inventory || 0) === 1 || Number(e.is_fixed_asset || 0) === 1) return;
+    if (e.target_scope === 'COFFEE') addCoffeePart(e.plot_id, e.total_amount_vnd);
+  });
+  (state.data.care_logs || []).forEach(c => {
+    if (!c.target_scope || c.target_scope === 'COFFEE') addCoffeePart(c.plot_id, c.total_cost_vnd);
+  });
+
+  const scopeGroups = [
+    { key: 'COFFEE', label: 'Cà phê', amount: Number(es.COFFEE || 0) + Number(pnl.total_care_logs_cost_vnd || 0), targetSub: 'sub-expenses', scopeFilter: 'COFFEE' },
+    { key: 'PEPPER', label: 'Hồ tiêu', amount: Number(es.PEPPER || 0), targetSub: 'sub-expenses', scopeFilter: 'PEPPER' },
+    { key: 'DURIAN', label: 'Sầu riêng', amount: Number(es.DURIAN || 0), targetSub: 'sub-expenses', scopeFilter: 'DURIAN' },
+    { key: 'WHOLE_FARM', label: 'Dùng chung toàn trang trại', amount: Number(es.WHOLE_FARM || 0), targetSub: 'sub-expenses', scopeFilter: 'WHOLE_FARM' },
+  ];
   const cardsBox = document.getElementById('expense-summary-cards');
   if (cardsBox) {
-    const cropCards = revCats.slice(0, 3).map(c => {
-      const extra = c.code === 'COFFEE' ? (pnl.total_care_logs_cost_vnd || 0) : 0;
-      return `<div class="kpi-card"><div class="kpi-header"><span>${escapeHtml(c.name)}</span><span>${escapeHtml(c.icon || '🌱')}</span></div><div class="kpi-value" style="font-size:16.5px;">${fmtVnd((es[c.code] || 0) + extra)}</div><div class="kpi-sub">Tính Lãi/Lỗ vụ (đã gồm khấu hao)</div></div>`;
+    cardsBox.innerHTML = scopeGroups.map(g => {
+      const pct = totalCost > 0 ? Math.round((g.amount / totalCost) * 100) : 0;
+      let subMeta = `${pct}% tổng chi phí tính lãi / lỗ`;
+      if (g.key === 'COFFEE') {
+        const cfParts = [
+          coffeeSub.SHARED > 0 ? `Chung: ${fmtVnd(coffeeSub.SHARED)}` : '',
+          coffeeSub['LOT-CF-GIA'] > 0 ? `Cà già: ${fmtVnd(coffeeSub['LOT-CF-GIA'])}` : '',
+          coffeeSub['LOT-CF-TRUNG'] > 0 ? `Cà trung: ${fmtVnd(coffeeSub['LOT-CF-TRUNG'])}` : '',
+          coffeeSub['LOT-CF-NHO'] > 0 ? `Cà nhỏ: ${fmtVnd(coffeeSub['LOT-CF-NHO'])}` : '',
+        ].filter(Boolean);
+        if (cfParts.length) subMeta += ` • ${cfParts.join(' • ')}`;
+      }
+      return `<button type="button" class="cost-scope-card" data-jump-scope="${g.scopeFilter}">
+        <div class="cost-scope-row"><span class="cost-scope-name">${escapeHtml(g.label)}</span><span class="cost-scope-val">${fmtVnd(g.amount)}</span></div>
+        <div class="cost-bar-track"><div class="cost-bar-fill" style="width:${pct}%"></div></div>
+        <div class="cost-scope-meta">${escapeHtml(subMeta)}</div>
+      </button>`;
     }).join('');
-    cardsBox.innerHTML = cropCards + `
-      <div class="kpi-card"><div class="kpi-header"><span>Khấu hao TSCĐ vụ</span><span>🔄</span></div><div class="kpi-value" style="font-size:16.5px;color:#38bdf8;">${fmtVnd(dep.total_allocated_season_vnd || 0)}</div><div class="kpi-sub">${dep.count || 0} tài sản • Còn lại ${fmtVnd(dep.total_remaining_value_vnd || 0)}</div></div>
-      <div class="kpi-card" style="border-color:var(--amber-500);"><div class="kpi-header"><span>TỔNG CP TÍNH LÃI/LỖ</span><span>💸</span></div><div class="kpi-value amber" style="font-size:16.5px;">${fmtVnd(pnl.total_all_cost_vnd || 0)}</div><div class="kpi-sub">Thực chi tiền mặt: ${fmtVnd(pnl.total_cash_outflow_vnd ?? pnl.total_all_cost_vnd ?? 0)}</div></div>
-    `;
-  }
-
-  const expTbody = document.getElementById('expenses-tbody');
-  const expList = (state.data.expenses || []).filter(e => state.expenseScopeFilter === 'ALL' || e.target_scope === state.expenseScopeFilter);
-  if (expTbody) {
-    expTbody.innerHTML = expList.map(e => {
-      const isFixed = Number(e.is_fixed_asset || 0) === 1 && Number(e.useful_life_years || 1) >= 2;
-      const badgeHtml = isFixed
-        ? `<div><span class="dep-pill">🔄 Khấu hao ${e.useful_life_years} năm • ${fmtVnd(e.annual_depreciation_vnd)}/năm</span></div>`
-        : '';
-      const seasonCharge = isFixed
-        ? `<strong style="color:#38bdf8;">${fmtVnd(e.annual_depreciation_vnd)}</strong><div style="font-size:10.5px;color:var(--text-dim);">phân bổ/năm</div>`
-        : `<strong style="color:#fbbf24;">${fmtVnd(e.total_amount_vnd)}</strong>`;
-      return `
-      <tr>
-        <td style="white-space:nowrap;">${e.expense_date}</td>
-        <td><span class="badge ${e.target_scope === 'WHOLE_FARM' ? 'NEEDS_CARE' : 'HEALTHY'}">${getCatLabel(e.target_scope, 'REVENUE')}</span></td>
-        <td style="white-space:nowrap;">${getCatLabel(e.category, 'EXPENSE')}</td>
-        <td><strong>${escapeHtml(e.item_name)}</strong>${badgeHtml}<div style="font-size:11.5px;color:var(--text-dim);">${escapeHtml(e.note || '')}</div></td>
-        <td style="white-space:nowrap;">${fmtNum(e.quantity)} ${escapeHtml(e.unit)} × ${fmtVnd(e.unit_price_vnd)}/${escapeHtml(e.price_unit || e.unit)}</td>
-        <td style="white-space:nowrap;"><strong>${fmtVnd(e.total_amount_vnd)}</strong></td>
-        <td style="white-space:nowrap;">${seasonCharge}</td>
-        <td style="white-space:nowrap;">
-          <button class="btn btn-amber btn-sm" data-edit-exp="${e.id}" title="Sửa khoản chi phí này">✏️</button>
-          <button class="btn btn-danger btn-sm" data-del-exp="${e.id}" title="Xóa khoản chi phí này">✕</button>
-        </td>
-      </tr>
-    `;
-    }).join('') || `<tr><td colspan="8" style="text-align:center;color:var(--text-dim);padding:24px;">Chưa có chi phí nào. Bấm <strong>"➕ Nhập chi phí mua vào"</strong> để bắt đầu ghi chép!</td></tr>`;
-
-    expTbody.querySelectorAll('[data-edit-exp]').forEach(btn => btn.addEventListener('click', () => openEditExpenseModal(btn.dataset.editExp)));
-    expTbody.querySelectorAll('[data-del-exp]').forEach(btn => btn.addEventListener('click', async () => {
-      const exp = (state.data.expenses || []).find(x => x.id === btn.dataset.delExp);
-      const label = exp ? `"${exp.item_name}" (${fmtVnd(exp.total_amount_vnd)})` : 'khoản chi phí này';
-      if (!confirm(`Chuyển ${label} vào Thùng rác? (Có thể khôi phục lại trong mục Phiên bản → Thùng rác)`)) return;
-      const res = await apiCall(`/api/expenses/${btn.dataset.delExp}`, 'DELETE');
-      showToast(res.message);
-      await loadBootstrapData();
+    cardsBox.querySelectorAll('[data-jump-scope]').forEach(btn => btn.addEventListener('click', () => {
+      state.expenseScopeFilter = btn.dataset.jumpScope;
+      const sel = document.getElementById('expense-filter-scope');
+      if (sel) sel.value = btn.dataset.jumpScope;
+      switchCostSubTab('sub-expenses');
+      renderCostTab();
     }));
   }
 
-  // Render bảng Khấu Hao Vật Tư & Tài Sản Cố Định
-  const depPill = document.getElementById('depreciation-total-pill');
-  if (depPill) {
-    depPill.textContent = `Khấu hao vụ này: ${fmtVnd(dep.total_allocated_season_vnd || 0)} • Nguyên giá: ${fmtVnd(dep.total_original_cost_vnd || 0)}`;
+  const ovBreakdown = document.getElementById('cost-overview-breakdown');
+  if (ovBreakdown) {
+    const bRows = [
+      ['Xuất dùng vật tư từ kho', 'Tính theo bình quân gia quyền', pnl.issued_material_cost_vnd || 0],
+      ['Khấu hao tài sản cố định', `${dep.count || 0} tài sản (còn lại ${fmtVnd(dep.total_remaining_value_vnd || 0)})`, dep.total_allocated_season_vnd || 0],
+      ['Lỗ báo hỏng tài sản', 'GTCL trừ tiền thu hồi', pnl.total_damage_loss_vnd || 0],
+      ['Sửa chữa tài sản', 'Ghi vào tháng sửa', pnl.total_repair_cost_vnd || 0],
+      ['Chi phí dùng ngay', 'Không qua kho, không khấu hao', pnl.direct_operating_expenses_vnd || 0],
+      ['Nhật ký canh tác', 'Công chăm sóc theo từng khu', pnl.total_care_logs_cost_vnd || 0],
+    ];
+    ovBreakdown.innerHTML = bRows.map(([lbl, note, v]) => `
+      <tr>
+        <td><strong>${escapeHtml(lbl)}</strong></td>
+        <td class="col-hide-sm" style="color:var(--text-dim);">${escapeHtml(note)}</td>
+        <td class="num-col">${fmtVnd(v)}</td>
+      </tr>
+    `).join('');
   }
+  const stockNote = document.getElementById('cost-overview-stock-note');
+  if (stockNote) {
+    stockNote.innerHTML = `Giá trị vật tư đang còn tồn kho: <strong>${fmtVnd(led.total_stock_value_vnd || 0)}</strong> (chưa tính vào chi phí cho tới khi xuất dùng).`;
+  }
+
+  // Tab 3: CHI PHÍ DÙNG NGAY (lược cột phụ, bấm dòng mở Detail Drawer)
+  const expTbody = document.getElementById('expenses-tbody');
+  const expList = (state.data.expenses || []).filter(e => {
+    const isFixed = Number(e.is_fixed_asset || 0) === 1 && Number(e.useful_life_years || 1) >= 2;
+    const isMigrated = Number(e.migrated_to_inventory || 0) === 1;
+    if (isFixed || isMigrated) return false;
+    return state.expenseScopeFilter === 'ALL' || e.target_scope === state.expenseScopeFilter;
+  });
+  if (expTbody) {
+    expTbody.innerHTML = expList.map(e => `
+      <tr class="cost-row-clickable" data-exp-row="${escapeHtml(e.id)}">
+        <td style="white-space:nowrap;">${escapeHtml(e.expense_date)}</td>
+        <td><strong>${escapeHtml(e.item_name)}</strong></td>
+        <td class="col-hide-sm">${getCatLabel(e.target_scope, 'REVENUE')}</td>
+        <td class="num-col"><strong>${fmtVnd(e.total_amount_vnd)}</strong></td>
+      </tr>
+    `).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:20px;">Chưa có chi phí dùng ngay nào. Bấm <strong>"+ Thêm"</strong> để ghi nhận.</td></tr>`;
+
+    expTbody.querySelectorAll('[data-exp-row]').forEach(tr => tr.addEventListener('click', () => {
+      const e = expList.find(x => x.id === tr.dataset.expRow);
+      if (!e) return;
+      openCostDrawer(e.item_name, [
+        ['Ngày chi', e.expense_date],
+        ['Nhóm chi phí', getCatLabel(e.target_scope, 'REVENUE').replace(/<[^>]+>/g, '')],
+        ['Hạng mục', getCatLabel(e.category, 'EXPENSE').replace(/<[^>]+>/g, '')],
+        ['Số lượng × Đơn giá', `${fmtNum(e.quantity)} ${e.unit} × ${fmtVnd(e.unit_price_vnd)}/${e.price_unit || e.unit}`],
+        ['Thành tiền', fmtVnd(e.total_amount_vnd)],
+        ['Ghi chú', e.note || '—'],
+      ], '', `<button type="button" class="btn btn-secondary" id="cd-edit-exp">Sửa</button><button type="button" class="btn btn-danger" id="cd-del-exp">Xóa</button>`);
+      document.getElementById('cd-edit-exp')?.addEventListener('click', () => { closeCostDrawer(); openEditExpenseModal(e.id); });
+      document.getElementById('cd-del-exp')?.addEventListener('click', async () => {
+        if (!confirm(`Chuyển "${e.item_name}" (${fmtVnd(e.total_amount_vnd)}) vào Thùng rác?`)) return;
+        const res = await apiCall(`/api/expenses/${e.id}`, 'DELETE');
+        closeCostDrawer(); showToast(res.message); await loadBootstrapData();
+      });
+    }));
+  }
+
+  // Render bảng Khấu Hao Vật Tư & Tài Sản Cố Định (gọn cột, bấm dòng xem chi tiết + Báo hỏng / Sửa)
+  const depPill = document.getElementById('depreciation-total-pill');
+  if (depPill) depPill.textContent = `Khấu hao vụ này: ${fmtVnd(dep.total_allocated_season_vnd || 0)}`;
   const depTbody = document.getElementById('depreciation-tbody');
   if (depTbody) {
     const depItems = (dep.items || []).filter(fa => state.expenseScopeFilter === 'ALL' || fa.target_scope === state.expenseScopeFilter);
     depTbody.innerHTML = depItems.map(fa => `
-      <tr>
-        <td><strong>${escapeHtml(fa.item_name)}</strong><div style="font-size:11px;color:var(--text-dim);">Mua ngày ${escapeHtml(fa.expense_date)} ${fa.is_fully_depreciated ? '• ✅ Đã hết KH' : (fa.is_active_this_season ? '• 🔄 Đang phân bổ' : '• ⏳ Chưa đến kỳ')}${fa.damaged_quantity > 0 ? ` • <span style="color:#f87171;">Hỏng: ${fmtNum(fa.damaged_quantity)}</span>` : ''}</div></td>
-        <td><span class="badge ${fa.target_scope === 'WHOLE_FARM' ? 'NEEDS_CARE' : 'HEALTHY'}">${getCatLabel(fa.target_scope, 'REVENUE')}</span></td>
-        <td style="white-space:nowrap;"><strong>${fmtNum(fa.active_quantity ?? fa.quantity ?? 1)}</strong> / ${fmtNum(fa.orig_quantity ?? fa.quantity ?? 1)}</td>
-        <td style="white-space:nowrap;">${fa.useful_life_years} năm<div style="font-size:11px;color:var(--text-dim);">${fa.depreciation_start_year}–${fa.depreciation_end_year}</div></td>
-        <td style="white-space:nowrap;">${fmtVnd(fa.total_amount_vnd)}</td>
-        <td style="white-space:nowrap;">${fmtVnd(fa.annual_depreciation_vnd)}/năm</td>
-        <td style="white-space:nowrap;color:#38bdf8;font-weight:700;">${fmtVnd(fa.allocated_season_vnd)}</td>
-        <td style="white-space:nowrap;color:var(--text-dim);">${fmtVnd(fa.accumulated_depreciation_vnd)}</td>
-        <td style="white-space:nowrap;color:var(--emerald-400);font-weight:700;">${fmtVnd(fa.remaining_value_vnd)}</td>
-        <td style="white-space:nowrap;">
-          <button class="btn btn-danger btn-sm" data-ae-damage="${escapeHtml(fa.id)}" title="Báo hỏng trước khi hết khấu hao">⚠️ Hỏng</button>
-          <button class="btn btn-secondary btn-sm" data-ae-repair="${escapeHtml(fa.id)}" title="Ghi sửa chữa dùng tiếp">🔧 Sửa</button>
-          <button class="btn btn-amber btn-sm" data-edit-dep="${fa.id}" title="Sửa tài sản cố định này">✏️</button>
-          <button class="btn btn-danger btn-sm" data-del-dep="${fa.id}" title="Xóa tài sản cố định này">✕</button>
+      <tr class="cost-row-clickable" data-dep-row="${escapeHtml(fa.id)}">
+        <td><strong>${escapeHtml(fa.item_name)}</strong><span class="cell-sub-clean">${fa.useful_life_years} năm${fa.damaged_quantity > 0 ? ` • Hỏng: ${fmtNum(fa.damaged_quantity)}` : ''}</span></td>
+        <td class="col-hide-sm">${fmtNum(fa.active_quantity ?? fa.quantity ?? 1)} / ${fmtNum(fa.orig_quantity ?? fa.quantity ?? 1)}</td>
+        <td class="num-col col-hide-sm">${fmtVnd(fa.allocated_season_vnd)}</td>
+        <td class="num-col"><strong>${fmtVnd(fa.remaining_value_vnd)}</strong></td>
+        <td class="num-col" style="white-space:nowrap;">
+          <button type="button" class="btn btn-secondary btn-sm" data-ae-damage="${escapeHtml(fa.id)}">Báo hỏng</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-ae-repair="${escapeHtml(fa.id)}">Sửa</button>
         </td>
       </tr>
-    `).join('') || `<tr><td colspan="10" style="text-align:center;color:var(--text-dim);padding:18px;">Chưa có vật tư cố định nào được đánh dấu khấu hao. Khi nhập mua <strong>ống nước, béc phun, máy bơm...</strong> hãy tick chọn <strong>"Vật tư cố định dùng nhiều năm (tính khấu hao)"</strong>.</td></tr>`;
-    depTbody.querySelectorAll('[data-ae-damage]').forEach(btn => btn.addEventListener('click', () => openAssetEventModal(btn.dataset.aeDamage, 'DAMAGE')));
-    depTbody.querySelectorAll('[data-ae-repair]').forEach(btn => btn.addEventListener('click', () => openAssetEventModal(btn.dataset.aeRepair, 'REPAIR')));
-    depTbody.querySelectorAll('[data-edit-dep]').forEach(btn => btn.addEventListener('click', () => openEditExpenseModal(btn.dataset.editDep)));
-    depTbody.querySelectorAll('[data-del-dep]').forEach(btn => btn.addEventListener('click', async () => {
-      if (!confirm('Xóa tài sản cố định này và lịch khấu hao đi kèm?')) return;
-      const res = await apiCall(`/api/expenses/${btn.dataset.delDep}`, 'DELETE');
-      showToast(res.message);
-      await loadBootstrapData();
+    `).join('') || `<tr><td colspan="5" style="text-align:center;color:var(--text-dim);padding:18px;">Chưa có tài sản cố định nào. Chọn <strong>"+ Thêm" → "Chi phí / Tài sản"</strong> và đánh dấu khấu hao.</td></tr>`;
+
+    depTbody.querySelectorAll('[data-ae-damage]').forEach(btn => btn.addEventListener('click', (ev) => { ev.stopPropagation(); openAssetEventModal(btn.dataset.aeDamage, 'DAMAGE'); }));
+    depTbody.querySelectorAll('[data-ae-repair]').forEach(btn => btn.addEventListener('click', (ev) => { ev.stopPropagation(); openAssetEventModal(btn.dataset.aeRepair, 'REPAIR'); }));
+    depTbody.querySelectorAll('[data-dep-row]').forEach(tr => tr.addEventListener('click', () => {
+      const fa = depItems.find(x => x.id === tr.dataset.depRow);
+      if (!fa) return;
+      openCostDrawer(fa.item_name, [
+        ['Ngày mua', fa.expense_date],
+        ['Phạm vi', getCatLabel(fa.target_scope, 'REVENUE').replace(/<[^>]+>/g, '')],
+        ['SL đang dùng / gốc', `${fmtNum(fa.active_quantity ?? fa.quantity ?? 1)} / ${fmtNum(fa.orig_quantity ?? fa.quantity ?? 1)}`],
+        ['Thời gian dùng', `${fa.useful_life_years} năm (${fa.depreciation_start_year}–${fa.depreciation_end_year})`],
+        ['Nguyên giá', fmtVnd(fa.total_amount_vnd)],
+        ['Khấu hao / năm', fmtVnd(fa.annual_depreciation_vnd)],
+        ['Phân bổ kỳ này', fmtVnd(fa.allocated_season_vnd)],
+        ['Đã khấu hao', fmtVnd(fa.accumulated_depreciation_vnd)],
+        ['Giá trị còn lại', fmtVnd(fa.remaining_value_vnd)],
+      ], '', `<button type="button" class="btn btn-secondary" id="cd-dmg">Báo hỏng</button><button type="button" class="btn btn-secondary" id="cd-rep">Sửa chữa</button><button type="button" class="btn btn-secondary" id="cd-edit-dep">Sửa TS</button><button type="button" class="btn btn-danger" id="cd-del-dep">Xóa</button>`);
+      document.getElementById('cd-dmg')?.addEventListener('click', () => { closeCostDrawer(); openAssetEventModal(fa.id, 'DAMAGE'); });
+      document.getElementById('cd-rep')?.addEventListener('click', () => { closeCostDrawer(); openAssetEventModal(fa.id, 'REPAIR'); });
+      document.getElementById('cd-edit-dep')?.addEventListener('click', () => { closeCostDrawer(); openEditExpenseModal(fa.id); });
+      document.getElementById('cd-del-dep')?.addEventListener('click', async () => {
+        if (!confirm('Xóa tài sản cố định này và lịch khấu hao đi kèm?')) return;
+        const res = await apiCall(`/api/expenses/${fa.id}`, 'DELETE');
+        closeCostDrawer(); showToast(res.message); await loadBootstrapData();
+      });
     }));
   }
 
@@ -1024,45 +1142,60 @@ function renderCostTab() {
     aeTbody.innerHTML = evs.map(ev => {
       const isDmg = ev.event_type === 'DAMAGE';
       const impact = isDmg
-        ? (ev.loss_vnd > 0 ? `<strong style="color:#f87171;">Lỗ: ${fmtVnd(ev.loss_vnd)}</strong>` : (ev.gain_vnd > 0 ? `<strong style="color:var(--emerald-400);">TN khác: +${fmtVnd(ev.gain_vnd)}</strong>` : 'Hòa vốn'))
-        : `<strong style="color:#fbbf24;">CP sửa: ${fmtVnd(ev.repair_cost_vnd)}</strong>`;
-      return `<tr>
+        ? (ev.loss_vnd > 0 ? `<span class="loss-text-clean">Lỗ ${fmtVnd(ev.loss_vnd)}</span>` : (ev.gain_vnd > 0 ? `<span class="primary-text-clean">TN khác +${fmtVnd(ev.gain_vnd)}</span>` : 'Hòa vốn'))
+        : `Chi sửa ${fmtVnd(ev.repair_cost_vnd)}`;
+      return `<tr class="cost-row-clickable" data-ae-row="${escapeHtml(ev.id)}">
         <td style="white-space:nowrap;">${escapeHtml(ev.event_date)}</td>
-        <td><strong>${escapeHtml(ev.asset_name || ev.asset_expense_id)}</strong></td>
-        <td><span class="badge ${isDmg ? 'PEST_ALERT' : 'NEEDS_CARE'}">${isDmg ? '⚠️ Báo hỏng' : '🔧 Sửa chữa'}</span></td>
-        <td style="font-size:12px;">${isDmg ? `SL hỏng: <strong>${fmtNum(ev.quantity_damaged)}</strong> • ` : ''}${escapeHtml(ev.reason || '')}</td>
-        <td style="white-space:nowrap;font-size:12px;">${isDmg ? `GTCL: ${fmtVnd(ev.book_value_at_event_vnd)}<br/>Thu hồi: ${fmtVnd(ev.recovery_amount_vnd)}` : '—'}</td>
-        <td style="white-space:nowrap;">${impact}</td>
-        <td><button type="button" class="btn btn-danger btn-sm" data-del-ae="${escapeHtml(ev.id)}" title="Xóa mềm sự kiện">✕</button></td>
+        <td><strong>${escapeHtml(ev.asset_name || ev.asset_expense_id)}</strong><span class="cell-sub-clean">${escapeHtml(ev.reason || '')}</span></td>
+        <td class="col-hide-sm"><span class="badge ${isDmg ? 'PEST_ALERT' : 'NEEDS_CARE'}">${isDmg ? 'Báo hỏng' : 'Sửa chữa'}</span></td>
+        <td class="num-col">${impact}</td>
       </tr>`;
-    }).join('') || `<tr><td colspan="7" style="text-align:center;color:var(--text-dim);padding:12px;">Chưa có sự kiện báo hỏng hay sửa chữa TSCĐ nào.</td></tr>`;
-    aeTbody.querySelectorAll('[data-del-ae]').forEach(btn => btn.addEventListener('click', async () => {
-      if (!confirm('Chuyển sự kiện này vào Thùng rác?')) return;
-      const res = await apiCall(`/api/asset-events/${encodeURIComponent(btn.dataset.delAe)}`, 'DELETE');
-      showToast(res.message);
-      await loadBootstrapData();
+    }).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:16px;">Chưa có sự kiện báo hỏng hay sửa chữa nào.</td></tr>`;
+    aeTbody.querySelectorAll('[data-ae-row]').forEach(tr => tr.addEventListener('click', () => {
+      const ev = evs.find(x => x.id === tr.dataset.aeRow);
+      if (!ev) return;
+      const isDmg = ev.event_type === 'DAMAGE';
+      const pairs = isDmg
+        ? [['Ngày hỏng', ev.event_date], ['Tài sản', ev.asset_name || ev.asset_expense_id], ['Số lượng hỏng', fmtNum(ev.quantity_damaged)], ['GTCL tại ngày hỏng', fmtVnd(ev.book_value_at_event_vnd)], ['Tiền thu hồi', fmtVnd(ev.recovery_amount_vnd)], [ev.loss_vnd > 0 ? 'Lỗ ghi chi phí' : 'Thu nhập khác', fmtVnd(ev.loss_vnd || ev.gain_vnd || 0)], ['Lý do', ev.reason || '—']]
+        : [['Ngày sửa', ev.event_date], ['Tài sản', ev.asset_name || ev.asset_expense_id], ['Chi phí sửa chữa', fmtVnd(ev.repair_cost_vnd)], ['Lý do', ev.reason || '—']];
+      openCostDrawer(isDmg ? 'Chi tiết báo hỏng' : 'Chi tiết sửa chữa', pairs, isDmg ? 'Ngừng trích khấu hao phần hỏng từ tháng sau tháng báo hỏng.' : 'Tiền sửa ghi chi phí tháng sửa; tài sản vẫn khấu hao bình thường.', `<button type="button" class="btn btn-danger" id="cd-del-ae">Xóa</button>`);
+      document.getElementById('cd-del-ae')?.addEventListener('click', async () => {
+        if (!confirm('Chuyển sự kiện này vào Thùng rác?')) return;
+        const res = await apiCall(`/api/asset-events/${encodeURIComponent(ev.id)}`, 'DELETE');
+        closeCostDrawer(); showToast(res.message); await loadBootstrapData();
+      });
     }));
   }
 
   renderInventoryLedgerTab();
 
+  // Tab 4: NHẬT KÝ CANH TÁC
   const logsTbody = document.getElementById('care-logs-tbody');
   const logs = (state.data.care_logs || []).filter(l => state.carePlotFilter === 'ALL' || l.plot_id === state.carePlotFilter);
   if (logsTbody) {
     logsTbody.innerHTML = logs.map(l => `
-      <tr>
-        <td>${l.log_date}</td><td><strong>${l.plot_code}</strong></td>
-        <td><strong>${ACTIVITY_LABELS[l.activity_type] || escapeHtml(l.activity_type)}</strong> — ${escapeHtml(l.title)}</td>
-        <td>${l.supply_name ? `${escapeHtml(l.supply_name)} (${l.supply_qty} ${escapeHtml(l.supply_unit)})` : 'Nhân công'}</td>
-        <td><strong style="color:#fbbf24;">${fmtVnd(l.total_cost_vnd)}</strong></td>
-        <td><button class="btn btn-danger btn-sm" data-del-care="${l.id}">✕</button></td>
+      <tr class="cost-row-clickable" data-care-row="${escapeHtml(l.id)}">
+        <td style="white-space:nowrap;">${escapeHtml(l.log_date)}</td>
+        <td><strong>${escapeHtml(l.plot_code)}</strong></td>
+        <td class="col-hide-sm">${escapeHtml(ACTIVITY_LABELS[l.activity_type] || l.activity_type)} — ${escapeHtml(l.title)}</td>
+        <td class="num-col"><strong>${fmtVnd(l.total_cost_vnd)}</strong></td>
       </tr>
-    `).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--text-dim);padding:22px;">Chưa có nhật ký canh tác nào.</td></tr>`;
-    logsTbody.querySelectorAll('[data-del-care]').forEach(btn => btn.addEventListener('click', async () => {
-      if (!confirm('Chuyển nhật ký chăm sóc này vào Thùng rác? (Vật tư đã xuất sẽ được hoàn kho)')) return;
-      const res = await apiCall(`/api/care-logs/${btn.dataset.delCare}`, 'DELETE');
-      showToast(res.message);
-      await loadBootstrapData();
+    `).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:20px;">Chưa có nhật ký canh tác nào.</td></tr>`;
+    logsTbody.querySelectorAll('[data-care-row]').forEach(tr => tr.addEventListener('click', () => {
+      const l = logs.find(x => x.id === tr.dataset.careRow);
+      if (!l) return;
+      openCostDrawer(l.title || 'Nhật ký canh tác', [
+        ['Ngày', l.log_date],
+        ['Khu đất', l.plot_code],
+        ['Hạng mục', ACTIVITY_LABELS[l.activity_type] || l.activity_type],
+        ['Vật tư xuất kho', l.supply_name ? `${l.supply_name} (${l.supply_qty} ${l.supply_unit})` : 'Nhân công'],
+        ['Tổng chi phí', fmtVnd(l.total_cost_vnd)],
+      ], '', `<button type="button" class="btn btn-danger" id="cd-del-care">Xóa (hoàn tồn)</button>`);
+      document.getElementById('cd-del-care')?.addEventListener('click', async () => {
+        if (!confirm('Chuyển nhật ký chăm sóc này vào Thùng rác? (Vật tư đã xuất sẽ được hoàn kho)')) return;
+        const res = await apiCall(`/api/care-logs/${l.id}`, 'DELETE');
+        closeCostDrawer(); showToast(res.message); await loadBootstrapData();
+      });
     }));
   }
 
@@ -1578,14 +1711,15 @@ function updateEstimateSandbox() {
 }
 
 function applyEstViewMode(mode) {
-  state.estViewMode = mode;
+  const effective = ['summary', 'plots', 'crops'].includes(mode) ? mode : 'summary';
+  state.estViewMode = effective;
   document.querySelectorAll('[data-est-view]').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.estView === mode);
+    btn.classList.toggle('active', btn.dataset.estView === effective);
   });
   const map = {
-    'est-card-summary': mode === 'all' || mode === 'summary',
-    'est-card-plots': mode === 'all' || mode === 'plots',
-    'est-card-crops': mode === 'all' || mode === 'crops',
+    'est-card-summary': effective === 'summary',
+    'est-card-plots': effective === 'plots',
+    'est-card-crops': effective === 'crops',
   };
   Object.entries(map).forEach(([id, show]) => {
     const el = document.getElementById(id);
@@ -1812,38 +1946,33 @@ function renderMaterialEstimateTab() {
       (extraPinned > 0 ? ` <em>(Chưa cộng ${extraPinned} cây ghim lẻ ngoài hàng.)</em>` : '');
   }
 
-  // Khối 1: Bảng Số liệu cố định từ CSDL
+  // Bước 1: Bảng Số liệu trang trại (chỉ xem, cột chính, bấm dòng xem chi tiết)
   const fixedTbody = document.getElementById('est-fixed-tbody');
   if (fixedTbody) {
-    fixedTbody.innerHTML = rowsCalc.map(r => `
-      <tr>
-        <td><strong>${escapeHtml(r.p.code)}</strong><div style="font-size:11px;color:var(--text-dim);">${escapeHtml(r.p.name)}</div></td>
-        <td style="white-space:nowrap;">${r.areaHa.toFixed(2)} ha<div style="font-size:11px;color:var(--text-dim);">${fmtNum(r.areaM2)} m²</div></td>
-        <td style="white-space:nowrap;"><strong>${r.rowCnt} hàng</strong> ${escapeHtml(r.orientLabel)}</td>
-        <td style="white-space:nowrap;"><strong>${r.rs.toFixed(1)}m × ${r.ts.toFixed(1)}m</strong></td>
-        <td style="white-space:nowrap;color:#38bdf8;font-weight:700;">${fmtNum(r.rowLengthM)} m</td>
-        <td><strong>${fmtNum(r.coffee)}</strong></td>
-        <td>${fmtNum(r.pepper)}</td>
-        <td>${fmtNum(r.durian)}</td>
-        <td>${fmtNum(r.areca)}</td>
-        <td>${fmtNum(r.other)}</td>
-        <td style="font-weight:800;color:var(--emerald-400);">${fmtNum(r.totalTrees)}</td>
+    fixedTbody.innerHTML = rowsCalc.map((r, idx) => `
+      <tr class="cost-row-clickable" data-est-fixed-idx="${idx}">
+        <td><strong>${escapeHtml(r.p.name)}</strong></td>
+        <td class="num-col">${r.areaHa.toFixed(2).replace('.', ',')} ha</td>
+        <td class="num-col col-hide-sm">${r.rowCnt}</td>
+        <td class="num-col"><strong>${fmtNum(r.totalTrees)}</strong></td>
       </tr>
-    `).join('') + `
-      <tr class="est-total-row">
-        <td>🔒 TỔNG CỐ ĐỊNH</td>
-        <td>${totAreaHa.toFixed(2)} ha</td>
-        <td>${totRows} hàng</td>
-        <td>—</td>
-        <td style="color:#38bdf8;">${fmtNum(totRowLenM)} m</td>
-        <td>${fmtNum(totCoffee)}</td>
-        <td>${fmtNum(totPepper)}</td>
-        <td>${fmtNum(totDurian)}</td>
-        <td>${fmtNum(totAreca)}</td>
-        <td>${fmtNum(totOther)}</td>
-        <td style="color:var(--emerald-400);">${fmtNum(totAllTrees)}</td>
-      </tr>
-    `;
+    `).join('');
+    fixedTbody.querySelectorAll('[data-est-fixed-idx]').forEach(tr => tr.addEventListener('click', () => {
+      const r = rowsCalc[Number(tr.dataset.estFixedIdx)];
+      if (!r) return;
+      openCostDrawer(r.p.name, [
+        ['Diện tích', `${r.areaHa.toFixed(2)} ha (${fmtNum(r.areaM2)} m²)`],
+        ['Số hàng & hướng', `${r.rowCnt} hàng ${r.orientLabel}`],
+        ['Khoảng cách', `${r.rs.toFixed(1)}m × ${r.ts.toFixed(1)}m`],
+        ['Dài hàng ước tính', `${fmtNum(r.rowLengthM)} m`],
+        ['Cà phê', `${fmtNum(r.coffee)} cây`],
+        ['Tiêu', `${fmtNum(r.pepper)} cây`],
+        ['Sầu riêng', `${fmtNum(r.durian)} cây`],
+        ['Cau', `${fmtNum(r.areca)} cây`],
+        ['Cam / Ổi / Khác', `${fmtNum(r.other)} cây`],
+        ['Tổng cây', `${fmtNum(r.totalTrees)} cây`],
+      ], 'Số liệu tự động lấy từ tab Khu Cà & Hàng Cây.');
+    }));
   }
 
   // Bảng 1: Tổng hợp vật tư cần mua (gắn sẵn scope + plot theo từng thẻ định mức!)
@@ -1947,13 +2076,13 @@ function renderMaterialEstimateTab() {
   }
 
   const miniOpsEl = document.getElementById('est-mini-ops');
-  if (miniOpsEl) {
+  const miniBvtvEl = document.getElementById('est-mini-bvtv');
+  if (miniOpsEl || miniBvtvEl) {
     const a = calcMiniPlots(opsPlot);
     const pL = a.areaHa * n.pesticide_liter_per_ha_round * n.pesticide_rounds_per_year;
     const lD = a.areaHa * n.labor_days_per_ha;
-    const cOps = pL * n.pesticide_price_vnd + lD * n.labor_price_vnd;
-    miniOpsEl.innerHTML = `📌 <strong>${escapeHtml(getScopeShort(opsScope))} • ${escapeHtml(getPlotShort(opsPlot))}:</strong> ` +
-      `${pL.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} lít BVTV + ${lD.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} công → <strong style="color:#fbbf24;">${fmtVnd(cOps)}</strong>`;
+    if (miniBvtvEl) miniBvtvEl.textContent = fmtVnd(pL * n.pesticide_price_vnd);
+    if (miniOpsEl) miniOpsEl.textContent = fmtVnd(lD * n.labor_price_vnd);
   }
 
   const arecaCatObj = (state.data?.revenue_categories || []).find(c => String(c.code || '').includes('CAU') || String(c.name || '').toLowerCase().includes('cau'));
@@ -1984,61 +2113,63 @@ function renderMaterialEstimateTab() {
   const sumTbody = document.getElementById('est-summary-tbody');
   if (sumTbody) {
     sumTbody.innerHTML = items.map((it, idx) => `
-      <tr>
-        <td><strong>${escapeHtml(it.name)}</strong><div style="font-size:10.5px;color:var(--text-dim);">${escapeHtml(getScopeShort(it.scope))} • ${escapeHtml(getPlotShort(it.plotId))}</div></td>
-        <td style="font-size:12px;color:var(--text-dim);">${escapeHtml(it.basis)}</td>
-        <td style="white-space:nowrap;"><strong>${it.qty.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}</strong> ${escapeHtml(it.unit)}</td>
-        <td style="white-space:nowrap;color:#a7f3d0;">${escapeHtml(it.conv)}</td>
-        <td style="white-space:nowrap;">${fmtVnd(it.price)}/${escapeHtml(it.unit)}</td>
-        <td style="white-space:nowrap;color:#fbbf24;font-weight:700;">${fmtVnd(it.total)}</td>
-        <td><button type="button" class="btn btn-secondary btn-sm" style="white-space:nowrap;" data-est-to-exp="${idx}" title="Chuyển thành khoản chi phí mua vào (tự điền sẵn Loại cây & Khu cà)">+ Ghi chi</button></td>
+      <tr class="cost-row-clickable" data-est-sum-idx="${idx}">
+        <td><strong>${escapeHtml(it.name)}</strong><span class="cell-sub-clean">${escapeHtml(getScopeShort(it.scope).replace(/<[^>]+>/g, ''))} • ${escapeHtml(getPlotShort(it.plotId))}</span></td>
+        <td class="num-col col-hide-sm">${it.qty.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} ${escapeHtml(it.unit)}</td>
+        <td class="num-col"><strong>${fmtVnd(it.total)}</strong></td>
       </tr>
     `).join('') + `
       <tr class="est-total-row">
-        <td colspan="5">💰 ${state.estCropFilter === 'ALL' ? 'TỔNG KINH PHÍ DỰ TRÙ CẢ NĂM' : `TỔNG DỰ TRÙ (${escapeHtml(getScopeShort(state.estCropFilter))})`} (Vụ ${escapeHtml(state.season === 'ALL' ? '2027' : state.season)})</td>
-        <td colspan="2" style="color:var(--emerald-400);">${fmtVnd(filteredItemsTotal)}</td>
+        <td colspan="2">${state.estCropFilter === 'ALL' ? 'Tổng dự trù cần mua' : `Tổng dự trù (${escapeHtml(getScopeShort(state.estCropFilter).replace(/<[^>]+>/g, ''))})`}</td>
+        <td class="num-col">${fmtVnd(filteredItemsTotal)}</td>
       </tr>
     `;
-    sumTbody.querySelectorAll('[data-est-to-exp]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const it = items[Number(btn.dataset.estToExp)];
-        if (it) openPrefilledExpense(it);
-      });
-    });
+    sumTbody.querySelectorAll('[data-est-sum-idx]').forEach(tr => tr.addEventListener('click', () => {
+      const it = items[Number(tr.dataset.estSumIdx)];
+      if (!it) return;
+      openCostDrawer(it.name, [
+        ['Cơ sở tính', it.basis],
+        ['Số lượng', `${it.qty.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} ${it.unit}`],
+        ['Quy đổi', it.conv],
+        ['Đơn giá dự kiến', `${fmtVnd(it.price)}/${it.unit}`],
+        ['Thành tiền', fmtVnd(it.total)],
+      ], '', `<button type="button" class="btn btn-primary" id="cd-est-to-exp">Ghi chi phí</button>`);
+      document.getElementById('cd-est-to-exp')?.addEventListener('click', () => { closeCostDrawer(); openPrefilledExpense(it); });
+    }));
   }
 
-  // Bảng 2: Dự trù chi phí theo từng khu
+  // Bảng 2: Dự trù theo khu (gọn cột, bấm dòng xem chi tiết)
   const plotTbody = document.getElementById('est-plots-tbody');
   if (plotTbody) {
-    plotTbody.innerHTML = rowsCalc.map(r => `
-      <tr>
-        <td><strong>${escapeHtml(r.p.code)}</strong><div style="font-size:11px;color:var(--text-dim);">${escapeHtml(r.p.name)}</div></td>
-        <td style="white-space:nowrap;">${r.rowCnt} hàng • ${fmtNum(r.totalTrees)} cây<div style="font-size:11px;color:var(--text-dim);">KC ${r.rs.toFixed(1)}m × ${r.ts.toFixed(1)}m • ${r.areaHa.toFixed(2)} ha</div></td>
-        <td style="white-space:nowrap;color:#38bdf8;">${fmtNum(r.rowLengthM)} m</td>
-        <td style="white-space:nowrap;"><strong>${fmtNum(r.emitters)}</strong></td>
-        <td style="white-space:nowrap;color:#38bdf8;font-weight:600;">${fmtNum(r.lateralM)} m</td>
-        <td style="white-space:nowrap;color:#38bdf8;">${fmtNum(r.mainM)} m</td>
-        <td style="white-space:nowrap;">${fmtVnd(r.irrCost)}</td>
-        <td style="white-space:nowrap;color:#a7f3d0;">${fmtWeightShort(r.totalFertKg)}</td>
-        <td style="white-space:nowrap;">${fmtVnd(r.fertCost)}</td>
-        <td style="white-space:nowrap;">${fmtVnd(r.opsCost)}</td>
-        <td style="white-space:nowrap;color:#fbbf24;font-weight:800;">${fmtVnd(r.cost)}</td>
+    plotTbody.innerHTML = rowsCalc.map((r, idx) => `
+      <tr class="cost-row-clickable" data-est-plot-idx="${idx}">
+        <td><strong>${escapeHtml(r.p.name)}</strong><span class="cell-sub-clean">${fmtNum(r.totalTrees)} cây • ${r.areaHa.toFixed(2)} ha</span></td>
+        <td class="num-col col-hide-sm">${fmtVnd(r.irrCost)}</td>
+        <td class="num-col col-hide-sm">${fmtVnd(r.fertCost)}</td>
+        <td class="num-col"><strong>${fmtVnd(r.cost)}</strong></td>
       </tr>
     `).join('') + `
       <tr class="est-total-row">
-        <td>TỔNG ${rowsCalc.length} KHU</td>
-        <td>${totRows} hàng • ${fmtNum(totAllTrees)} cây</td>
-        <td style="color:#38bdf8;">${fmtNum(totRowLenM)} m</td>
-        <td>${fmtNum(totEmitters)}</td>
-        <td style="color:#38bdf8;">${fmtNum(totLateral)} m</td>
-        <td style="color:#38bdf8;">${fmtNum(totMain)} m</td>
-        <td>${fmtVnd(totIrrCost)}</td>
-        <td style="color:#a7f3d0;">${fmtWeightShort(totFertKg)}</td>
-        <td>${fmtVnd(totFertCost)}</td>
-        <td>${fmtVnd(totOpsCost)}</td>
-        <td style="color:var(--emerald-400);">${fmtVnd(totCost)}</td>
+        <td>Tổng ${rowsCalc.length} khu</td>
+        <td class="num-col col-hide-sm">${fmtVnd(totIrrCost)}</td>
+        <td class="num-col col-hide-sm">${fmtVnd(totFertCost)}</td>
+        <td class="num-col">${fmtVnd(totCost)}</td>
       </tr>
     `;
+    plotTbody.querySelectorAll('[data-est-plot-idx]').forEach(tr => tr.addEventListener('click', () => {
+      const r = rowsCalc[Number(tr.dataset.estPlotIdx)];
+      if (!r) return;
+      openCostDrawer(`Dự trù — ${r.p.name}`, [
+        ['Số hàng & cây', `${r.rowCnt} hàng • ${fmtNum(r.totalTrees)} cây`],
+        ['Chiều dài hàng', `${fmtNum(r.rowLengthM)} m`],
+        ['Béc tưới', `${fmtNum(r.emitters)} bộ`],
+        ['Ống nhỏ / Ống to', `${fmtNum(r.lateralM)} m / ${fmtNum(r.mainM)} m`],
+        ['Tiền tưới', fmtVnd(r.irrCost)],
+        ['Phân bón', `${fmtWeightShort(r.totalFertKg)} (${fmtVnd(r.fertCost)})`],
+        ['BVTV + Nhân công', fmtVnd(r.opsCost)],
+        ['Tổng dự trù khu', fmtVnd(r.cost)],
+      ]);
+    }));
   }
 
   // Bảng 3: Dự trù chi phí theo từng loại cây trồng
@@ -2091,41 +2222,31 @@ function renderMaterialEstimateTab() {
 
   const cropsTbody = document.getElementById('est-crops-tbody');
   if (cropsTbody) {
-    const totCropEmCost = cropRows.reduce((a, c) => a + c.emCost, 0);
     const totCropCost = cropRows.reduce((a, c) => a + c.total, 0);
-    cropsTbody.innerHTML = cropRows.map(c => `
-      <tr>
-        <td><strong>${c.label}</strong><div style="font-size:11px;color:var(--text-dim);">${escapeHtml(c.sub)}</div></td>
-        <td><strong>${fmtNum(c.trees)}</strong> cây</td>
-        <td>${fmtNum(c.emitters)} béc</td>
-        <td style="white-space:nowrap;">${fmtVnd(c.emCost)}</td>
-        <td style="font-size:12px;color:var(--text-dim);">${escapeHtml(c.doseText)}</td>
-        <td style="white-space:nowrap;font-weight:700;color:#a7f3d0;">${fmtWeightSmart(c.fertKg)}</td>
-        <td style="white-space:nowrap;">${c.fertKg > 0 ? `${Math.ceil(c.fertKg / 50)} bao 50kg • ${fmtTonsFixed(c.fertKg)}` : '—'}</td>
-        <td style="white-space:nowrap;">${fmtVnd(c.fertCost)}</td>
-        <td style="white-space:nowrap;color:#fbbf24;font-weight:800;">${fmtVnd(c.total)}</td>
+    cropsTbody.innerHTML = cropRows.map((c, idx) => `
+      <tr class="cost-row-clickable" data-est-crop-idx="${idx}">
+        <td><strong>${escapeHtml(c.label.replace(/^[\p{Emoji}\u200d\ufe0f\s]+/u, ''))}</strong><span class="cell-sub-clean">${escapeHtml(c.sub)}</span></td>
+        <td class="num-col col-hide-sm">${fmtNum(c.trees)}</td>
+        <td class="num-col"><strong>${fmtVnd(c.total)}</strong></td>
       </tr>
     `).join('') + `
       <tr class="est-total-row">
-        <td>TỔNG THEO LOẠI CÂY</td>
-        <td>${fmtNum(totAllTrees)} cây</td>
-        <td>${fmtNum(totEmitters)} béc</td>
-        <td>${fmtVnd(totCropEmCost)}</td>
-        <td>—</td>
-        <td style="color:#a7f3d0;">${fmtWeightSmart(totFertKg)}</td>
-        <td>${Math.ceil(totFertKg / 50)} bao 50kg • ${fmtTonsFixed(totFertKg)}</td>
-        <td>${fmtVnd(totFertCost)}</td>
-        <td style="color:var(--emerald-400);">${fmtVnd(totCropCost)}</td>
-      </tr>
-      <tr>
-        <td colspan="9" style="font-size:11.5px;color:var(--text-dim);background:rgba(56,189,248,0.06);">
-          💡 <em>Chi phí dùng chung toàn trang trại (không gắn riêng 1 loại cây):</em>
-          Ống nhỏ PE + Ống to PVC: <strong>${fmtVnd(totLateral * n.lateral_pipe_price_vnd + totMain * n.main_pipe_price_vnd)}</strong> •
-          Thuốc BVTV + Nhân công: <strong>${fmtVnd(totOpsCost)}</strong> •
-          Tổng hợp toàn vườn = <strong>${fmtVnd(totCost)}</strong>.
-        </td>
+        <td colspan="2">Tổng theo loại cây</td>
+        <td class="num-col">${fmtVnd(totCropCost)}</td>
       </tr>
     `;
+    cropsTbody.querySelectorAll('[data-est-crop-idx]').forEach(tr => tr.addEventListener('click', () => {
+      const c = cropRows[Number(tr.dataset.estCropIdx)];
+      if (!c) return;
+      openCostDrawer(`Dự trù — ${c.label.replace(/^[\p{Emoji}\u200d\ufe0f\s]+/u, '')}`, [
+        ['Số cây', `${fmtNum(c.trees)} cây`],
+        ['Béc tưới cần', `${fmtNum(c.emitters)} bộ (${fmtVnd(c.emCost)})`],
+        ['Liều phân / cây', c.doseText],
+        ['Tổng lượng phân', fmtWeightSmart(c.fertKg)],
+        ['Tiền phân', fmtVnd(c.fertCost)],
+        ['Tổng theo cây', fmtVnd(c.total)],
+      ], `Chi phí dùng chung toàn vườn (ống dẫn + BVTV + công): ${fmtVnd(totLateral * n.lateral_pipe_price_vnd + totMain * n.main_pipe_price_vnd + totOpsCost)}.`);
+    }));
   }
 
   applyEstViewMode(state.estViewMode);
@@ -2453,12 +2574,13 @@ function bindUiEvents() {
   document.querySelectorAll('[data-cost-subtab]').forEach(b => b.addEventListener('click', () => switchCostSubTab(b.dataset.costSubtab)));
   document.querySelectorAll('[data-open-picker]').forEach(btn => btn.addEventListener('click', () => openDatePicker(btn.dataset.openPicker)));
 
-  // Bấm thẻ KPI "Cảnh Báo Vận Hành" hoặc badge "1 sắp hết" -> mở thẳng danh sách vật tư sắp hết / sâu bệnh!
+  // Bấm thẻ "Cảnh báo vận hành" hoặc badge "sắp hết" -> mở thẳng Kho vật tư → Mức cảnh báo!
   const openAlertsTarget = (forceSupplies = false) => {
     const kpis = state.data?.kpis || {};
     if (forceSupplies || (kpis.low_stock_supplies > 0 && !(kpis.open_pest_alerts > 0))) {
       switchTab('tab-care');
-      switchCostSubTab('sub-supplies');
+      switchCostSubTab('sub-ledger');
+      switchInventoryView('alerts');
       setTimeout(() => {
         const card = document.querySelector('.supply-card-item.low-stock');
         if (card) {
@@ -2471,11 +2593,12 @@ function bindUiEvents() {
     } else if (kpis.open_pest_alerts > 0) {
       switchTab('tab-pests');
       if (kpis.low_stock_supplies > 0) {
-        showToast(`Còn ${kpis.low_stock_supplies} vật tư sắp hết ở tab Chi phí → Kho vật tư nông nghiệp.`);
+        showToast(`Còn ${kpis.low_stock_supplies} vật tư sắp hết ở tab Chi phí → Kho vật tư → Mức cảnh báo.`);
       }
     } else {
       switchTab('tab-care');
-      switchCostSubTab('sub-supplies');
+      switchCostSubTab('sub-ledger');
+      switchInventoryView('alerts');
       showToast('Hiện không có cảnh báo sâu bệnh hay vật tư sắp hết!');
     }
   };
@@ -2691,23 +2814,50 @@ function bindUiEvents() {
   document.getElementById('btn-drawer-harvest').addEventListener('click', openHarvestModal);
   document.getElementById('btn-drawer-edit').addEventListener('click', () => { if (state.selectedPlotId) openEditPlotModal(state.selectedPlotId); });
 
-  // Quick bar
-  document.getElementById('qa-btn-expense').addEventListener('click', openExpenseModal);
-  document.getElementById('qa-btn-harvest').addEventListener('click', openHarvestModal);
-  document.getElementById('qa-btn-care').addEventListener('click', () => { document.getElementById('care-date-input').value = todayIn2027(); openModal('modal-care'); });
-  document.getElementById('qa-btn-pest').addEventListener('click', () => { document.getElementById('pest-date-input').value = todayIn2027(); openModal('modal-pest'); });
-  document.getElementById('qa-btn-backup').addEventListener('click', () => openModal('modal-backup'));
-  document.getElementById('qa-btn-reset3d').addEventListener('click', () => {
-    if (state.activeTab !== 'tab-overview') switchTab('tab-overview');
-    setV(btnIso); state.farm3d?.selectPlot(null); state.farm3d?.resetDefaultView();
+  // Global topbar dropdowns: "+ Thêm ▾" & "Khác ▾"
+  const ddAdd = document.getElementById('dd-global-add');
+  const ddMore = document.getElementById('dd-global-more');
+  const closeAllDrop = () => {
+    ddAdd?.classList.remove('open');
+    ddMore?.classList.remove('open');
+    document.getElementById('btn-global-add')?.setAttribute('aria-expanded', 'false');
+    document.getElementById('btn-global-more')?.setAttribute('aria-expanded', 'false');
+  };
+  document.getElementById('btn-global-add')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const willOpen = !ddAdd?.classList.contains('open');
+    closeAllDrop();
+    if (willOpen) { ddAdd?.classList.add('open'); e.currentTarget.setAttribute('aria-expanded', 'true'); }
   });
+  document.getElementById('btn-global-more')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const willOpen = !ddMore?.classList.contains('open');
+    closeAllDrop();
+    if (willOpen) { ddMore?.classList.add('open'); e.currentTarget.setAttribute('aria-expanded', 'true'); }
+  });
+  document.addEventListener('click', closeAllDrop);
+
+  document.getElementById('dd-add-purchase')?.addEventListener('click', () => { closeAllDrop(); openPurchaseModal(); });
+  document.getElementById('dd-add-issue')?.addEventListener('click', () => { closeAllDrop(); openIssueModal(); });
+  document.getElementById('dd-add-expense')?.addEventListener('click', () => { closeAllDrop(); openExpenseModal(); });
+  document.getElementById('dd-add-care')?.addEventListener('click', () => { closeAllDrop(); document.getElementById('care-date-input').value = todayIn2027(); openModal('modal-care'); });
+  document.getElementById('dd-add-harvest')?.addEventListener('click', () => { closeAllDrop(); openHarvestModal(); });
+  document.getElementById('dd-add-pest')?.addEventListener('click', () => { closeAllDrop(); document.getElementById('pest-date-input').value = todayIn2027(); openModal('modal-pest'); });
+  document.getElementById('dd-more-backup')?.addEventListener('click', () => { closeAllDrop(); openModal('modal-backup'); });
+
+  // Kho vật tư sub-view toggle + Detail drawer + Formula modal
+  document.querySelectorAll('#inv-sub-toggle [data-inv-view]').forEach(b => b.addEventListener('click', () => switchInventoryView(b.dataset.invView)));
+  document.getElementById('btn-open-est-formula')?.addEventListener('click', () => { updateEstimateSandbox(); openModal('modal-est-formula'); });
+  document.getElementById('btn-close-cost-drawer')?.addEventListener('click', closeCostDrawer);
+  document.getElementById('btn-cost-drawer-ok')?.addEventListener('click', closeCostDrawer);
+  document.getElementById('cost-detail-drawer')?.addEventListener('click', (e) => { if (e.target.id === 'cost-detail-drawer') closeCostDrawer(); });
 
   // Tab buttons
   document.getElementById('btn-open-purchase-modal')?.addEventListener('click', openPurchaseModal);
   document.getElementById('btn-open-issue-modal')?.addEventListener('click', openIssueModal);
   document.getElementById('btn-ledger-month')?.addEventListener('click', () => { state.ledgerPeriod = 'MONTH'; renderInventoryLedgerTab(); });
   document.getElementById('btn-ledger-year')?.addEventListener('click', () => { state.ledgerPeriod = 'YEAR'; renderInventoryLedgerTab(); });
-  document.getElementById('btn-open-expense-modal').addEventListener('click', openExpenseModal);
+  document.getElementById('btn-open-expense-modal')?.addEventListener('click', openExpenseModal);
   ['pur-qty', 'pur-unit-price'].forEach(id => document.getElementById(id)?.addEventListener('input', () => {
     const q = Number(document.getElementById('pur-qty')?.value || 0);
     const p = parseMoney(document.getElementById('pur-unit-price')?.value);
@@ -2780,8 +2930,8 @@ function bindUiEvents() {
   document.getElementById('btn-export-pnl-csv')?.addEventListener('click', () => {
     window.location.href = `/api/export/csv?kind=pnl&season=${encodeURIComponent(state.season)}&month=${encodeURIComponent(state.month)}`;
   });
-  document.getElementById('btn-tab-add-care').addEventListener('click', () => { document.getElementById('care-date-input').value = todayIn2027(); openModal('modal-care'); });
-  document.getElementById('btn-add-supply').addEventListener('click', () => openModal('modal-supply'));
+  document.getElementById('btn-tab-add-care')?.addEventListener('click', () => { document.getElementById('care-date-input').value = todayIn2027(); openModal('modal-care'); });
+  document.getElementById('btn-add-supply')?.addEventListener('click', () => { closeAllDrop(); openModal('modal-supply'); });
   document.getElementById('btn-tab-add-harvest').addEventListener('click', openHarvestModal);
   document.getElementById('btn-tab-add-pest').addEventListener('click', () => { document.getElementById('pest-date-input').value = todayIn2027(); openModal('modal-pest'); });
   document.getElementById('btn-tab-create-snapshot').addEventListener('click', () => openModal('modal-backup'));
@@ -3084,36 +3234,56 @@ function renderInventoryLedgerTab() {
     if (state.season && state.season !== 'ALL') {
       rows = rows.filter(r => String(r.year) === String(state.season));
     }
-    ledgerTbody.innerHTML = rows.map(r => `
-      <tr>
-        <td style="white-space:nowrap;"><strong>${escapeHtml(r.period)}</strong></td>
+    ledgerTbody.innerHTML = rows.map((r, idx) => `
+      <tr class="cost-row-clickable" data-led-idx="${idx}">
+        <td style="white-space:nowrap;"><strong>${escapeHtml(r.period)}</strong><span class="cell-sub-clean">Đầu: ${fmtNum(r.opening_qty)} ${escapeHtml(r.unit)}</span></td>
         <td><strong>${escapeHtml(r.item_name)}</strong></td>
-        <td>${escapeHtml(r.unit)}</td>
-        <td style="white-space:nowrap;">${fmtNum(r.opening_qty)} <span style="color:var(--text-dim);">(${fmtVnd(r.opening_val_vnd)})</span></td>
-        <td style="white-space:nowrap;color:#38bdf8;">${fmtNum(r.purchased_qty)} <span style="opacity:0.85;">(${fmtVnd(r.purchased_val_vnd)})</span></td>
-        <td style="white-space:nowrap;color:#fbbf24;">${fmtNum(r.issued_qty)} <span style="opacity:0.85;">(${fmtVnd(r.issued_val_vnd)})</span></td>
-        <td style="white-space:nowrap;color:var(--emerald-400);font-weight:700;">${fmtNum(r.closing_qty)} <span>(${fmtVnd(r.closing_val_vnd)})</span></td>
+        <td class="num-col col-hide-sm">${fmtNum(r.purchased_qty)} ${escapeHtml(r.unit)}<span class="cell-sub-clean">${fmtVnd(r.purchased_val_vnd)}</span></td>
+        <td class="num-col">${fmtNum(r.issued_qty)} ${escapeHtml(r.unit)}<span class="cell-sub-clean">${fmtVnd(r.issued_val_vnd)}</span></td>
+        <td class="num-col"><strong>${fmtNum(r.closing_qty)} ${escapeHtml(r.unit)}</strong><span class="cell-sub-clean">${fmtVnd(r.closing_val_vnd)}</span></td>
       </tr>
-    `).join('') || `<tr><td colspan="7" style="text-align:center;color:var(--text-dim);padding:18px;">Chưa có dữ liệu nhập/xuất vật tư. Bấm <strong>"📥 + Mua vào (Nhập kho)"</strong> để bắt đầu.</td></tr>`;
+    `).join('') || `<tr><td colspan="5" style="text-align:center;color:var(--text-dim);padding:20px;">Chưa có dữ liệu nhập/xuất vật tư. Bấm <strong>"+ Thêm" → "Mua vào"</strong> để bắt đầu.</td></tr>`;
+    ledgerTbody.querySelectorAll('[data-led-idx]').forEach(tr => tr.addEventListener('click', () => {
+      const r = rows[Number(tr.dataset.ledIdx)];
+      if (!r) return;
+      openCostDrawer(`Sổ tồn kho ${r.period} — ${r.item_name}`, [
+        ['Kỳ theo dõi', r.period],
+        ['Đơn vị tính', r.unit],
+        ['Tồn đầu kỳ', `${fmtNum(r.opening_qty)} ${r.unit} (${fmtVnd(r.opening_val_vnd)})`],
+        ['Mua vào', `${fmtNum(r.purchased_qty)} ${r.unit} (${fmtVnd(r.purchased_val_vnd)})`],
+        ['Xuất dùng (tính chi phí)', `${fmtNum(r.issued_qty)} ${r.unit} (${fmtVnd(r.issued_val_vnd)})`],
+        ['Tồn cuối chuyển kỳ sau', `${fmtNum(r.closing_qty)} ${r.unit} (${fmtVnd(r.closing_val_vnd)})`],
+      ], 'Mua vào chỉ tăng tồn kho. Chỉ phần xuất sử dụng mới tính vào chi phí theo bình quân gia quyền.');
+    }));
   }
 
   const purTbody = document.getElementById('purchases-tbody');
   if (purTbody) {
     const purs = state.data?.material_purchases || [];
     purTbody.innerHTML = purs.map(p => `
-      <tr>
+      <tr class="cost-row-clickable" data-pur-row="${escapeHtml(p.id)}">
         <td style="white-space:nowrap;">${escapeHtml(p.purchase_date)}</td>
-        <td><strong>${escapeHtml(p.item_name)}</strong>${p.supplier_note ? `<div style="font-size:10.5px;color:var(--text-dim);">${escapeHtml(p.supplier_note)}</div>` : ''}</td>
-        <td style="white-space:nowrap;">${fmtNum(p.quantity)} ${escapeHtml(p.unit)} × ${fmtVnd(p.unit_price_vnd)}</td>
-        <td style="white-space:nowrap;color:#38bdf8;font-weight:700;">${fmtVnd(p.total_amount_vnd)}</td>
-        <td><button type="button" class="btn btn-danger btn-sm" data-del-pur="${escapeHtml(p.id)}" title="Xóa mềm phiếu mua">✕</button></td>
+        <td><strong>${escapeHtml(p.item_name)}</strong></td>
+        <td class="num-col col-hide-sm">${fmtNum(p.quantity)} ${escapeHtml(p.unit)} × ${fmtVnd(p.unit_price_vnd)}</td>
+        <td class="num-col"><strong>${fmtVnd(p.total_amount_vnd)}</strong></td>
       </tr>
-    `).join('') || `<tr><td colspan="5" style="text-align:center;color:var(--text-dim);padding:14px;">Chưa có phiếu mua vào nào.</td></tr>`;
-    purTbody.querySelectorAll('[data-del-pur]').forEach(btn => btn.addEventListener('click', async () => {
-      if (!confirm('Chuyển phiếu mua vào này vào Thùng rác? (Không xóa được nếu đã xuất dùng vượt tồn)')) return;
-      const res = await apiCall(`/api/inventory/purchases/${encodeURIComponent(btn.dataset.delPur)}`, 'DELETE');
-      showToast(res.message);
-      await loadBootstrapData();
+    `).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:16px;">Chưa có phiếu mua vào nào.</td></tr>`;
+    purTbody.querySelectorAll('[data-pur-row]').forEach(tr => tr.addEventListener('click', () => {
+      const p = purs.find(x => x.id === tr.dataset.purRow);
+      if (!p) return;
+      openCostDrawer('Chi tiết phiếu mua vào', [
+        ['Ngày mua', p.purchase_date],
+        ['Vật tư', p.item_name],
+        ['Số lượng', `${fmtNum(p.quantity)} ${p.unit}`],
+        ['Đơn giá', `${fmtVnd(p.unit_price_vnd)}/${p.unit}`],
+        ['Thành tiền nhập kho', fmtVnd(p.total_amount_vnd)],
+        ['Ghi chú', p.supplier_note || '—'],
+      ], 'Khoản này tăng tồn kho, chưa tính vào chi phí lãi / lỗ.', `<button type="button" class="btn btn-danger" id="cd-del-pur">Xóa</button>`);
+      document.getElementById('cd-del-pur')?.addEventListener('click', async () => {
+        if (!confirm('Chuyển phiếu mua vào này vào Thùng rác? (Không xóa được nếu đã xuất dùng vượt tồn)')) return;
+        const res = await apiCall(`/api/inventory/purchases/${encodeURIComponent(p.id)}`, 'DELETE');
+        closeCostDrawer(); showToast(res.message); await loadBootstrapData();
+      });
     }));
   }
 
@@ -3121,19 +3291,30 @@ function renderInventoryLedgerTab() {
   if (issTbody) {
     const isss = state.data?.material_issues || [];
     issTbody.innerHTML = isss.map(i => `
-      <tr>
+      <tr class="cost-row-clickable" data-iss-row="${escapeHtml(i.id)}">
         <td style="white-space:nowrap;">${escapeHtml(i.issue_date)}</td>
-        <td><strong>${escapeHtml(i.item_name)}</strong><div style="font-size:11px;color:var(--emerald-400);">→ ${escapeHtml(i.target_label || 'Dùng chung')}</div></td>
-        <td style="white-space:nowrap;">${fmtNum(i.quantity)} ${escapeHtml(i.unit)} × ${fmtVnd(i.unit_cost_vnd || 0)}</td>
-        <td style="white-space:nowrap;color:#fbbf24;font-weight:700;">${fmtVnd(i.total_cost_vnd || 0)}</td>
-        <td><button type="button" class="btn btn-danger btn-sm" data-del-iss="${escapeHtml(i.id)}" title="Xóa mềm phiếu xuất (hoàn tồn)">✕</button></td>
+        <td><strong>${escapeHtml(i.item_name)}</strong><span class="cell-sub-clean">${escapeHtml(i.target_label || 'Dùng chung')}</span></td>
+        <td class="num-col col-hide-sm">${fmtNum(i.quantity)} ${escapeHtml(i.unit)} × ${fmtVnd(i.unit_cost_vnd || 0)}</td>
+        <td class="num-col"><strong>${fmtVnd(i.total_cost_vnd || 0)}</strong></td>
       </tr>
-    `).join('') || `<tr><td colspan="5" style="text-align:center;color:var(--text-dim);padding:14px;">Chưa có phiếu xuất sử dụng nào.</td></tr>`;
-    issTbody.querySelectorAll('[data-del-iss]').forEach(btn => btn.addEventListener('click', async () => {
-      if (!confirm('Chuyển phiếu xuất sử dụng này vào Thùng rác? (Tự động hoàn tồn kho)')) return;
-      const res = await apiCall(`/api/inventory/issues/${encodeURIComponent(btn.dataset.delIss)}`, 'DELETE');
-      showToast(res.message);
-      await loadBootstrapData();
+    `).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:16px;">Chưa có phiếu xuất sử dụng nào.</td></tr>`;
+    issTbody.querySelectorAll('[data-iss-row]').forEach(tr => tr.addEventListener('click', () => {
+      const i = isss.find(x => x.id === tr.dataset.issRow);
+      if (!i) return;
+      openCostDrawer('Chi tiết phiếu xuất sử dụng', [
+        ['Ngày xuất', i.issue_date],
+        ['Vật tư', i.item_name],
+        ['Dùng cho', i.target_label || 'Dùng chung'],
+        ['Số lượng', `${fmtNum(i.quantity)} ${i.unit}`],
+        ['Đơn giá bình quân', `${fmtVnd(i.unit_cost_vnd || 0)}/${i.unit}`],
+        ['Chi phí tính lãi/lỗ', fmtVnd(i.total_cost_vnd || 0)],
+        ['Ghi chú', i.note || '—'],
+      ], '', `<button type="button" class="btn btn-danger" id="cd-del-iss">Xóa (hoàn tồn)</button>`);
+      document.getElementById('cd-del-iss')?.addEventListener('click', async () => {
+        if (!confirm('Chuyển phiếu xuất sử dụng này vào Thùng rác? (Tự động hoàn tồn kho)')) return;
+        const res = await apiCall(`/api/inventory/issues/${encodeURIComponent(i.id)}`, 'DELETE');
+        closeCostDrawer(); showToast(res.message); await loadBootstrapData();
+      });
     }));
   }
 }
@@ -3186,12 +3367,26 @@ function openIssueModal() {
   const tgt = document.getElementById('iss-target');
   if (tgt) {
     const revCats = state.data?.revenue_categories || [];
+    const plots = state.data?.plots || [];
     const pa = state.data?.pond_areas || { pond_1: { width_m: 7, length_m: 12, area_m2: 84 }, pond_2: { width_m: 5, length_m: 15, area_m2: 75 } };
+    const coffeePlotsHtml = plots.map(p => `<option value="PLOT|${escapeHtml(p.id)}">${escapeHtml(p.name)} (${(Number(p.area_m2 || 0) / 10000).toFixed(2)} ha)</option>`).join('');
+    const otherCropsHtml = revCats
+      .filter(c => c.code !== 'COFFEE')
+      .map(c => `<option value="CROP|${escapeHtml(c.code)}">${escapeHtml(c.name)}</option>`)
+      .join('');
     tgt.innerHTML = `
-      <option value="POND_1|">💧 Ao 1 (${pa.pond_1.width_m}×${pa.pond_1.length_m}m = ${pa.pond_1.area_m2} m²)</option>
-      <option value="POND_2|">💧 Ao 2 (${pa.pond_2.width_m}×${pa.pond_2.length_m}m = ${pa.pond_2.area_m2} m²)</option>
-      ${revCats.map(c => `<option value="CROP|${escapeHtml(c.code)}">${escapeHtml(c.icon || '🌱')} ${escapeHtml(c.name)}</option>`).join('')}
-      <option value="GENERAL|">🌐 Hạng mục chung toàn trang trại</option>
+      <optgroup label="Ao cá">
+        <option value="POND_1|">Ao 1 (${pa.pond_1.width_m}×${pa.pond_1.length_m}m = ${pa.pond_1.area_m2} m²)</option>
+        <option value="POND_2|">Ao 2 (${pa.pond_2.width_m}×${pa.pond_2.length_m}m = ${pa.pond_2.area_m2} m²)</option>
+      </optgroup>
+      <optgroup label="Cà phê">
+        <option value="CROP|COFFEE">Cà phê (chung cả 3 khu)</option>
+        ${coffeePlotsHtml}
+      </optgroup>
+      <optgroup label="Cây khác &amp; Dùng chung">
+        ${otherCropsHtml}
+        <option value="GENERAL|">Dùng chung toàn trang trại</option>
+      </optgroup>
     `;
   }
   document.getElementById('iss-date').value = todayIn2027();

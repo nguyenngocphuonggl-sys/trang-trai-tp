@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=6.11.2" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=6.12.0" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -76,7 +76,7 @@
 
       <div class="sidebar-footer">
         <button class="version-pill-btn" id="btn-sidebar-version" title="Xem lịch sử phiên bản & bản sao lưu">
-          <span>🔖 <strong id="sidebar-version-label">v6.11.2</strong></span>
+          <span>🔖 <strong id="sidebar-version-label">v6.12.0</strong></span>
           <span id="sidebar-version-sub" style="font-size:10.5px;opacity:0.8;">Bản mới nhất</span>
         </button>
       </div>
@@ -119,74 +119,76 @@
               <option value="2027-12">Tháng 12/2027</option>
             </select>
           </div>
+          <div class="topbar-dropdown" id="dd-global-add">
+            <button type="button" class="btn btn-primary" id="btn-global-add" aria-haspopup="true" aria-expanded="false">+ Thêm ▾</button>
+            <div class="topbar-dropdown-menu" role="menu">
+              <button type="button" class="topbar-dd-item" id="dd-add-purchase"><strong>Mua vào (nhập kho)</strong><span>Tăng tồn kho, chưa tính chi phí</span></button>
+              <button type="button" class="topbar-dd-item" id="dd-add-issue"><strong>Xuất sử dụng</strong><span>Tính chi phí bình quân gia quyền</span></button>
+              <button type="button" class="topbar-dd-item" id="dd-add-expense"><strong>Chi phí / Tài sản</strong><span>Chi dùng ngay hoặc TSCĐ khấu hao</span></button>
+              <button type="button" class="topbar-dd-item" id="dd-add-care"><strong>Nhật ký canh tác</strong><span>Công việc &amp; vật tư theo khu</span></button>
+              <div class="topbar-dd-divider"></div>
+              <button type="button" class="topbar-dd-item" id="dd-add-harvest"><strong>Doanh thu / Thu hoạch</strong><span>Ghi sản lượng &amp; giá bán</span></button>
+              <button type="button" class="topbar-dd-item" id="dd-add-pest"><strong>Báo sâu bệnh</strong><span>Cảnh báo trên bản đồ</span></button>
+            </div>
+          </div>
+
+          <div class="topbar-dropdown" id="dd-global-more">
+            <button type="button" class="btn btn-secondary" id="btn-global-more" aria-haspopup="true" aria-expanded="false">Khác ▾</button>
+            <div class="topbar-dropdown-menu" role="menu">
+              <button type="button" class="topbar-dd-item" id="btn-export-expenses-csv"><strong>Xuất Excel (CSV)</strong><span>Tải sổ chi phí UTF-8</span></button>
+              <button type="button" class="topbar-dd-item" id="dd-more-backup"><strong>Lưu sao lưu</strong><span>Mở quản lý phiên bản &amp; khôi phục</span></button>
+              <button type="button" class="topbar-dd-item" id="btn-add-supply"><strong>Thêm vật tư vào kho</strong><span>Thiết lập mức tồn cảnh báo</span></button>
+            </div>
+          </div>
+
           <button type="button" class="theme-toggle-btn" id="btn-theme-toggle" title="Tự động đổi Sáng (06:00-17:59) / Tối (18:00-05:59). Bấm để chuyển tay.">
             ☀️ Sáng (Tự động)
           </button>
         </div>
       </header>
 
-      <!-- ==================== TOP COLORFUL QUICK ACTION BAR (Góc trên cùng, màu sắc nổi bật) ==================== -->
-      <div class="floating-quick-bar" id="floating-quick-bar">
-        <span class="quick-bar-tag">⚡ THAO TÁC NHANH:</span>
-        <button class="quick-action-btn primary" id="qa-btn-expense">
-          <span>💸</span><span>+ Nhập chi phí</span>
-        </button>
-        <button class="quick-action-btn harvest" id="qa-btn-harvest">
-          <span>⚖️</span><span>+ Doanh thu / Thu hoạch</span>
-        </button>
-        <button class="quick-action-btn" id="qa-btn-care">
-          <span>📋</span><span>+ Nhật ký</span>
-        </button>
-        <button class="quick-action-btn pest" id="qa-btn-pest">
-          <span>🚨</span><span>+ Báo sâu bệnh</span>
-        </button>
-        <button class="quick-action-btn backup" id="qa-btn-backup">
-          <span>💾</span><span>Lưu Backup</span>
-        </button>
-        <button class="quick-action-btn reset3d" id="qa-btn-reset3d">
-          <span>🧭</span><span>Góc 3D mặc định</span>
-        </button>
-      </div>
-
       <!-- Scrollable Content -->
       <main class="content-viewport">
         <!-- Mobile KPI Toggle -->
         <button type="button" class="mobile-kpi-toggle" id="btn-mobile-kpi-toggle" aria-expanded="true">
-          📊 Ẩn / Hiện thẻ thống kê nhanh
+          Ẩn / Hiện 3 thẻ tài chính
         </button>
 
-        <!-- Global KPI Strip -->
-        <section class="kpi-grid" id="kpi-strip">
+        <!-- Global KPI Strip: CHỈ GIỮ 3 THẺ (Doanh thu, Chi phí tính lãi/lỗ, Lãi/Lỗ) -->
+        <section class="kpi-grid kpi-grid-3" id="kpi-strip">
           <div class="kpi-card">
-            <div class="kpi-header"><span>Diện Tích &amp; Tổng Cây</span><span>🌳</span></div>
-            <div class="kpi-value" id="kpi-area-trees">2.87 ha</div>
-            <div class="kpi-sub" id="kpi-trees-sub">Đang tải số cây theo hàng...</div>
-            <div id="kpi-pond-area-badge" style="font-size:11px;color:#38bdf8;font-weight:700;margin-top:3px;">💧 Ao 1: 7×12m = 84 m² • Ao 2: 5×15m = 75 m² • Tổng: 159 m²</div>
+            <div class="kpi-header"><span>Doanh thu</span></div>
+            <div class="kpi-value emerald kpi-num-right" id="kpi-revenue">0 ₫</div>
+            <div class="kpi-sub kpi-sub-right" id="kpi-yield-sub">Cà phê • Tiêu • Sầu riêng</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-header"><span>Doanh Thu Mùa Vụ</span><span>💰</span></div>
-            <div class="kpi-value emerald" id="kpi-revenue">0 ₫</div>
-            <div class="kpi-sub" id="kpi-yield-sub">Cà phê • Tiêu • Sầu riêng</div>
+            <div class="kpi-header"><span>Chi phí tính lãi/lỗ</span></div>
+            <div class="kpi-value kpi-num-right" id="kpi-cost">0 ₫</div>
+            <div class="kpi-sub kpi-sub-right" id="kpi-cost-sub">Xuất dùng + CP trực tiếp + Khấu hao</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-header"><span>Tổng Chi Phí</span><span>💸</span></div>
-            <div class="kpi-value amber" id="kpi-cost">0 ₫</div>
-            <div class="kpi-sub" id="kpi-cost-sub">Mua vào riêng + Chung + Nhân công</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-header"><span>Lãi / Lỗ Ròng</span><span>📈</span></div>
-            <div class="kpi-value emerald" id="kpi-profit">0 ₫</div>
-            <div class="kpi-sub" id="kpi-margin-sub">Doanh thu − Chi phí</div>
-          </div>
-          <div class="kpi-card kpi-clickable" id="kpi-card-alerts" role="button" tabindex="0" title="Bấm để mở ngay danh sách cảnh báo sâu bệnh hoặc vật tư sắp hết">
-            <div class="kpi-header"><span>Cảnh Báo Vận Hành</span><span>🚨</span></div>
-            <div class="kpi-value" id="kpi-alerts">0 cảnh báo</div>
-            <div class="kpi-sub" id="kpi-alerts-sub">Sâu bệnh &amp; Tồn kho vật tư</div>
+            <div class="kpi-header"><span>Lãi / Lỗ</span></div>
+            <div class="kpi-value emerald kpi-num-right" id="kpi-profit">0 ₫</div>
+            <div class="kpi-sub kpi-sub-right" id="kpi-margin-sub">Doanh thu − Chi phí</div>
           </div>
         </section>
 
         <!-- ==================== TAB 1: 3D OVERVIEW ==================== -->
         <section class="tab-panel active" id="tab-overview">
+          <!-- Diện tích, số cây, ao và cảnh báo chuyển về trang Tổng quan -->
+          <div class="overview-farm-strip" id="overview-farm-strip">
+            <div class="kpi-card">
+              <div class="kpi-header"><span>Diện tích, cây &amp; ao</span></div>
+              <div class="kpi-value" id="kpi-area-trees" style="font-size:18px;">2.87 ha</div>
+              <div class="kpi-sub" id="kpi-trees-sub">Đang tải số cây theo hàng...</div>
+              <div id="kpi-pond-area-badge" class="overview-pond-badge">Ao 1: 7×12m = 84 m² • Ao 2: 5×15m = 75 m² • Tổng: 159 m²</div>
+            </div>
+            <div class="kpi-card kpi-clickable" id="kpi-card-alerts" role="button" tabindex="0" title="Bấm để mở ngay danh sách cảnh báo sâu bệnh hoặc vật tư sắp hết">
+              <div class="kpi-header"><span>Cảnh báo vận hành</span></div>
+              <div class="kpi-value" id="kpi-alerts" style="font-size:18px;">0 cảnh báo</div>
+              <div class="kpi-sub" id="kpi-alerts-sub">Sâu bệnh &amp; tồn kho vật tư</div>
+            </div>
+          </div>
           <div class="stage-3d-wrapper">
             <div class="hud-top-left">
               <div class="hud-toolbar">
@@ -302,498 +304,460 @@
           <div class="grid-2" id="plots-cards-container"></div>
         </section>
 
-        <!-- ==================== TAB 3: CHI PHÍ (RENAMED FROM NHẬT KÝ & KHO VẬT TƯ) ==================== -->
+        <!-- ==================== TAB 3: CHI PHÍ (5 TAB GỌN GÀNG v6.12.0) ==================== -->
         <section class="tab-panel" id="tab-care">
-          <div class="section-header">
-            <div>
-              <h2>Quản Lý Chi Phí Đầu Tư &amp; Mua Vào Theo Loại Cây / Toàn Trang Trại</h2>
-              <p style="font-size:12.5px;color:var(--text-dim);">Tách bạch chi phí mua phân bón, thuốc, nhân công riêng cho <strong>Cà phê, Hồ tiêu, Sầu riêng</strong> hoặc <strong>dùng chung toàn trang trại</strong> (ống nước, điện bơm, thiết bị...).</p>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-primary" id="btn-open-purchase-modal" title="Chỉ tăng tồn kho, CHƯA tính vào chi phí Lãi/Lỗ">📥 + Mua vào (Nhập kho)</button>
-              <button class="btn btn-amber" id="btn-open-issue-modal" title="Xuất vật tư dùng cho Ao/Hạng mục — tính vào chi phí theo bình quân gia quyền">📤 + Xuất sử dụng</button>
-              <button class="btn btn-secondary btn-sm" id="btn-open-expense-modal" title="Chi phí dùng ngay (nhân công, điện...) hoặc Tài sản cố định khấu hao">➕ CP dùng ngay / TSCĐ</button>
-              <button class="btn btn-secondary btn-sm" id="btn-export-expenses-csv" title="Xuất Excel / CSV (UTF-8 tiếng Việt)">⬇ Excel/CSV</button>
-              <button class="btn btn-secondary btn-sm" id="btn-tab-add-care">+ Ghi nhật ký</button>
-              <button class="btn btn-secondary btn-sm" id="btn-add-supply">+ Thêm vật tư</button>
-            </div>
+          <!-- 5 tab gạch chân — mỗi lần chỉ hiện 1 tab -->
+          <div class="cost-tabs-bar" role="tablist" aria-label="Các mục Chi phí">
+            <button type="button" class="cost-tab-btn active" data-cost-subtab="sub-overview" id="subtab-btn-overview">Tổng quan</button>
+            <button type="button" class="cost-tab-btn" data-cost-subtab="sub-ledger" id="subtab-btn-ledger">Kho vật tư <span class="nav-badge warn-badge" id="badge-subtab-low-stock" style="display:none;margin-left:6px;"></span></button>
+            <button type="button" class="cost-tab-btn" data-cost-subtab="sub-expenses" id="subtab-btn-expenses">Tài sản &amp; khấu hao</button>
+            <button type="button" class="cost-tab-btn" data-cost-subtab="sub-carelogs" id="subtab-btn-carelogs">Nhật ký canh tác</button>
+            <button type="button" class="cost-tab-btn" data-cost-subtab="sub-estimate" id="subtab-btn-estimate">Dự trù</button>
           </div>
 
-          <!-- 5 Thẻ tổng hợp chi phí theo đối tượng -->
-          <div class="kpi-grid" style="margin-bottom:14px;" id="expense-summary-cards"></div>
-
-          <!-- Sub-tabs inside Chi phí -->
-          <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
-            <button class="hud-btn active" data-cost-subtab="sub-ledger" id="subtab-btn-ledger">📊 Mua vào • Xuất dùng • Tồn kho</button>
-            <button class="hud-btn" data-cost-subtab="sub-expenses" id="subtab-btn-expenses">💰 Chi phí trực tiếp &amp; Khấu hao TSCĐ</button>
-            <button class="hud-btn" data-cost-subtab="sub-carelogs" id="subtab-btn-carelogs">📋 Nhật ký canh tác</button>
-            <button class="hud-btn" data-cost-subtab="sub-supplies" id="subtab-btn-supplies">📦 Kho vật tư nông nghiệp <span class="nav-badge danger" id="badge-subtab-low-stock" style="display:none;margin-left:5px;"></span></button>
-            <button class="hud-btn" data-cost-subtab="sub-estimate" id="subtab-btn-estimate">🧮 Dự trù vật tư</button>
-          </div>
-
-          <!-- Sub-tab 0: Mua vào / Xuất sử dụng / Sổ Nhập - Xuất - Tồn (v6.11.0) -->
-          <div id="sub-ledger">
-            <div class="panel-card" style="margin-bottom:14px;border-color:rgba(16,185,129,0.4);">
-              <div class="section-header" style="flex-wrap:wrap;gap:8px;">
+          <!-- Tab 1: TỔNG QUAN CHI PHÍ -->
+          <div id="sub-overview" class="cost-subpanel">
+            <div class="panel-card cost-panel-clean" style="margin-bottom:16px;">
+              <div class="section-header" style="flex-wrap:wrap;gap:10px;">
                 <div>
-                  <h2>📊 Sổ Nhập – Xuất – Tồn (Bình Quân Gia Quyền)</h2>
-                  <p style="font-size:12px;color:var(--text-dim);">Mua vào chỉ tăng tồn kho. <strong>Chỉ phần Xuất sử dụng mới tính vào chi phí Lãi/Lỗ.</strong> Tồn cuối tự động chuyển sang tồn đầu tháng sau / năm sau.</p>
+                  <h2>Chi phí tính lãi / lỗ theo nhóm</h2>
+                  <p class="cost-desc">Gồm xuất dùng vật tư, chi phí trực tiếp, khấu hao, lỗ báo hỏng, sửa chữa và nhật ký. Bấm vào từng nhóm để xem chi tiết.</p>
                 </div>
-                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                  <button type="button" class="hud-btn active" id="btn-ledger-month">Theo tháng</button>
-                  <button type="button" class="hud-btn" id="btn-ledger-year">Theo năm</button>
-                  <span id="ledger-total-stock-pill" class="badge HEALTHY" style="font-size:12px;padding:5px 11px;">Tồn kho: 0 ₫</span>
+                <span class="cost-pill-primary" id="cost-overview-total-pill">Tổng: 0 ₫</span>
+              </div>
+              <div class="cost-scope-grid" id="expense-summary-cards"></div>
+            </div>
+
+            <div class="panel-card cost-panel-clean">
+              <div class="section-header">
+                <div>
+                  <h2>Cơ cấu chi phí mùa vụ <span id="cost-season-label">2027</span></h2>
+                  <p class="cost-desc">Tiền mua vật tư còn nằm trong kho chưa tính vào chi phí lãi / lỗ.</p>
                 </div>
               </div>
               <div class="data-table-wrap">
-                <table class="data-table">
+                <table class="data-table cost-table-clean">
                   <thead>
                     <tr>
-                      <th>Kỳ</th>
-                      <th>Vật tư</th>
-                      <th>ĐVT</th>
-                      <th>Tồn đầu (SL / GT)</th>
-                      <th>Mua vào (SL / GT)</th>
-                      <th>Xuất dùng (SL / GT)</th>
-                      <th>Tồn cuối (SL / GT)</th>
+                      <th>Nguồn chi phí</th>
+                      <th class="col-hide-sm">Ghi chú</th>
+                      <th class="num-col">Số tiền (₫)</th>
                     </tr>
                   </thead>
-                  <tbody id="ledger-tbody"></tbody>
+                  <tbody id="cost-overview-breakdown"></tbody>
                 </table>
               </div>
+              <div class="cost-callout-note" id="cost-overview-stock-note"></div>
             </div>
+          </div>
 
-            <div class="grid-2" style="margin-bottom:14px;">
-              <div class="panel-card">
-                <div class="section-header" style="flex-wrap:wrap;gap:8px;">
-                  <h2>📥 Phiếu Mua Vào (Tăng Tồn Kho)</h2>
+          <!-- Tab 2: KHO VẬT TƯ (Sổ tồn kho • Phiếu mua • Phiếu xuất • Mức cảnh báo) -->
+          <div id="sub-ledger" class="cost-subpanel" style="display:none;">
+            <div class="panel-card cost-panel-clean">
+              <div class="cost-toolbar">
+                <div class="cost-segmented" id="inv-sub-toggle">
+                  <button type="button" class="active" data-inv-view="ledger">Sổ tồn kho</button>
+                  <button type="button" data-inv-view="purchases">Phiếu mua</button>
+                  <button type="button" data-inv-view="issues">Phiếu xuất</button>
+                  <button type="button" data-inv-view="alerts">Mức cảnh báo <span id="inv-alerts-count-tag"></span></button>
                 </div>
+                <div class="cost-toolbar-right" id="inv-period-wrap">
+                  <div class="cost-segmented">
+                    <button type="button" class="active" id="btn-ledger-month">Theo tháng</button>
+                    <button type="button" id="btn-ledger-year">Theo năm</button>
+                  </div>
+                  <span id="ledger-total-stock-pill" class="cost-pill-primary">Tồn kho: 0 ₫</span>
+                </div>
+              </div>
+
+              <!-- View: Sổ tồn kho -->
+              <div id="inv-view-ledger">
                 <div class="data-table-wrap">
-                  <table class="data-table">
+                  <table class="data-table cost-table-clean">
+                    <thead>
+                      <tr>
+                        <th>Kỳ</th>
+                        <th>Vật tư</th>
+                        <th class="num-col col-hide-sm">Mua vào</th>
+                        <th class="num-col">Xuất dùng</th>
+                        <th class="num-col">Tồn cuối</th>
+                      </tr>
+                    </thead>
+                    <tbody id="ledger-tbody"></tbody>
+                  </table>
+                </div>
+                <p class="cost-row-hint">Bấm vào dòng để xem tồn đầu kỳ, đơn vị tính và đơn giá bình quân gia quyền.</p>
+              </div>
+
+              <!-- View: Phiếu mua -->
+              <div id="inv-view-purchases" style="display:none;">
+                <div class="data-table-wrap">
+                  <table class="data-table cost-table-clean">
                     <thead>
                       <tr>
                         <th>Ngày</th>
                         <th>Vật tư</th>
-                        <th>SL × Đơn giá</th>
-                        <th>Thành tiền</th>
-                        <th></th>
+                        <th class="num-col col-hide-sm">SL × Đơn giá</th>
+                        <th class="num-col">Thành tiền (₫)</th>
                       </tr>
                     </thead>
                     <tbody id="purchases-tbody"></tbody>
                   </table>
                 </div>
+                <p class="cost-row-hint">Bấm vào phiếu để xem chi tiết, ghi chú hoặc xóa mềm vào Thùng rác.</p>
               </div>
-              <div class="panel-card">
-                <div class="section-header" style="flex-wrap:wrap;gap:8px;">
-                  <h2>📤 Phiếu Xuất Sử Dụng (Tính Chi Phí)</h2>
-                </div>
+
+              <!-- View: Phiếu xuất -->
+              <div id="inv-view-issues" style="display:none;">
                 <div class="data-table-wrap">
-                  <table class="data-table">
+                  <table class="data-table cost-table-clean">
                     <thead>
                       <tr>
                         <th>Ngày</th>
-                        <th>Vật tư • Dùng cho</th>
-                        <th>SL × ĐG BQ</th>
-                        <th>Chi phí</th>
-                        <th></th>
+                        <th>Vật tư / Dùng cho</th>
+                        <th class="num-col col-hide-sm">SL × ĐG BQ</th>
+                        <th class="num-col">Chi phí (₫)</th>
                       </tr>
                     </thead>
                     <tbody id="issues-tbody"></tbody>
                   </table>
                 </div>
+                <p class="cost-row-hint">Bấm vào phiếu để xem chi tiết nơi sử dụng, đơn giá bình quân hoặc xóa hoàn tồn.</p>
+              </div>
+
+              <!-- View: Mức cảnh báo (gộp từ sub-tab Kho vật tư cũ) -->
+              <div id="inv-view-alerts" style="display:none;">
+                <div id="supplies-alert-banner" style="display:none;margin-bottom:12px;"></div>
+                <div class="grid-2" id="supplies-list-container" style="gap:12px;"></div>
               </div>
             </div>
           </div>
 
-          <!-- Sub-tab 1: Chi phí trực tiếp & Khấu hao TSCĐ -->
-          <div id="sub-expenses" style="display:none;">
-            <div class="panel-card" style="margin-bottom:14px;">
-              <div class="section-header">
-                <h2>Bảng Chi Phí Mua Vào &amp; Đầu Tư (Vụ <span id="cost-season-label">2027</span>)</h2>
-                <select id="expense-filter-scope" class="form-control" style="padding:5px 10px;font-size:12.5px;width:auto;">
-                  <option value="ALL">Tất cả đối tượng chi</option>
-                </select>
-              </div>
-              <div class="data-table-wrap">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th>Ngày</th>
-                      <th>Phạm vi / Loại cây</th>
-                      <th>Hạng mục</th>
-                      <th>Nội dung mua / Chi</th>
-                      <th>Số lượng × Đơn giá</th>
-                      <th>Thành tiền gốc</th>
-                      <th>Tính vào vụ</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody id="expenses-tbody"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- Bảng Khấu Hao Vật Tư / Tài Sản Cố Định Nhiều Năm -->
-            <div class="panel-card" id="depreciation-card" style="border-color:rgba(56,189,248,0.35);">
+          <!-- Tab 3: TÀI SẢN & KHẤU HAO (Tài sản cố định • Lịch sử báo hỏng/sửa • Chi phí dùng ngay) -->
+          <div id="sub-expenses" class="cost-subpanel" style="display:none;">
+            <div class="panel-card cost-panel-clean" id="depreciation-card" style="margin-bottom:16px;">
               <div class="section-header" style="flex-wrap:wrap;gap:8px;">
                 <div>
-                  <h2>🔄 Bảng Khấu Hao Vật Tư &amp; Tài Sản Cố Định (Ống nước, Béc, Máy bơm...)</h2>
-                  <p style="font-size:12px;color:var(--text-dim);">Các khoản đầu tư dùng nhiều năm được tự động chia đều (đường thẳng) qua từng mùa vụ để tính đúng <strong>Lãi / Lỗ thực tế</strong>.</p>
+                  <h2>Tài sản cố định &amp; khấu hao</h2>
+                  <p class="cost-desc">Khấu hao đường thẳng theo từng tháng. Bấm vào dòng để xem chi tiết, báo hỏng thanh lý hoặc ghi sửa chữa.</p>
                 </div>
-                <span id="depreciation-total-pill" class="badge HARVESTING" style="font-size:12.5px;padding:5px 12px;">Khấu hao vụ này: 0 ₫</span>
+                <span id="depreciation-total-pill" class="cost-pill-primary">Khấu hao vụ này: 0 ₫</span>
               </div>
               <div class="data-table-wrap">
-                <table class="data-table">
+                <table class="data-table cost-table-clean">
                   <thead>
                     <tr>
-                      <th>Tài sản / Vật tư cố định</th>
-                      <th>Phạm vi</th>
-                      <th>SL (Dùng/Gốc)</th>
-                      <th>Thời gian dùng</th>
-                      <th>Nguyên giá (₫)</th>
-                      <th>Khấu hao / năm</th>
-                      <th>Phân bổ kỳ này</th>
-                      <th>Đã khấu hao</th>
-                      <th>Giá trị còn lại</th>
-                      <th></th>
+                      <th>Tài sản</th>
+                      <th class="col-hide-sm">SL dùng / gốc</th>
+                      <th class="num-col col-hide-sm">Phân bổ kỳ</th>
+                      <th class="num-col">Còn lại (₫)</th>
+                      <th class="num-col">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody id="depreciation-tbody"></tbody>
                 </table>
               </div>
-              <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);">
-                <div style="font-size:12.5px;font-weight:700;margin-bottom:6px;">📋 Lịch Sử Báo Hỏng &amp; Sửa Chữa TSCĐ</div>
-                <div class="data-table-wrap">
-                  <table class="data-table">
-                    <thead>
-                      <tr>
-                        <th>Ngày</th>
-                        <th>Tài sản</th>
-                        <th>Loại</th>
-                        <th>Chi tiết (SL / Lý do)</th>
-                        <th>GTCL / Tiền thu hồi</th>
-                        <th>Lỗ / Chi phí / TN khác</th>
-                        <th></th>
-                      </tr>
-                    </thead>
-                    <tbody id="asset-events-tbody"></tbody>
-                  </table>
+            </div>
+
+            <div class="panel-card cost-panel-clean" style="margin-bottom:16px;">
+              <div class="section-header">
+                <div>
+                  <h2>Lịch sử báo hỏng &amp; sửa chữa</h2>
+                  <p class="cost-desc">Khoản lỗ khi báo hỏng tính một lần vào tháng hỏng; thu hồi lớn hơn GTCL ghi vào thu nhập khác.</p>
                 </div>
               </div>
+              <div class="data-table-wrap">
+                <table class="data-table cost-table-clean">
+                  <thead>
+                    <tr>
+                      <th>Ngày</th>
+                      <th>Tài sản</th>
+                      <th class="col-hide-sm">Loại</th>
+                      <th class="num-col">Tác động P&amp;L</th>
+                    </tr>
+                  </thead>
+                  <tbody id="asset-events-tbody"></tbody>
+                </table>
+              </div>
+              <p class="cost-row-hint">Bấm vào dòng để xem chi tiết GTCL, tiền thu hồi, lý do hoặc xóa mềm.</p>
+            </div>
+
+            <div class="panel-card cost-panel-clean">
+              <div class="section-header" style="flex-wrap:wrap;gap:8px;">
+                <div>
+                  <h2>Chi phí dùng ngay</h2>
+                  <p class="cost-desc">Các khoản không qua kho vật tư và không khấu hao nhiều năm.</p>
+                </div>
+                <select id="expense-filter-scope" class="form-control" style="min-height:40px;font-size:14px;width:auto;min-width:180px;">
+                  <option value="ALL">Tất cả đối tượng chi</option>
+                </select>
+              </div>
+              <div class="data-table-wrap">
+                <table class="data-table cost-table-clean">
+                  <thead>
+                    <tr>
+                      <th>Ngày</th>
+                      <th>Nội dung</th>
+                      <th class="col-hide-sm">Nhóm</th>
+                      <th class="num-col">Tính vào vụ (₫)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="expenses-tbody"></tbody>
+                </table>
+              </div>
+              <p class="cost-row-hint">Bấm vào dòng để xem số lượng, đơn giá, ghi chú hoặc Sửa / Xóa.</p>
             </div>
           </div>
 
-          <!-- Sub-tab 2: Nhật ký canh tác -->
-          <div id="sub-carelogs" class="panel-card" style="display:none;">
-            <div class="section-header">
-              <h2>Nhật Ký Canh Tác (Tưới, Bón Phân, BVTV, Tỉa Cành)</h2>
-              <select id="care-filter-plot" class="form-control" style="padding:5px 10px;font-size:12.5px;">
+          <!-- Tab 4: NHẬT KÝ CANH TÁC -->
+          <div id="sub-carelogs" class="cost-subpanel panel-card cost-panel-clean" style="display:none;">
+            <div class="section-header" style="flex-wrap:wrap;gap:8px;">
+              <div>
+                <h2>Nhật ký canh tác</h2>
+                <p class="cost-desc">Công việc tưới, bón phân, BVTV và tỉa cành theo từng khu.</p>
+              </div>
+              <select id="care-filter-plot" class="form-control" style="min-height:40px;font-size:14px;width:auto;min-width:180px;">
                 <option value="ALL">Tất cả khu cà</option>
               </select>
             </div>
             <div class="data-table-wrap">
-              <table class="data-table">
+              <table class="data-table cost-table-clean">
                 <thead>
                   <tr>
                     <th>Ngày</th>
                     <th>Khu cà</th>
-                    <th>Hạng mục</th>
-                    <th>Vật tư xuất kho</th>
-                    <th>Tổng chi phí</th>
-                    <th></th>
+                    <th class="col-hide-sm">Công việc</th>
+                    <th class="num-col">Chi phí (₫)</th>
                   </tr>
                 </thead>
                 <tbody id="care-logs-tbody"></tbody>
               </table>
             </div>
+            <p class="cost-row-hint">Bấm vào dòng để xem vật tư xuất kho hoặc xóa hoàn tồn.</p>
           </div>
 
-          <!-- Sub-tab 3: Kho vật tư -->
-          <div id="sub-supplies" class="panel-card" style="display:none;">
-            <div class="section-header">
-              <h2>Tồn Kho Vật Tư Nông Nghiệp</h2>
-            </div>
-            <div id="supplies-alert-banner" style="display:none;"></div>
-            <div class="grid-2" id="supplies-list-container" style="gap:10px;"></div>
-          </div>
-
-          <!-- Sub-tab 4: Dự trù vật tư & chi phí (Số liệu cố định • g/kg • Theo khu / Loại cây / Tổng hợp) -->
-          <div id="sub-estimate" style="display:none;">
-            <div class="panel-card" style="margin-bottom:14px;">
-              <div class="section-header" style="flex-wrap:wrap;gap:10px;">
-                <div>
-                  <h2>🧮 Dự Trù Vật Tư &amp; Chi Phí (Theo Khu • Loại Cây • Tổng Hợp)</h2>
-                  <p style="font-size:12.5px;color:var(--text-dim);">Lấy <strong>số liệu cố định</strong> (số cây, khoảng cách, diện tích, mét hàng) từ trang trại để tính chính xác <strong>béc tưới</strong>, <strong>ống nhánh nhỏ</strong>, <strong>ống chính to</strong>, <strong>phân bón (chọn g hoặc kg/cây)</strong>, BVTV &amp; công.</p>
-                </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                  <select id="est-filter-crop" class="form-control" style="padding:5px 10px;font-size:12.5px;width:auto;" title="Lọc dự trù theo loại cây / phạm vi">
-                    <option value="ALL">Tất cả loại cây</option>
-                  </select>
-                  <select id="est-filter-plot" class="form-control" style="padding:5px 10px;font-size:12.5px;width:auto;" title="Lọc dự trù theo khu cà">
-                    <option value="ALL">Tất cả khu cà (2.87 ha)</option>
-                  </select>
-                  <button type="button" class="btn btn-secondary btn-sm" id="btn-est-reset">↺ Mặc định</button>
-                  <button type="button" class="btn btn-primary btn-sm" id="btn-est-save">💾 Lưu định mức</button>
-                </div>
+          <!-- Tab 5: DỰ TRÙ (3 BƯỚC RÕ RÀNG) -->
+          <div id="sub-estimate" class="cost-subpanel" style="display:none;">
+            <!-- Thanh lọc gọn -->
+            <div class="cost-toolbar" style="margin-bottom:14px;">
+              <div class="cost-toolbar-right">
+                <select id="est-filter-crop" class="form-control" style="min-height:40px;font-size:14px;width:auto;" title="Lọc dự trù theo loại cây">
+                  <option value="ALL">Tất cả loại cây</option>
+                </select>
+                <select id="est-filter-plot" class="form-control" style="min-height:40px;font-size:14px;width:auto;" title="Lọc dự trù theo khu cà">
+                  <option value="ALL">Tất cả khu cà</option>
+                </select>
               </div>
-              <div class="kpi-grid est-kpi-grid" id="est-kpi-cards"></div>
-              <div class="est-formula-note" id="est-formula-note"></div>
+              <div class="cost-toolbar-right">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-est-reset">Mặc định</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-est-save">Lưu định mức</button>
+              </div>
             </div>
 
-            <!-- Khối 1: Số liệu cố định từ CSDL (khóa cố định, chỉ đọc) -->
-            <div class="panel-card" style="margin-bottom:14px;border-color:rgba(52,211,153,0.3);">
+            <!-- Tổng hợp nhỏ -->
+            <div class="kpi-grid est-kpi-grid" id="est-kpi-cards" style="margin-bottom:16px;"></div>
+
+            <!-- Bước 1: Số liệu trang trại (chỉ xem + nút Sửa) -->
+            <div class="panel-card cost-panel-clean" style="margin-bottom:16px;">
               <div class="section-header" style="flex-wrap:wrap;gap:8px;">
                 <div>
-                  <h2>🔒 Số Liệu Cố Định Trang Trại (Cơ Sở Tính Dự Trù)</h2>
-                  <p style="font-size:12px;color:var(--text-dim);">Các số liệu dưới đây được <strong>khóa cố định</strong> và tự động lấy từ tab <em>Khu Cà &amp; Hàng Cây</em> làm chuẩn tính vật tư &amp; phân bón.</p>
+                  <h2><span class="est-step-pill">Bước 1</span>Số liệu trang trại</h2>
+                  <p class="cost-desc">Chỉ xem — tự động lấy từ danh mục Khu cà &amp; hàng cây.</p>
                 </div>
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-est-goto-plots">✏️ Sửa số cây / khoảng cách</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-est-goto-plots">Sửa</button>
               </div>
               <div class="data-table-wrap">
-                <table class="data-table">
+                <table class="data-table cost-table-clean">
                   <thead>
                     <tr>
                       <th>Khu đất</th>
-                      <th>Diện tích</th>
-                      <th>Số hàng &amp; Hướng</th>
-                      <th>Khoảng cách (cố định)</th>
-                      <th>Dài hàng ước tính</th>
-                      <th>☕ Cà phê</th>
-                      <th>🌶️ Tiêu</th>
-                      <th>🌳 Sầu riêng</th>
-                      <th>🌴 Cau</th>
-                      <th>🍊 Cam/Ổi</th>
-                      <th>Tổng cây</th>
+                      <th class="num-col">Diện tích</th>
+                      <th class="num-col col-hide-sm">Số hàng</th>
+                      <th class="num-col">Tổng cây</th>
                     </tr>
                   </thead>
                   <tbody id="est-fixed-tbody"></tbody>
                 </table>
               </div>
+              <p class="cost-row-hint">Bấm vào từng khu để xem khoảng cách hàng, chiều dài hàng và số cây từng loại.</p>
             </div>
 
-            <!-- Khối 2: Định mức & Đơn giá + Máy tính nhẩm nhanh -->
-            <div class="panel-card" style="margin-bottom:14px;">
+            <!-- Bước 2: Định mức và đơn giá (4 nhóm thu gọn/mở ra) -->
+            <div class="panel-card cost-panel-clean" style="margin-bottom:16px;">
               <div class="section-header" style="flex-wrap:wrap;gap:8px;">
                 <div>
-                  <h2>⚙️ Định Mức &amp; Đơn Giá Dự Kiến (Chỉnh trực tiếp — tự tính ngay)</h2>
-                  <p style="font-size:12px;color:var(--text-dim);">Hỗ trợ chọn đơn vị phân bón <strong>g/cây</strong> hoặc <strong>kg/cây</strong> riêng cho từng loại cây. VD: <em>5 g/cây × 100 cây = 500 g (0,5 kg)</em>.</p>
+                  <h2><span class="est-step-pill">Bước 2</span>Định mức và đơn giá</h2>
+                  <p class="cost-desc">Bấm từng nhóm để mở hoặc thu gọn. Mỗi ô ghi rõ đơn vị tính và có thể sửa trực tiếp.</p>
                 </div>
               </div>
-              <div class="est-norms-grid-v2" id="est-norms-grid">
-                <div class="est-norm-card">
-                  <div class="est-norm-title">💧 Tưới tiêu: Béc • Ống nhánh nhỏ • Ống chính to</div>
-                  <div class="est-card-scope-row">
-                    <label><span>Loại cây / Phạm vi</span><select class="form-control" data-est-norm-str="irr_scope" data-est-scope-select="1"></select></label>
-                    <label><span>Khu cà</span><select class="form-control" data-est-norm-str="irr_plot" data-est-plot-select="1"></select></label>
-                  </div>
-                  <div class="est-card-mini-total" id="est-mini-irr"></div>
-                  <div class="est-norm-fields">
-                    <label><span>Số béc / cây (VD: 1 béc/cây)</span><input type="number" step="0.5" min="0" class="form-control" data-est-norm="emitters_per_tree" /></label>
-                    <label><span>Ống nhỏ / 1m chiều dài hàng (m)</span><input type="number" step="0.1" min="0" class="form-control" data-est-norm="lateral_m_per_row_m" /></label>
-                    <label><span>Ống chính to / 100m ống nhỏ (m)</span><input type="number" step="1" min="0" class="form-control" data-est-norm="main_m_per_100m_lateral" /></label>
-                    <label><span>Dự phòng uốn lượn (%)</span><input type="number" step="1" min="0" class="form-control" data-est-norm="pipe_slack_pct" /></label>
-                    <label><span>Ống chính dẫn từ ao / khu (m)</span><input type="number" step="1" min="0" class="form-control" data-est-norm="main_feed_per_plot_m" /></label>
-                    <label><span>Chiều dài 1 cuộn dây PE (m)</span><input type="number" step="10" min="10" class="form-control" data-est-norm="coil_length_m" /></label>
-                    <label><span>Giá ống nhỏ PE (₫/m)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="lateral_pipe_price_vnd" /></label>
-                    <label><span>Giá ống to PVC/HDPE (₫/m)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="main_pipe_price_vnd" /></label>
-                    <label style="grid-column:span 2;"><span>Giá béc phun + khởi thủy nối (₫/bộ)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="emitter_price_vnd" /></label>
-                  </div>
-                </div>
 
-                <div class="est-norm-card">
-                  <div class="est-norm-title">☕ Phân bón Cà phê (chọn g hoặc kg / cây / năm)</div>
-                  <div class="est-card-scope-row">
-                    <label><span>Loại cây / Phạm vi</span><select class="form-control" data-est-norm-str="coffee_fert_scope" data-est-scope-select="1"></select></label>
-                    <label><span>Khu cà</span><select class="form-control" data-est-norm-str="coffee_fert_plot" data-est-plot-select="1"></select></label>
-                  </div>
-                  <div class="est-card-mini-total" id="est-mini-coffee"></div>
-                  <div class="est-norm-fields">
-                    <label>
-                      <span>NPK cà phê (/cây)</span>
-                      <div class="dose-unit-wrap">
-                        <input type="number" step="any" min="0" class="form-control" data-est-norm="coffee_npk_dose" />
-                        <select class="form-control dose-unit-sel" data-est-norm-unit="coffee_npk_unit"><option value="g">g</option><option value="kg">kg</option></select>
-                      </div>
-                    </label>
-                    <label><span>Giá NPK (₫/kg)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="npk_price_vnd" /></label>
-                    <label>
-                      <span>Hữu cơ vi sinh (/cây)</span>
-                      <div class="dose-unit-wrap">
-                        <input type="number" step="any" min="0" class="form-control" data-est-norm="coffee_org_dose" />
-                        <select class="form-control dose-unit-sel" data-est-norm-unit="coffee_org_unit"><option value="g">g</option><option value="kg">kg</option></select>
-                      </div>
-                    </label>
-                    <label><span>Giá Hữu cơ (₫/kg)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="organic_price_vnd" /></label>
-                    <label>
-                      <span>Kali nuôi hạt (/cây)</span>
-                      <div class="dose-unit-wrap">
-                        <input type="number" step="any" min="0" class="form-control" data-est-norm="coffee_kali_dose" />
-                        <select class="form-control dose-unit-sel" data-est-norm-unit="coffee_kali_unit"><option value="g">g</option><option value="kg">kg</option></select>
-                      </div>
-                    </label>
-                    <label><span>Giá Kali (₫/kg)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="kali_price_vnd" /></label>
-                    <label>
-                      <span>Vôi cải tạo đất (/cây)</span>
-                      <div class="dose-unit-wrap">
-                        <input type="number" step="any" min="0" class="form-control" data-est-norm="coffee_lime_dose" />
-                        <select class="form-control dose-unit-sel" data-est-norm-unit="coffee_lime_unit"><option value="g">g</option><option value="kg">kg</option></select>
-                      </div>
-                    </label>
-                    <label><span>Giá Vôi bột (₫/kg)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="lime_price_vnd" /></label>
-                  </div>
-                </div>
-
-                <div class="est-norm-card">
-                  <div class="est-norm-title">🌳 Phân bón từng loại cây khác (chọn g / kg / cây)</div>
-                  <div class="est-card-scope-row">
-                    <label><span>Loại cây / Phạm vi</span><select class="form-control" data-est-norm-str="other_fert_scope" data-est-scope-select="1"></select></label>
-                    <label><span>Khu cà</span><select class="form-control" data-est-norm-str="other_fert_plot" data-est-plot-select="1"></select></label>
-                  </div>
-                  <div class="est-card-mini-total" id="est-mini-other"></div>
-                  <div class="est-norm-fields">
-                    <label>
-                      <span>🌶️ Hồ tiêu (/cây)</span>
-                      <div class="dose-unit-wrap">
-                        <input type="number" step="any" min="0" class="form-control" data-est-norm="pepper_fert_dose" />
-                        <select class="form-control dose-unit-sel" data-est-norm-unit="pepper_fert_unit"><option value="g">g</option><option value="kg">kg</option></select>
-                      </div>
-                    </label>
-                    <label><span>Giá phân Tiêu (₫/kg)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="pepper_fert_price_vnd" /></label>
-                    <label>
-                      <span>🌳 Sầu riêng (/cây)</span>
-                      <div class="dose-unit-wrap">
-                        <input type="number" step="any" min="0" class="form-control" data-est-norm="durian_fert_dose" />
-                        <select class="form-control dose-unit-sel" data-est-norm-unit="durian_fert_unit"><option value="g">g</option><option value="kg">kg</option></select>
-                      </div>
-                    </label>
-                    <label><span>Giá phân SR (₫/kg)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="durian_fert_price_vnd" /></label>
-                    <label>
-                      <span>🌴 Cau (/cây)</span>
-                      <div class="dose-unit-wrap">
-                        <input type="number" step="any" min="0" class="form-control" data-est-norm="areca_fert_dose" />
-                        <select class="form-control dose-unit-sel" data-est-norm-unit="areca_fert_unit"><option value="g">g</option><option value="kg">kg</option></select>
-                      </div>
-                    </label>
-                    <label><span>Giá phân Cau (₫/kg)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="areca_fert_price_vnd" /></label>
-                    <label>
-                      <span>🍊 Cam / Ổi / Khác</span>
-                      <div class="dose-unit-wrap">
-                        <input type="number" step="any" min="0" class="form-control" data-est-norm="other_fert_dose" />
-                        <select class="form-control dose-unit-sel" data-est-norm-unit="other_fert_unit"><option value="g">g</option><option value="kg">kg</option></select>
-                      </div>
-                    </label>
-                    <label><span>Giá phân khác (₫/kg)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="other_fert_price_vnd" /></label>
-                  </div>
-                </div>
-
-                <div class="est-norm-card">
-                  <div class="est-norm-title">🧪 BVTV • 👷 Nhân công &amp; 🧮 Tính nhẩm nhanh</div>
-                  <div class="est-card-scope-row">
-                    <label><span>Loại cây / Phạm vi</span><select class="form-control" data-est-norm-str="ops_scope" data-est-scope-select="1"></select></label>
-                    <label><span>Khu cà</span><select class="form-control" data-est-norm-str="ops_plot" data-est-plot-select="1"></select></label>
-                  </div>
-                  <div class="est-card-mini-total" id="est-mini-ops"></div>
-                  <div class="est-norm-fields">
-                    <label><span>Thuốc BVTV (lít/ha/đợt)</span><input type="number" step="0.5" min="0" class="form-control" data-est-norm="pesticide_liter_per_ha_round" /></label>
-                    <label><span>Số đợt phun / năm</span><input type="number" step="1" min="0" class="form-control" data-est-norm="pesticide_rounds_per_year" /></label>
-                    <label><span>Giá BVTV (₫/lít)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="pesticide_price_vnd" /></label>
-                    <label><span>Công lao động (công/ha)</span><input type="number" step="1" min="0" class="form-control" data-est-norm="labor_days_per_ha" /></label>
-                    <label style="grid-column:span 2;"><span>Đơn giá công lao động (₫/công)</span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="labor_price_vnd" /></label>
-                  </div>
-                  <div class="est-sandbox-box">
-                    <div style="font-size:11.5px;font-weight:700;color:#7dd3fc;margin-bottom:5px;">⚡ Thử tính nhanh (VD: 100 cây • 100m hàng • 5g/cây)</div>
-                    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:6px;">
-                      <label style="font-size:10.5px;color:var(--text-dim);">Số cây thử<input type="number" min="1" id="est-sb-trees" value="100" class="form-control" style="padding:4px 6px;font-size:12px;" /></label>
-                      <label style="font-size:10.5px;color:var(--text-dim);">Dài hàng (m)<input type="number" min="1" id="est-sb-rowm" value="100" class="form-control" style="padding:4px 6px;font-size:12px;" /></label>
-                      <label style="font-size:10.5px;color:var(--text-dim);">Phân g/cây<input type="number" min="0" step="any" id="est-sb-gram" value="5" class="form-control" style="padding:4px 6px;font-size:12px;" /></label>
+              <div id="est-norms-grid">
+                <!-- Nhóm 1: Tưới tiêu -->
+                <details class="norm-accordion" open>
+                  <summary>
+                    <span class="norm-acc-left"><span class="norm-acc-arrow">▸</span>Tưới tiêu <span class="warn-chip">tạm tính</span></span>
+                    <span class="norm-acc-total" id="est-mini-irr"></span>
+                  </summary>
+                  <div class="norm-acc-body">
+                    <div class="est-card-scope-row" style="grid-column:1 / -1;">
+                      <label><span>Loại cây / Phạm vi</span><select class="form-control" data-est-norm-str="irr_scope" data-est-scope-select="1"></select></label>
+                      <label><span>Khu cà</span><select class="form-control" data-est-norm-str="irr_plot" data-est-plot-select="1"></select></label>
                     </div>
-                    <div id="est-sb-result" style="font-size:11.5px;line-height:1.5;color:var(--text-primary);"></div>
+                    <div class="est-norm-fields" style="grid-column:1 / -1;">
+                      <label><span>Số béc mỗi cây <em class="unit-inline">(béc/cây • tạm tính)</em></span><input type="number" step="0.5" min="0" class="form-control" data-est-norm="emitters_per_tree" /></label>
+                      <label><span>Ống nhánh nhỏ <em class="unit-inline">(m / 1m hàng • tạm tính)</em></span><input type="number" step="0.1" min="0" class="form-control" data-est-norm="lateral_m_per_row_m" /></label>
+                      <label><span>Ống chính to <em class="unit-inline">(m / 100m ống nhỏ • tạm tính)</em></span><input type="number" step="1" min="0" class="form-control" data-est-norm="main_m_per_100m_lateral" /></label>
+                      <label><span>Dự phòng uốn lượn <em class="unit-inline">(%)</em></span><input type="number" step="1" min="0" class="form-control" data-est-norm="pipe_slack_pct" /></label>
+                      <label><span>Ống chính dẫn từ ao <em class="unit-inline">(m/khu)</em></span><input type="number" step="1" min="0" class="form-control" data-est-norm="main_feed_per_plot_m" /></label>
+                      <label><span>Chiều dài 1 cuộn dây <em class="unit-inline">(m/cuộn)</em></span><input type="number" step="10" min="10" class="form-control" data-est-norm="coil_length_m" /></label>
+                      <label><span>Giá ống nhỏ PE <em class="unit-inline">(₫/m)</em></span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="lateral_pipe_price_vnd" /></label>
+                      <label><span>Giá ống to PVC/HDPE <em class="unit-inline">(₫/m)</em></span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="main_pipe_price_vnd" /></label>
+                      <label style="grid-column:1 / -1;"><span>Giá béc phun + khởi thủy nối <em class="unit-inline">(₫/bộ)</em></span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="emitter_price_vnd" /></label>
+                    </div>
                   </div>
+                </details>
+
+                <!-- Nhóm 2: Phân bón (Cà phê + Cây khác) -->
+                <details class="norm-accordion">
+                  <summary>
+                    <span class="norm-acc-left"><span class="norm-acc-arrow">▸</span>Phân bón (Cà phê &amp; cây khác)</span>
+                    <span class="norm-acc-total" id="est-mini-coffee"></span>
+                  </summary>
+                  <div class="norm-acc-body">
+                    <div style="grid-column:1 / -1;font-size:14px;font-weight:700;color:var(--text-primary);padding-bottom:4px;border-bottom:1px solid var(--border-subtle);">A. Cà phê (chọn g hoặc kg / cây / năm)</div>
+                    <div class="est-card-scope-row" style="grid-column:1 / -1;">
+                      <label><span>Loại cây / Phạm vi</span><select class="form-control" data-est-norm-str="coffee_fert_scope" data-est-scope-select="1"></select></label>
+                      <label><span>Khu cà</span><select class="form-control" data-est-norm-str="coffee_fert_plot" data-est-plot-select="1"></select></label>
+                    </div>
+                    <div class="est-norm-fields" style="grid-column:1 / -1;">
+                      <label><span>NPK cà phê <em class="unit-inline">(/cây)</em></span><div class="dose-unit-wrap"><input type="number" step="any" min="0" class="form-control" data-est-norm="coffee_npk_dose" /><select class="form-control dose-unit-sel" data-est-norm-unit="coffee_npk_unit"><option value="g">g</option><option value="kg">kg</option></select></div></label>
+                      <label><span>Giá NPK <em class="unit-inline">(₫/kg)</em></span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="npk_price_vnd" /></label>
+                      <label><span>Hữu cơ vi sinh <em class="unit-inline">(/cây)</em></span><div class="dose-unit-wrap"><input type="number" step="any" min="0" class="form-control" data-est-norm="coffee_org_dose" /><select class="form-control dose-unit-sel" data-est-norm-unit="coffee_org_unit"><option value="g">g</option><option value="kg">kg</option></select></div></label>
+                      <label><span>Giá Hữu cơ <em class="unit-inline">(₫/kg)</em></span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="organic_price_vnd" /></label>
+                      <label><span>Kali nuôi hạt <em class="unit-inline">(/cây)</em></span><div class="dose-unit-wrap"><input type="number" step="any" min="0" class="form-control" data-est-norm="coffee_kali_dose" /><select class="form-control dose-unit-sel" data-est-norm-unit="coffee_kali_unit"><option value="g">g</option><option value="kg">kg</option></select></div></label>
+                      <label><span>Giá Kali <em class="unit-inline">(₫/kg)</em></span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="kali_price_vnd" /></label>
+                      <label><span>Vôi cải tạo đất <em class="unit-inline">(/cây)</em></span><div class="dose-unit-wrap"><input type="number" step="any" min="0" class="form-control" data-est-norm="coffee_lime_dose" /><select class="form-control dose-unit-sel" data-est-norm-unit="coffee_lime_unit"><option value="g">g</option><option value="kg">kg</option></select></div></label>
+                      <label><span>Giá Vôi bột <em class="unit-inline">(₫/kg)</em></span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="lime_price_vnd" /></label>
+                    </div>
+
+                    <div style="grid-column:1 / -1;font-size:14px;font-weight:700;color:var(--text-primary);padding:10px 0 4px;border-bottom:1px solid var(--border-subtle);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                      <span>B. Cây khác (Hồ tiêu, Sầu riêng, Cau, Cam/Ổi)</span>
+                      <span id="est-mini-other" style="font-size:14px;color:var(--tp-accent);font-weight:600;"></span>
+                    </div>
+                    <div class="est-card-scope-row" style="grid-column:1 / -1;">
+                      <label><span>Loại cây / Phạm vi</span><select class="form-control" data-est-norm-str="other_fert_scope" data-est-scope-select="1"></select></label>
+                      <label><span>Khu cà</span><select class="form-control" data-est-norm-str="other_fert_plot" data-est-plot-select="1"></select></label>
+                    </div>
+                    <div class="est-norm-fields" style="grid-column:1 / -1;">
+                      <label><span>Hồ tiêu <em class="unit-inline">(/cây)</em></span><div class="dose-unit-wrap"><input type="number" step="any" min="0" class="form-control" data-est-norm="pepper_fert_dose" /><select class="form-control dose-unit-sel" data-est-norm-unit="pepper_fert_unit"><option value="g">g</option><option value="kg">kg</option></select></div></label>
+                      <label><span>Giá phân Tiêu <em class="unit-inline">(₫/kg)</em></span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="pepper_fert_price_vnd" /></label>
+                      <label><span>Sầu riêng <em class="unit-inline">(/cây)</em></span><div class="dose-unit-wrap"><input type="number" step="any" min="0" class="form-control" data-est-norm="durian_fert_dose" /><select class="form-control dose-unit-sel" data-est-norm-unit="durian_fert_unit"><option value="g">g</option><option value="kg">kg</option></select></div></label>
+                      <label><span>Giá phân SR <em class="unit-inline">(₫/kg)</em></span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="durian_fert_price_vnd" /></label>
+                      <label><span>Cau <em class="unit-inline">(/cây)</em></span><div class="dose-unit-wrap"><input type="number" step="any" min="0" class="form-control" data-est-norm="areca_fert_dose" /><select class="form-control dose-unit-sel" data-est-norm-unit="areca_fert_unit"><option value="g">g</option><option value="kg">kg</option></select></div></label>
+                      <label><span>Giá phân Cau <em class="unit-inline">(₫/kg)</em></span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="areca_fert_price_vnd" /></label>
+                      <label><span>Cam / Ổi / Khác <em class="unit-inline">(/cây)</em></span><div class="dose-unit-wrap"><input type="number" step="any" min="0" class="form-control" data-est-norm="other_fert_dose" /><select class="form-control dose-unit-sel" data-est-norm-unit="other_fert_unit"><option value="g">g</option><option value="kg">kg</option></select></div></label>
+                      <label><span>Giá phân khác <em class="unit-inline">(₫/kg)</em></span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="other_fert_price_vnd" /></label>
+                    </div>
+                  </div>
+                </details>
+
+                <!-- Nhóm 3: BVTV -->
+                <details class="norm-accordion">
+                  <summary>
+                    <span class="norm-acc-left"><span class="norm-acc-arrow">▸</span>BVTV (Thuốc bảo vệ thực vật)</span>
+                    <span class="norm-acc-total" id="est-mini-bvtv"></span>
+                  </summary>
+                  <div class="norm-acc-body">
+                    <div class="est-card-scope-row" style="grid-column:1 / -1;">
+                      <label><span>Loại cây / Phạm vi</span><select class="form-control" data-est-norm-str="ops_scope" data-est-scope-select="1"></select></label>
+                      <label><span>Khu cà</span><select class="form-control" data-est-norm-str="ops_plot" data-est-plot-select="1"></select></label>
+                    </div>
+                    <div class="est-norm-fields" style="grid-column:1 / -1;">
+                      <label><span>Lượng thuốc mỗi đợt <em class="unit-inline">(lít/ha/đợt)</em></span><input type="number" step="0.5" min="0" class="form-control" data-est-norm="pesticide_liter_per_ha_round" /></label>
+                      <label><span>Số đợt phun <em class="unit-inline">(đợt/năm)</em></span><input type="number" step="1" min="0" class="form-control" data-est-norm="pesticide_rounds_per_year" /></label>
+                      <label style="grid-column:1 / -1;"><span>Giá thuốc BVTV <em class="unit-inline">(₫/lít)</em></span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="pesticide_price_vnd" /></label>
+                    </div>
+                  </div>
+                </details>
+
+                <!-- Nhóm 4: Nhân công -->
+                <details class="norm-accordion">
+                  <summary>
+                    <span class="norm-acc-left"><span class="norm-acc-arrow">▸</span>Nhân công</span>
+                    <span class="norm-acc-total" id="est-mini-ops"></span>
+                  </summary>
+                  <div class="norm-acc-body">
+                    <div class="est-norm-fields" style="grid-column:1 / -1;">
+                      <label><span>Công lao động <em class="unit-inline">(công/ha)</em></span><input type="number" step="1" min="0" class="form-control" data-est-norm="labor_days_per_ha" /></label>
+                      <label><span>Đơn giá công <em class="unit-inline">(₫/công)</em></span><input type="text" inputmode="numeric" data-money-input="1" class="form-control" data-est-norm="labor_price_vnd" /></label>
+                    </div>
+                  </div>
+                </details>
+              </div>
+            </div>
+
+            <!-- Bước 3: Kết quả (1 bảng duy nhất, mặc định "Cần mua") -->
+            <div class="panel-card cost-panel-clean">
+              <div class="section-header" style="flex-wrap:wrap;gap:10px;">
+                <div>
+                  <h2><span class="est-step-pill">Bước 3</span>Kết quả dự trù</h2>
+                  <p class="cost-desc">Chọn 1 góc nhìn để xem gọn. Bấm dòng để xem quy đổi, cơ sở tính hoặc ghi mua nhanh.</p>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-open-est-formula">Xem cách tính</button>
+              </div>
+
+              <div class="cost-segmented" style="margin-bottom:14px;">
+                <button type="button" class="active" data-est-view="summary">Cần mua</button>
+                <button type="button" data-est-view="plots">Theo khu</button>
+                <button type="button" data-est-view="crops">Theo cây</button>
+              </div>
+
+              <div id="est-card-summary">
+                <div class="data-table-wrap">
+                  <table class="data-table cost-table-clean">
+                    <thead>
+                      <tr>
+                        <th>Hạng mục vật tư</th>
+                        <th class="num-col col-hide-sm">Số lượng</th>
+                        <th class="num-col">Thành tiền (₫)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="est-summary-tbody"></tbody>
+                  </table>
                 </div>
               </div>
-            </div>
 
-            <!-- Thanh chuyển 3 chế độ xem dự trù -->
-            <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center;">
-              <button type="button" class="hud-btn active" data-est-view="all">📑 Hiện tất cả 3 bảng</button>
-              <button type="button" class="hud-btn" data-est-view="summary">📦 Tổng hợp cần mua</button>
-              <button type="button" class="hud-btn" data-est-view="plots">🗺️ Dự trù theo từng khu</button>
-              <button type="button" class="hud-btn" data-est-view="crops">🌱 Dự trù theo loại cây</button>
-            </div>
+              <div id="est-card-plots" style="display:none;">
+                <div class="data-table-wrap">
+                  <table class="data-table cost-table-clean">
+                    <thead>
+                      <tr>
+                        <th>Khu đất</th>
+                        <th class="num-col col-hide-sm">Tiền tưới (₫)</th>
+                        <th class="num-col col-hide-sm">Tiền phân (₫)</th>
+                        <th class="num-col">Tổng dự trù (₫)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="est-plots-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
 
-            <!-- Bảng 1: Tổng hợp vật tư cần mua -->
-            <div class="panel-card" id="est-card-summary" style="margin-bottom:14px;">
-              <div class="section-header">
-                <h2>📦 1. Bảng Tổng Hợp Vật Tư &amp; Chi Phí Cần Mua</h2>
+              <div id="est-card-crops" style="display:none;">
+                <div class="data-table-wrap">
+                  <table class="data-table cost-table-clean">
+                    <thead>
+                      <tr>
+                        <th>Loại cây trồng</th>
+                        <th class="num-col col-hide-sm">Số cây</th>
+                        <th class="num-col">Tổng dự trù (₫)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="est-crops-tbody"></tbody>
+                  </table>
+                </div>
               </div>
-              <div class="data-table-wrap">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th>Hạng mục vật tư</th>
-                      <th>Cơ sở tính</th>
-                      <th>Số lượng</th>
-                      <th>Quy đổi (g / kg / Tấn / Bao / Cuộn)</th>
-                      <th>Đơn giá dự kiến</th>
-                      <th>Thành tiền (₫)</th>
-                      <th>Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody id="est-summary-tbody"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- Bảng 2: Dự trù chi phí theo từng khu -->
-            <div class="panel-card" id="est-card-plots" style="margin-bottom:14px;">
-              <div class="section-header">
-                <h2>🗺️ 2. Dự Trù Vật Tư &amp; Chi Phí Theo Từng Khu</h2>
-              </div>
-              <div class="data-table-wrap">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th>Khu đất</th>
-                      <th>Cố định (Hàng • Cây • KC)</th>
-                      <th>Dài hàng (m)</th>
-                      <th>Béc tưới</th>
-                      <th>Ống nhỏ (m)</th>
-                      <th>Ống to (m)</th>
-                      <th>Tiền tưới (₫)</th>
-                      <th>Phân bón</th>
-                      <th>Tiền phân (₫)</th>
-                      <th>BVTV + Công (₫)</th>
-                      <th>Tổng dự trù khu</th>
-                    </tr>
-                  </thead>
-                  <tbody id="est-plots-tbody"></tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- Bảng 3: Dự trù chi phí theo từng loại cây trồng -->
-            <div class="panel-card" id="est-card-crops">
-              <div class="section-header">
-                <h2>🌱 3. Dự Trù Vật Tư &amp; Chi Phí Theo Từng Loại Cây Trồng</h2>
-              </div>
-              <div class="data-table-wrap">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th>Loại cây trồng</th>
-                      <th>Số cây cố định</th>
-                      <th>Béc tưới cần</th>
-                      <th>Tiền béc (₫)</th>
-                      <th>Liều phân / cây</th>
-                      <th>Tổng lượng phân</th>
-                      <th>Quy đổi (Bao 50kg / Tấn)</th>
-                      <th>Tiền phân (₫)</th>
-                      <th>Tổng dự trù loại cây</th>
-                    </tr>
-                  </thead>
-                  <tbody id="est-crops-tbody"></tbody>
-                </table>
-              </div>
+              <p class="cost-row-hint">Bấm vào từng dòng để xem chi tiết quy đổi và thao tác ghi chi phí.</p>
             </div>
           </div>
         </section>
@@ -1989,9 +1953,49 @@
     </div>
   </div>
 
+  <!-- Modal Xem cách tính & Thử tính nhanh (Bước 3 Dự trù) -->
+  <div class="modal-backdrop" id="modal-est-formula">
+    <div class="modal-card" style="max-width:580px;">
+      <div class="modal-header">
+        <h3>Xem cách tính &amp; thử tính nhanh</h3>
+        <button class="drawer-close" data-close-modal="modal-est-formula">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="cost-callout-note warn" style="margin:0;">Định mức tưới tạm tính: <strong>1 béc/cây</strong>, <strong>1 m ống nhỏ / 1 m hàng</strong>, <strong>10 m ống chính / 100 m ống nhỏ</strong> (sửa trực tiếp ở Bước 2).</div>
+        <div class="est-formula-note" id="est-formula-note"></div>
+        <div class="est-sandbox-box">
+          <div style="font-size:14px;font-weight:700;margin-bottom:8px;">Thử tính nhanh (VD: 100 cây • 100m hàng • 5g/cây)</div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px;">
+            <label style="font-size:14px;color:var(--text-dim);">Số cây thử<input type="number" min="1" id="est-sb-trees" value="100" class="form-control" style="min-height:40px;font-size:14px;" /></label>
+            <label style="font-size:14px;color:var(--text-dim);">Dài hàng (m)<input type="number" min="1" id="est-sb-rowm" value="100" class="form-control" style="min-height:40px;font-size:14px;" /></label>
+            <label style="font-size:14px;color:var(--text-dim);">Phân g/cây<input type="number" min="0" step="any" id="est-sb-gram" value="5" class="form-control" style="min-height:40px;font-size:14px;" /></label>
+          </div>
+          <div id="est-sb-result" style="font-size:14px;line-height:1.6;"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close-modal="modal-est-formula">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide-over / Bottom Sheet chi tiết dòng (dùng chung cho mục Chi phí) -->
+  <div class="cost-drawer-overlay" id="cost-detail-drawer">
+    <div class="cost-drawer-panel">
+      <div class="modal-header">
+        <h3 id="cost-drawer-title">Chi tiết</h3>
+        <button type="button" class="drawer-close" id="btn-close-cost-drawer">✕</button>
+      </div>
+      <div class="modal-body" id="cost-drawer-body" style="flex:1;overflow-y:auto;"></div>
+      <div class="modal-footer" id="cost-drawer-footer">
+        <button type="button" class="btn btn-secondary" id="btn-cost-drawer-ok">Đóng</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=6.11.2"></script>
+  <script type="module" src="/static/js/app.js?v=6.12.0"></script>
 </body>
 </html>

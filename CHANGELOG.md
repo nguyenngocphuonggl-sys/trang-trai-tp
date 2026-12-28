@@ -4,6 +4,17 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.12.0] - 2026-12-28 (`2027_01`)
+### Thiết Kế Lại Giao Diện Mục "Chi Phí" (5 Tab, Dự Trù 3 Bước, + Thêm Gọn & Tách 3 Khu Cà Phê)
+- **Đầu trang dùng chung gọn gàng ([index.html](static/index.html), [app.js](static/js/app.js), [styles.css](static/css/styles.css)):**
+  - Gộp thanh thao tác nhanh cũ và 6 nút rời thành **1 nút `+ Thêm ▾`** (`Mua vào`, `Xuất sử dụng`, `Chi phí / Tài sản`, `Nhật ký canh tác`, `Doanh thu / Thu hoạch`, `Báo sâu bệnh`) và menu phụ **`Khác ▾`** (`Xuất Excel CSV`, `Lưu sao lưu`, `Thêm vật tư vào kho`).
+  - Đầu trang chỉ giữ **3 thẻ tài chính** (`Doanh thu`, `Chi phí tính lãi/lỗ`, `Lãi / Lỗ`); chuyển **Diện tích, số cây, ao (`159 m²`)** và **Cảnh báo vận hành** về trang **`Tổng quan`**.
+- **5 tab Chi phí (mỗi lần chỉ hiện 1 tab):** `Tổng quan` (4 nhóm chi phí + tách riêng Cà phê chung / già / trung / nhỏ) · `Kho vật tư` (gộp `Sổ tồn kho` / `Phiếu mua` / `Phiếu xuất` / `Mức cảnh báo`) · `Tài sản & khấu hao` (gồm báo hỏng/sửa chữa & chi phí dùng ngay) · `Nhật ký canh tác` · `Dự trù`.
+- **Tab Dự trù 3 bước:** `Bước 1: Số liệu trang trại` (chỉ xem + nút `Sửa`) → `Bước 2: Định mức & đơn giá` (4 nhóm thu gọn/mở ra, ô ghi rõ đơn vị, tạm tính `1 béc/cây`, `1 m ống nhỏ / 1 m hàng`, `10 m ống chính / 100 m ống nhỏ`) → `Bước 3: Kết quả` (1 bảng duy nhất: **`Cần mua` / `Theo khu` / `Theo cây`**, công thức & Thử tính nhanh đưa vào nút **`Xem cách tính`**).
+- **Trình bày & sửa backend nhỏ ([app.py](app.py)):** Giữ tự đổi Sáng/Tối theo giờ `06:00–18:00`, chữ `≥ 14px`, 1 màu chính xanh ngọc (`#0f766e` / `#14b8a6`), cam cho cảnh báo, đỏ cho lỗ, số tiền căn phải, bấm dòng mở chi tiết (Bottom Sheet trên điện thoại). Tách chọn **`Cà phê (chung cả 3 khu)`** và **3 khu cà phê** khi xuất dùng vật tư — sửa `app.py` để `target_type='PLOT'` cộng đúng vào chi phí **`COFFEE`** thay vì `WHOLE_FARM`.
+
+---
+
 ## [v6.11.2] - 2026-12-28 (`2027_01`)
 ### Bố Trí Trụ Tiêu Xen Canh Chính Giữa 2 Hàng Cà Phê (Quincunx)
 - **Điều chỉnh thuật toán xếp trụ tiêu ([farm3d.js](static/js/farm3d.js)):** Tính lưới cây cà phê **trước** (giữ nguyên **100%** các hàng cà, không xóa/bỏ gốc cà quanh trụ tiêu), gom các hàng cà phê thực tế thành từng khe giữa 2 hàng liền kề, rồi đặt trụ tiêu tại **chính giữa khe 2 hàng cà phê & so le giữa 2 gốc cà liền kề** (kiểu xen canh *quincunx*).
