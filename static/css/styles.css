@@ -4270,3 +4270,513 @@ html[data-theme="light"] {
   .hv-mobile-only { display: block; }
   .hv-mobile-only.hv-m-list { display: flex; }
 }
+
+/* ==================== v6.16.0 LIGHT MODE HIGH CONTRAST (WCAG AA >= 4.5:1 — TẤT CẢ TRANG) ==================== */
+html[data-theme="light"] {
+  --bg-app: #E5E7EB;
+  --bg-card: #FFFFFF;
+  --bg-panel: #FFFFFF;
+  --bg-input: #FFFFFF;
+  --border-subtle: #9CA3AF;
+  --border-strong: #4B5563;
+
+  --text-primary: #111827;
+  --text-secondary: #1F2937;
+  --text-dim: #374151;
+
+  --emerald-400: #065F46;
+  --emerald-500: #065F46;
+  --amber-400: #9A3412;
+  --amber-500: #9A3412;
+
+  --tp-accent: #065F46;
+  --tp-accent-hover: #064E3B;
+  --tp-accent-soft: #DCFCE7;
+  --tp-accent-border: #16A34A;
+  --tp-warn: #9A3412;
+  --tp-warn-bg: #FFEDD5;
+  --tp-warn-border: #EA580C;
+  --tp-danger: #991B1B;
+  --tp-danger-bg: #FEE2E2;
+  --tp-danger-border: #DC2626;
+
+  /* Thu Hoạch & Lãi/Lỗ (Light high-contrast) */
+  --hv-text: #111827;
+  --hv-muted: #374151;
+  --hv-surface-top: #FFFFFF;
+  --hv-border-soft: #9CA3AF;
+  --hv-rev-bg: #DCFCE7;
+  --hv-rev-border: #16A34A;
+  --hv-rev-accent: #065F46;
+  --hv-rev-text: #111827;
+  --hv-cost-bg: #FFEDD5;
+  --hv-cost-border: #EA580C;
+  --hv-cost-accent: #9A3412;
+  --hv-cost-text: #111827;
+  --hv-profit-bg: #DBEAFE;
+  --hv-profit-border: #2563EB;
+  --hv-profit-accent: #065F46;
+  --hv-profit-text: #111827;
+  --hv-loss-bg: #FEE2E2;
+  --hv-loss-border: #DC2626;
+  --hv-loss-accent: #991B1B;
+  --hv-loss-text: #111827;
+  --hv-pnl-bg: #FFFFFF;
+  --hv-pnl-border: #9CA3AF;
+  --hv-pnl-head-bg: #1F2937;
+  --hv-pnl-total-bg: #F3F4F6;
+  --hv-chart-bg: #DBEAFE;
+  --hv-chart-border: #6B7280;
+  --hv-chart-canvas-bg: #FFFFFF;
+  --hv-chart-grid: #CBD5E1;
+  --hv-chart-axis: #111827;
+  --hv-season-bg: #EDE9FE;
+  --hv-season-border: #7C3AED;
+  --hv-season-head-bg: #1F2937;
+  --hv-season-cur-bg: #DDD6FE;
+  --hv-harvest-bg: #FEF9C3;
+  --hv-harvest-border: #A16207;
+  --hv-harvest-head-bg: #1F2937;
+  --hv-bar-rev: #065F46;
+  --hv-bar-cost: #9A3412;
+  --hv-bar-profit: #1E3A8A;
+  --hv-bar-loss: #991B1B;
+  --hv-bar-qty: #065F46;
+  --hv-btn-edit-bg: #065F46;
+  --hv-btn-edit-border: #065F46;
+  --hv-btn-edit-text: #FFFFFF;
+  --hv-btn-del-bg: #991B1B;
+  --hv-btn-del-border: #991B1B;
+  --hv-btn-del-text: #FFFFFF;
+}
+
+/* Nền trang & khung nội dung */
+html[data-theme="light"],
+html[data-theme="light"] body,
+html[data-theme="light"] .main-area,
+html[data-theme="light"] .content-viewport {
+  background: #E5E7EB !important;
+  color: #111827 !important;
+}
+
+html[data-theme="light"] .panel-card,
+html[data-theme="light"] .plot-card,
+html[data-theme="light"] .guide-step-card,
+html[data-theme="light"] .modal-card,
+html[data-theme="light"] .cost-drawer-panel,
+html[data-theme="light"] .supply-card-item,
+html[data-theme="light"] .est-sandbox-box,
+html[data-theme="light"] .overview-farm-card {
+  background: #FFFFFF !important;
+  border: 1.5px solid #9CA3AF !important;
+  color: #111827 !important;
+}
+
+/* Dải tiêu đề trên đầu liền mạch cả 2 bên (Logo box trái + Topbar phải) */
+html[data-theme="light"] .brand-box {
+  background: #DCFCE7 !important;
+  border-bottom: 3px solid #065F46 !important;
+}
+html[data-theme="light"] .topbar {
+  background: #DCFCE7 !important;
+  border-bottom: 3px solid #065F46 !important;
+  color: #111827 !important;
+}
+html[data-theme="light"] .topbar h1,
+html[data-theme="light"] .brand-title {
+  color: #111827 !important;
+  font-weight: 800 !important;
+}
+html[data-theme="light"] .brand-sub {
+  color: #374151 !important;
+  font-weight: 600 !important;
+}
+html[data-theme="light"] .gps-pill {
+  background: #FFFFFF !important;
+  border: 1.5px solid #16A34A !important;
+  color: #111827 !important;
+}
+html[data-theme="light"] .gps-pill strong {
+  color: #065F46 !important;
+}
+html[data-theme="light"] .brand-icon {
+  background: #065F46 !important;
+  color: #FFFFFF !important;
+}
+
+/* Thanh menu trái (nền trắng, mục đang chọn tông nhạt #D1FAE5 + chữ #064E3B) */
+html[data-theme="light"] .sidebar {
+  background: #FFFFFF !important;
+  border-right: 1.5px solid #9CA3AF !important;
+}
+html[data-theme="light"] .nav-section-label {
+  color: #374151 !important;
+  font-weight: 700 !important;
+}
+html[data-theme="light"] .nav-btn {
+  color: #111827 !important;
+  font-weight: 600 !important;
+  border: 1px solid transparent !important;
+}
+html[data-theme="light"] .nav-btn:hover {
+  background: #E5E7EB !important;
+  color: #111827 !important;
+}
+html[data-theme="light"] .nav-btn.active {
+  background: #D1FAE5 !important;
+  color: #064E3B !important;
+  border-color: #16A34A !important;
+  box-shadow: inset 4px 0 0 #065F46 !important;
+  font-weight: 800 !important;
+}
+html[data-theme="light"] .nav-badge {
+  background: #E5E7EB !important;
+  color: #111827 !important;
+  font-weight: 700 !important;
+}
+html[data-theme="light"] .nav-btn.active .nav-badge {
+  background: #065F46 !important;
+  color: #FFFFFF !important;
+}
+html[data-theme="light"] .version-pill-btn {
+  background: #F3F4F6 !important;
+  border: 1.5px solid #9CA3AF !important;
+  color: #111827 !important;
+}
+html[data-theme="light"] .version-pill-btn strong {
+  color: #065F46 !important;
+}
+
+/* Chữ chính, chữ phụ & màu số tiền trên toàn bộ trang */
+html[data-theme="light"] .kpi-header,
+html[data-theme="light"] .kpi-sub,
+html[data-theme="light"] .cost-desc,
+html[data-theme="light"] .cost-row-hint,
+html[data-theme="light"] .cell-sub-clean,
+html[data-theme="light"] .asset-m-lbl,
+html[data-theme="light"] .hv-sub,
+html[data-theme="light"] .hv-sec-desc,
+html[data-theme="light"] .hv-m-kv .k,
+html[data-theme="light"] .cost-drawer-kv .k,
+html[data-theme="light"] p,
+html[data-theme="light"] small {
+  color: #374151 !important;
+}
+html[data-theme="light"] .kpi-header {
+  font-weight: 700 !important;
+}
+html[data-theme="light"] .kpi-value {
+  color: #111827 !important;
+  font-weight: 800 !important;
+}
+html[data-theme="light"] .kpi-value.emerald,
+html[data-theme="light"] .primary-text-clean {
+  color: #065F46 !important;
+}
+html[data-theme="light"] .kpi-value.amber {
+  color: #9A3412 !important;
+}
+html[data-theme="light"] .loss-text-clean,
+html[data-theme="light"] .kpi-value.red {
+  color: #991B1B !important;
+}
+
+/* Thẻ tổng hợp KPI 4 màu nhạt phân biệt rõ (#DCFCE7, #FFEDD5, #DBEAFE, #EDE9FE) */
+html[data-theme="light"] .kpi-card {
+  background: #FFFFFF !important;
+  border: 1.5px solid #9CA3AF !important;
+  color: #111827 !important;
+}
+html[data-theme="light"] #kpi-strip > .kpi-card:nth-child(1) {
+  background: #DCFCE7 !important;
+  border-color: #16A34A !important;
+}
+html[data-theme="light"] #kpi-strip > .kpi-card:nth-child(1) .kpi-value {
+  color: #065F46 !important;
+}
+html[data-theme="light"] #kpi-strip > .kpi-card:nth-child(2) {
+  background: #FFEDD5 !important;
+  border-color: #EA580C !important;
+}
+html[data-theme="light"] #kpi-strip > .kpi-card:nth-child(2) .kpi-value {
+  color: #9A3412 !important;
+}
+html[data-theme="light"] #kpi-strip > .kpi-card:nth-child(3) {
+  background: #DBEAFE !important;
+  border-color: #2563EB !important;
+}
+html[data-theme="light"] #kpi-strip > .kpi-card:nth-child(3) .kpi-value {
+  color: #065F46 !important;
+}
+html[data-theme="light"] #assets-kpi-grid > .kpi-card:nth-child(1) {
+  background: #DBEAFE !important;
+  border-color: #2563EB !important;
+}
+html[data-theme="light"] #assets-kpi-grid > .kpi-card:nth-child(1) .kpi-value {
+  color: #111827 !important;
+}
+html[data-theme="light"] #assets-kpi-grid > .kpi-card:nth-child(2) {
+  background: #FFEDD5 !important;
+  border-color: #EA580C !important;
+}
+html[data-theme="light"] #assets-kpi-grid > .kpi-card:nth-child(2) .kpi-value {
+  color: #9A3412 !important;
+}
+html[data-theme="light"] #assets-kpi-grid > .kpi-card:nth-child(3) {
+  background: #DCFCE7 !important;
+  border-color: #16A34A !important;
+}
+html[data-theme="light"] #assets-kpi-grid > .kpi-card:nth-child(3) .kpi-value {
+  color: #065F46 !important;
+}
+html[data-theme="light"] #assets-kpi-grid > .kpi-card:nth-child(4) {
+  background: #EDE9FE !important;
+  border-color: #7C3AED !important;
+}
+html[data-theme="light"] #assets-kpi-grid > .kpi-card:nth-child(4) .kpi-value {
+  color: #111827 !important;
+}
+html[data-theme="light"] .overview-farm-strip > *:nth-child(1) {
+  background: #DCFCE7 !important;
+  border: 1.5px solid #16A34A !important;
+}
+html[data-theme="light"] .overview-farm-strip > *:nth-child(2) {
+  background: #DBEAFE !important;
+  border: 1.5px solid #2563EB !important;
+}
+html[data-theme="light"] .overview-farm-strip > *:nth-child(3) {
+  background: #EDE9FE !important;
+  border: 1.5px solid #7C3AED !important;
+}
+html[data-theme="light"] .overview-farm-strip > *:nth-child(4) {
+  background: #FFEDD5 !important;
+  border: 1.5px solid #EA580C !important;
+}
+
+/* Tiêu đề bảng toàn hệ thống: nền #1F2937, chữ trắng */
+html[data-theme="light"] .data-table thead th,
+html[data-theme="light"] .cost-table-clean thead th,
+html[data-theme="light"] .hv-table thead th,
+html[data-theme="light"] .hv-rev-drawer .hv-table thead th,
+html[data-theme="light"] .hv-sec-seasons .hv-table thead th,
+html[data-theme="light"] .hv-sec-harvest .hv-table thead th,
+html[data-theme="light"] .hv-cid-modal-card .hv-table thead th,
+html[data-theme="light"] .modal-card table thead th {
+  background: #1F2937 !important;
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+  border-bottom: 2px solid #111827 !important;
+}
+html[data-theme="light"] .data-table td,
+html[data-theme="light"] .cost-table-clean td,
+html[data-theme="light"] .hv-table td {
+  color: #111827 !important;
+  border-bottom: 1px solid #D1D5DB !important;
+  font-weight: 500;
+}
+html[data-theme="light"] .data-table td strong,
+html[data-theme="light"] .hv-table td strong {
+  color: #111827 !important;
+}
+html[data-theme="light"] .data-table-wrap,
+html[data-theme="light"] .hv-tbl-wrap {
+  border: 1.5px solid #9CA3AF !important;
+  background: #FFFFFF !important;
+}
+html[data-theme="light"] .hv-table tr.hv-row-total td,
+html[data-theme="light"] .est-total-row td,
+html[data-theme="light"] .pnl-total-row td {
+  background: #F3F4F6 !important;
+  border-top: 2px solid #4B5563 !important;
+  color: #111827 !important;
+  font-weight: 800 !important;
+}
+
+/* Tab & nút lọc: đang chọn nền đậm chữ trắng, chưa chọn nền trắng chữ đen viền rõ */
+html[data-theme="light"] .cost-tab-btn,
+html[data-theme="light"] #subtab-btn-overview,
+html[data-theme="light"] #subtab-btn-ledger,
+html[data-theme="light"] #subtab-btn-expenses,
+html[data-theme="light"] #subtab-btn-carelogs,
+html[data-theme="light"] #subtab-btn-estimate,
+html[data-theme="light"] .asset-pill-btn,
+html[data-theme="light"] #asset-status-filter .asset-pill-btn,
+html[data-theme="light"] .hv-seg-btn,
+html[data-theme="light"] .cost-segmented button,
+html[data-theme="light"] .drawer-subtab {
+  background: #FFFFFF !important;
+  color: #111827 !important;
+  border: 1.5px solid #4B5563 !important;
+  box-shadow: none !important;
+  font-weight: 700 !important;
+}
+html[data-theme="light"] .cost-tab-btn:hover,
+html[data-theme="light"] .asset-pill-btn:hover,
+html[data-theme="light"] .hv-seg-btn:hover,
+html[data-theme="light"] .drawer-subtab:hover {
+  background: #F3F4F6 !important;
+  filter: none !important;
+}
+html[data-theme="light"] .cost-tab-btn.active,
+html[data-theme="light"] #subtab-btn-overview.active,
+html[data-theme="light"] #subtab-btn-ledger.active,
+html[data-theme="light"] #subtab-btn-expenses.active,
+html[data-theme="light"] #subtab-btn-carelogs.active,
+html[data-theme="light"] #subtab-btn-estimate.active,
+html[data-theme="light"] .asset-pill-btn.active,
+html[data-theme="light"] #asset-status-filter .asset-pill-btn.active,
+html[data-theme="light"] .hv-seg-btn.active,
+html[data-theme="light"] .cost-segmented button.active,
+html[data-theme="light"] .drawer-subtab.active {
+  background: #065F46 !important;
+  color: #FFFFFF !important;
+  border-color: #065F46 !important;
+  box-shadow: none !important;
+}
+
+/* Nút Sửa chữa (#065F46 chữ trắng) & Báo hỏng (#9A3412 chữ trắng) */
+html[data-theme="light"] .asset-row-actions [data-ae-repair],
+html[data-theme="light"] .asset-m-actions [data-ae-repair],
+html[data-theme="light"] .btn-primary {
+  background: #065F46 !important;
+  border: 1.5px solid #065F46 !important;
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+}
+html[data-theme="light"] .asset-row-actions [data-ae-repair]:hover:not(:disabled),
+html[data-theme="light"] .asset-m-actions [data-ae-repair]:hover:not(:disabled),
+html[data-theme="light"] .btn-primary:hover {
+  background: #064E3B !important;
+}
+html[data-theme="light"] .asset-row-actions [data-ae-damage],
+html[data-theme="light"] .asset-m-actions [data-ae-damage] {
+  background: #9A3412 !important;
+  border: 1.5px solid #9A3412 !important;
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+}
+html[data-theme="light"] .asset-row-actions [data-ae-damage]:hover:not(:disabled),
+html[data-theme="light"] .asset-m-actions [data-ae-damage]:hover:not(:disabled) {
+  background: #7C2D12 !important;
+}
+html[data-theme="light"] .btn-secondary {
+  background: #FFFFFF !important;
+  border: 1.5px solid #4B5563 !important;
+  color: #111827 !important;
+  font-weight: 700 !important;
+}
+html[data-theme="light"] .btn-danger {
+  background: #991B1B !important;
+  border: 1.5px solid #991B1B !important;
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+}
+html[data-theme="light"] .btn-amber {
+  background: #9A3412 !important;
+  border: 1.5px solid #9A3412 !important;
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+}
+
+/* Nhãn trạng thái tương phản cao */
+html[data-theme="light"] .asset-status-badge.ACTIVE,
+html[data-theme="light"] .badge.HEALTHY {
+  background: #DCFCE7 !important;
+  color: #065F46 !important;
+  border: 1.5px solid #15803D !important;
+}
+html[data-theme="light"] .asset-status-badge.BROKEN,
+html[data-theme="light"] .badge.NEEDS_CARE,
+html[data-theme="light"] .badge.HARVESTING {
+  background: #FFEDD5 !important;
+  color: #9A3412 !important;
+  border: 1.5px solid #C2410C !important;
+}
+html[data-theme="light"] .asset-status-badge.DONE {
+  background: #DBEAFE !important;
+  color: #1E3A8A !important;
+  border: 1.5px solid #1D4ED8 !important;
+}
+html[data-theme="light"] .asset-status-badge.DISPOSED,
+html[data-theme="light"] .badge.PEST_ALERT {
+  background: #FEE2E2 !important;
+  color: #991B1B !important;
+  border: 1.5px solid #B91C1C !important;
+}
+html[data-theme="light"] .cost-pill-primary {
+  background: #DCFCE7 !important;
+  color: #065F46 !important;
+  border: 1.5px solid #16A34A !important;
+  font-weight: 700 !important;
+}
+
+/* Thanh tiến độ khấu hao cao hơn (11px), phần đã trích màu đậm */
+html[data-theme="light"] .asset-prog-track,
+html[data-theme="light"] .asset-prog-bar {
+  height: 11px !important;
+  width: 96px !important;
+  background: #CBD5E1 !important;
+  border: 1px solid #94A3B8 !important;
+}
+html[data-theme="light"] .asset-prog-fill {
+  background: #065F46 !important;
+}
+html[data-theme="light"] .asset-prog-fill.BROKEN {
+  background: #9A3412 !important;
+}
+html[data-theme="light"] .asset-prog-fill.DISPOSED {
+  background: #991B1B !important;
+}
+html[data-theme="light"] .asset-prog-fill.DONE {
+  background: #1E3A8A !important;
+}
+html[data-theme="light"] .asset-prog-pct {
+  color: #111827 !important;
+  font-weight: 800 !important;
+}
+
+/* Input & select viền rõ, chữ gần đen */
+html[data-theme="light"] .form-control,
+html[data-theme="light"] .filter-select,
+html[data-theme="light"] .filter-group {
+  background: #FFFFFF !important;
+  color: #111827 !important;
+  border-color: #4B5563 !important;
+}
+html[data-theme="light"] .filter-label {
+  color: #374151 !important;
+  font-weight: 700 !important;
+}
+html[data-theme="light"] .form-control::placeholder {
+  color: #4B5563 !important;
+}
+html[data-theme="light"] .topbar-dropdown-menu {
+  background: #FFFFFF !important;
+  border: 1.5px solid #4B5563 !important;
+}
+html[data-theme="light"] .topbar-dropdown-menu button {
+  color: #111827 !important;
+  font-weight: 600 !important;
+}
+html[data-theme="light"] .topbar-dropdown-menu button:hover {
+  background: #E5E7EB !important;
+}
+html[data-theme="light"] .hv-kpi-big .hv-kpi-pill {
+  background: #FFFFFF !important;
+  color: #111827 !important;
+  border-color: #4B5563 !important;
+}
+html[data-theme="light"] .hv-val-rev { color: #065F46 !important; }
+html[data-theme="light"] .hv-val-cost { color: #9A3412 !important; }
+html[data-theme="light"] .hv-val-profit { color: #065F46 !important; }
+html[data-theme="light"] .hv-val-loss { color: #991B1B !important; }
+html[data-theme="light"] .hv-badge-state {
+  background: #FFFFFF !important;
+  border-color: #4B5563 !important;
+  color: #111827 !important;
+}
+html[data-theme="light"] .hv-badge-cur {
+  background: #5B21B6 !important;
+  border-color: #5B21B6 !important;
+  color: #FFFFFF !important;
+}

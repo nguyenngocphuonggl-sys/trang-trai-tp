@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.15.0';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.16.0';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -442,7 +442,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.15.0' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.16.0' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -756,7 +756,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.15.0'}`;
+  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.16.0'}`;
   const pondBadge = document.getElementById('kpi-pond-area-badge');
   if (pondBadge && state.data?.pond_areas) {
     const pa = state.data.pond_areas;
@@ -2307,7 +2307,7 @@ async function loadSecurityAndAuditPanel() {
           <td><span class="badge ${row.status_code >= 400 ? 'PEST_ALERT' : 'HEALTHY'}" style="font-size:11px;">${escapeHtml(row.actor_role)}</span></td>
           <td><code>${escapeHtml(row.method)}</code></td>
           <td style="font-size:11.5px;">${escapeHtml(row.summary || row.path)}${row.before_json ? ' <span title="Có lưu bản chụp trước sửa/xóa" style="color:var(--emerald-400);">📸</span>' : ''}</td>
-          <td style="color:${row.status_code >= 400 ? '#f87171' : 'var(--emerald-400)'};font-weight:700;">${row.status_code}</td>
+          <td style="color:${row.status_code >= 400 ? 'var(--tp-danger)' : 'var(--emerald-400)'};font-weight:700;">${row.status_code}</td>
           <td style="font-size:11.5px;color:var(--text-dim);">${escapeHtml(row.client_ip || '')}</td>
         </tr>
       `).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--text-dim);padding:14px;">Chưa có thao tác ghi/sửa/xóa nào được ghi nhận.</td></tr>`;
@@ -2734,7 +2734,7 @@ function renderMaterialEstimateTab() {
     const emCnt = Math.ceil(countByScope(a, irrScope) * emPerTree);
     const costIrr = a.latM * n.lateral_pipe_price_vnd + a.mainM * n.main_pipe_price_vnd + emCnt * n.emitter_price_vnd;
     miniIrrEl.innerHTML = `📌 <strong>${escapeHtml(getScopeShort(irrScope))} • ${escapeHtml(getPlotShort(irrPlot))}:</strong> ` +
-      `${fmtNum(a.latM)}m ống nhỏ • ${fmtNum(a.mainM)}m ống to • ${fmtNum(emCnt)} béc → <strong style="color:#fbbf24;">${fmtVnd(costIrr)}</strong>`;
+      `${fmtNum(a.latM)}m ống nhỏ • ${fmtNum(a.mainM)}m ống to • ${fmtNum(emCnt)} béc → <strong style="color:var(--tp-warn);">${fmtVnd(costIrr)}</strong>`;
   }
 
   const miniCfEl = document.getElementById('est-mini-coffee');
@@ -2744,7 +2744,7 @@ function renderMaterialEstimateTab() {
     const totKg = trees * (cfNpkKg + cfOrgKg + cfKaliKg + cfLimeKg);
     const totC = trees * (cfNpkKg * n.npk_price_vnd + cfOrgKg * n.organic_price_vnd + cfKaliKg * n.kali_price_vnd + cfLimeKg * n.lime_price_vnd);
     miniCfEl.innerHTML = `📌 <strong>${escapeHtml(getScopeShort(cfScope))} • ${escapeHtml(getPlotShort(cfPlot))}:</strong> ` +
-      `${fmtNum(trees)} cây → <strong>${fmtWeightShort(totKg)}</strong> → <strong style="color:#fbbf24;">${fmtVnd(totC)}</strong>`;
+      `${fmtNum(trees)} cây → <strong>${fmtWeightShort(totKg)}</strong> → <strong style="color:var(--tp-warn);">${fmtVnd(totC)}</strong>`;
   }
 
   const miniOthEl = document.getElementById('est-mini-other');
@@ -2767,7 +2767,7 @@ function renderMaterialEstimateTab() {
       labelOth = `${fmtNum(a.pepper + a.durian + a.areca + a.other)} cây xen`;
     }
     miniOthEl.innerHTML = `📌 <strong>${escapeHtml(getScopeShort(othScope))} • ${escapeHtml(getPlotShort(othPlot))}:</strong> ` +
-      `${labelOth} → <strong>${fmtWeightShort(kgOth)}</strong> → <strong style="color:#fbbf24;">${fmtVnd(costOth)}</strong>`;
+      `${labelOth} → <strong>${fmtWeightShort(kgOth)}</strong> → <strong style="color:var(--tp-warn);">${fmtVnd(costOth)}</strong>`;
   }
 
   const miniOpsEl = document.getElementById('est-mini-ops');
@@ -3172,7 +3172,7 @@ function updateExpenseTotalPreview() {
     formulaHtml = `⚖️ <strong>${fmtNum(q)} ${escapeHtml(u)}</strong>${kgNote} × <strong>${fmtVnd(p)}/${escapeHtml(pu)}</strong> = <strong style="color:var(--emerald-400);">${fmtVnd(computed)}</strong>`;
     if (uLow !== 'kg' && puLow === uLow && p >= 1000 && pricePerKg < 1000) {
       const asPerKg = Math.round(totalKg * p);
-      formulaHtml += `<div style="margin-top:4px;color:#fde68a;">💡 Đang tính theo <strong>₫/${escapeHtml(u)}</strong> (${fmtVnd(pricePerKg)}/kg). Nếu giá là <strong>${fmtVnd(p)}/kg</strong>: <button type="button" id="btn-switch-exp-per-kg" style="margin-left:4px;padding:2px 8px;border-radius:6px;border:1px solid #fbbf24;background:rgba(245,158,11,0.22);color:#fef3c7;font-size:11px;font-weight:700;cursor:pointer;">Đổi sang ₫/kg → ${fmtVnd(asPerKg)}</button></div>`;
+      formulaHtml += `<div style="margin-top:4px;color:var(--tp-warn);">💡 Đang tính theo <strong>₫/${escapeHtml(u)}</strong> (${fmtVnd(pricePerKg)}/kg). Nếu giá là <strong>${fmtVnd(p)}/kg</strong>: <button type="button" id="btn-switch-exp-per-kg" style="margin-left:4px;padding:2px 8px;border-radius:6px;border:1px solid var(--tp-warn);background:var(--tp-warn-bg);color:var(--tp-warn);font-size:12px;font-weight:700;cursor:pointer;">Đổi sang ₫/kg → ${fmtVnd(asPerKg)}</button></div>`;
     }
   } else {
     computed = Math.round(q * p);

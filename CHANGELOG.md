@@ -4,6 +4,18 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.16.0] - 2026-12-28 (`2027_01`)
+### Chế Độ Sáng Tương Phản Cao (WCAG AA ≥ 4.5:1) Trên Toàn Bộ Hệ Thống
+- **Bảng màu chế độ sáng (`html[data-theme="light"]` trong [styles.css](static/css/styles.css), [app.js](static/js/app.js), [index.html](static/index.html)) — giữ nguyên chế độ tối, bố cục, chức năng & dữ liệu:**
+  - **Chữ chính & số tiền `#111827`**, **chữ phụ / ghi chú / tên phụ dưới logo `#374151`**, **Doanh thu/lãi `#065F46`**, **Chi phí `#9A3412`**, **Lỗ `#991B1B`**. Loại bỏ toàn bộ chữ xanh nhạt trên nền trắng/xanh và màu inline `#fbbf24`/`#f87171`/`#fde68a`.
+  - **Nền trang `#E5E7EB`**, **khung nội dung `#FFFFFF` viền `#9CA3AF`**, **dải tiêu đề trên đầu liền mạch cả khung logo trái & topbar phải nền `#DCFCE7` viền đáy `3px solid #065F46`**.
+  - **Thẻ tổng hợp 4 màu nhạt phân biệt:** `#DCFCE7` (xanh lá), `#FFEDD5` (cam), `#DBEAFE` (xanh dương), `#EDE9FE` (tím), `#FEE2E2` (lỗ).
+  - **Tiêu đề bảng toàn hệ thống:** nền **`#1F2937`**, chữ **`#FFFFFF`**.
+  - **Menu trái:** nền **`#FFFFFF`**, **mục đang chọn tông nhạt `#D1FAE5`**, chữ **`#064E3B`** (tương phản `8.57:1`), viền `#16A34A` kèm vạch nhấn trái `4px solid #065F46`.
+  - **Tab, nút lọc & nút thao tác:** tab/lọc đang chọn `#065F46` chữ trắng, chưa chọn trắng chữ đen viền `#4B5563`; nút **`Sửa chữa`** `#065F46` chữ trắng; nút **`Báo hỏng`** `#9A3412` chữ trắng; **thanh tiến độ khấu hao cao `11px`**, phần đã trích màu đậm.
+
+---
+
 ## [v6.15.0] - 2026-12-28 (`2027_01`)
 ### Thiết Kế Lại Trang "Thu Hoạch & Lãi/Lỗ" (Màu Nền Nhẹ • Popup Chi Tiết 6 Khoản • Biểu Đồ SVG Ghi Số Trên Đầu Cột)
 - **Bố cục mới theo bản demo đã duyệt ([index.html](static/index.html), [styles.css](static/css/styles.css), [app.js](static/js/app.js)):**
