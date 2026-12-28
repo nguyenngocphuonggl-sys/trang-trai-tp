@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=6.16.0" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=6.17.0" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -76,7 +76,7 @@
 
       <div class="sidebar-footer">
         <button class="version-pill-btn" id="btn-sidebar-version" title="Xem lịch sử phiên bản & bản sao lưu">
-          <span>🔖 <strong id="sidebar-version-label">v6.16.0</strong></span>
+          <span>🔖 <strong id="sidebar-version-label">v6.17.0</strong></span>
           <span id="sidebar-version-sub" style="font-size:10.5px;opacity:0.8;">Bản mới nhất</span>
         </button>
       </div>
@@ -187,6 +187,7 @@
               <div class="kpi-header"><span>Cảnh báo vận hành</span></div>
               <div class="kpi-value" id="kpi-alerts" style="font-size:18px;">0 cảnh báo</div>
               <div class="kpi-sub" id="kpi-alerts-sub">Sâu bệnh &amp; tồn kho vật tư</div>
+              <div class="tp-card-cue">Xem chi tiết ›</div>
             </div>
           </div>
           <div class="stage-3d-wrapper">
@@ -479,6 +480,7 @@
                   <button type="button" class="asset-pill-btn" data-ast-st="DISPOSED">Đã thanh lý</button>
                 </div>
               </div>
+              <div class="tp-table-hint"><b>Chữ xanh dương</b>: bấm để xem chi tiết</div>
 
               <div class="data-table-wrap asset-desktop-wrap">
                 <table class="data-table cost-table-clean">
@@ -845,7 +847,7 @@
             <button type="button" class="hv-kpi-big rev" id="btn-hv-rev-card" aria-expanded="false">
               <div class="hv-kpi-lbl">
                 <span>Doanh thu</span>
-                <span class="hv-kpi-pill" id="hv-kpi-rev-count">0 phiếu • Xem ▾</span>
+                <span class="hv-kpi-pill tp-link-cue" id="hv-kpi-rev-count">0 phiếu • Xem chi tiết ›</span>
               </div>
               <div class="hv-kpi-amount" id="hv-kpi-rev-val">0 ₫</div>
               <div class="hv-kpi-foot" id="hv-kpi-rev-sub">Bấm để xem chi tiết từng phiếu thu</div>
@@ -854,7 +856,7 @@
             <button type="button" class="hv-kpi-big cost" id="btn-hv-cost-card" aria-expanded="false">
               <div class="hv-kpi-lbl">
                 <span>Chi phí tính lãi/lỗ</span>
-                <span class="hv-kpi-pill" id="hv-cost-expand-lbl">Xem chi tiết ▾</span>
+                <span class="hv-kpi-pill tp-link-cue" id="hv-cost-expand-lbl">Xem chi tiết ›</span>
               </div>
               <div class="hv-kpi-amount" id="hv-kpi-cost-val">0 ₫</div>
               <div class="hv-kpi-foot">Bấm để mở 6 khoản cấu thành</div>
@@ -2252,6 +2254,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=6.16.0"></script>
+  <script type="module" src="/static/js/app.js?v=6.17.0"></script>
 </body>
 </html>

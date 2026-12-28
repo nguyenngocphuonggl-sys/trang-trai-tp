@@ -4780,3 +4780,185 @@ html[data-theme="light"] .hv-badge-cur {
   border-color: #5B21B6 !important;
   color: #FFFFFF !important;
 }
+
+/* ==================== v6.17.0 PHÂN BIỆT CHỮ BẤM ĐƯỢC (#1D4ED8 / #93C5FD) VS CHỮ CỐ ĐỊNH ==================== */
+:root {
+  --tp-link: #93C5FD;
+  --tp-link-hover-bg: rgba(59, 130, 246, 0.22);
+  --tp-hint-bg: rgba(30, 58, 138, 0.28);
+  --tp-hint-border: #3B82F6;
+}
+html[data-theme="light"] {
+  --tp-link: #1D4ED8;
+  --tp-link-hover-bg: #DBEAFE;
+  --tp-hint-bg: #EFF6FF;
+  --tp-hint-border: #93C5FD;
+}
+
+/* Chỉ dùng xanh dương cho phần bấm được: đổi nhãn trạng thái DONE (không bấm được) sang xám trung tính */
+.asset-status-badge.DONE {
+  background: rgba(148, 163, 184, 0.20) !important;
+  color: #E2E8F0 !important;
+  border-color: rgba(148, 163, 184, 0.45) !important;
+}
+html[data-theme="light"] .asset-status-badge.DONE {
+  background: #E2E8F0 !important;
+  color: #334155 !important;
+  border-color: #64748B !important;
+}
+
+/* Chú thích đầu bảng */
+.tp-table-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: var(--tp-hint-bg);
+  border: 1px solid var(--tp-hint-border);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.tp-table-hint b {
+  color: var(--tp-link);
+}
+.cost-row-hint::before {
+  content: "Chữ xanh dương: bấm để xem chi tiết • ";
+  color: var(--tp-link);
+  font-weight: 700;
+}
+
+/* Con trỏ mặc định cho chữ cố định */
+.data-table th,
+.cost-table-clean th,
+.hv-table th,
+.hv-row-total td,
+.est-total-row td,
+.pnl-total-row td {
+  cursor: default;
+}
+
+/* Dòng bấm được trong bảng: tên xanh dương + Xem › + hover nền #DBEAFE & gạch chân */
+tr.cost-row-clickable {
+  cursor: pointer !important;
+  transition: background-color 0.12s ease;
+}
+tr.cost-row-clickable > td {
+  cursor: pointer !important;
+}
+tr.cost-row-clickable > td:first-child strong {
+  color: var(--tp-link) !important;
+  font-weight: 700 !important;
+}
+tr.cost-row-clickable:hover > td {
+  background: var(--tp-link-hover-bg) !important;
+}
+tr.cost-row-clickable:hover > td:first-child strong,
+tr.cost-row-clickable:hover .tp-row-cue {
+  text-decoration: underline !important;
+}
+/* Hiện chữ "Xem ›" cuối dòng cho bảng không có cột nút hành động */
+tr.cost-row-clickable:not([data-dep-row]) > td:last-child::after {
+  content: "Xem ›";
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tp-link);
+  text-align: right;
+  white-space: nowrap;
+}
+tr.cost-row-clickable:not([data-dep-row]):hover > td:last-child::after {
+  text-decoration: underline;
+}
+.tp-row-cue {
+  color: var(--tp-link) !important;
+  font-size: 13.5px;
+  font-weight: 700;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+
+/* Thẻ KPI / ô bấm được: chữ "Xem chi tiết ›" màu xanh dương */
+.tp-card-cue,
+.tp-link-cue {
+  color: var(--tp-link) !important;
+  font-size: 14px;
+  font-weight: 700 !important;
+  white-space: nowrap;
+}
+.tp-card-cue {
+  text-align: right;
+  margin-top: 3px;
+}
+.kpi-clickable,
+.cost-scope-card,
+.hv-kpi-big.rev,
+.hv-kpi-big.cost,
+.hv-cost-6-item,
+.asset-m-card {
+  cursor: pointer !important;
+}
+.kpi-clickable:hover,
+.cost-scope-card:hover,
+.hv-kpi-big.rev:hover,
+.hv-kpi-big.cost:hover,
+.hv-cost-6-item:hover,
+.asset-m-card:hover {
+  background: var(--tp-link-hover-bg) !important;
+  border-color: var(--tp-link) !important;
+}
+.kpi-clickable:hover .tp-card-cue,
+.hv-kpi-big.rev:hover .tp-link-cue,
+.hv-kpi-big.cost:hover .tp-link-cue,
+.hv-cost-6-item:hover .hv-cost-6-hint,
+.asset-m-card:hover .tp-row-cue {
+  text-decoration: underline !important;
+}
+.cost-scope-name,
+.hv-cost-6-name > span:first-child,
+.asset-m-top strong {
+  color: var(--tp-link) !important;
+}
+.hv-cost-6-hint {
+  color: var(--tp-link) !important;
+}
+.cost-scope-card:hover .cost-scope-name,
+.hv-cost-6-item:hover .hv-cost-6-name > span:first-child {
+  text-decoration: underline;
+}
+
+/* Nút tab & lọc CHƯA CHỌN: dùng chữ & viền xanh dương để không nhầm với chữ đen cố định */
+.cost-tab-btn:not(.active),
+#asset-status-filter .asset-pill-btn:not(.active),
+.hv-seg-btn:not(.active),
+.cost-segmented button:not(.active),
+.drawer-subtab:not(.active) {
+  color: var(--tp-link) !important;
+  border-color: var(--tp-link) !important;
+}
+html[data-theme="light"] .cost-tab-btn:not(.active),
+html[data-theme="light"] #subtab-btn-overview:not(.active),
+html[data-theme="light"] #subtab-btn-ledger:not(.active),
+html[data-theme="light"] #subtab-btn-expenses:not(.active),
+html[data-theme="light"] #subtab-btn-carelogs:not(.active),
+html[data-theme="light"] #subtab-btn-estimate:not(.active),
+html[data-theme="light"] #asset-status-filter .asset-pill-btn:not(.active),
+html[data-theme="light"] .hv-seg-btn:not(.active),
+html[data-theme="light"] .cost-segmented button:not(.active),
+html[data-theme="light"] .drawer-subtab:not(.active) {
+  background: #FFFFFF !important;
+  color: #1D4ED8 !important;
+  border: 1.5px solid #1D4ED8 !important;
+}
+.cost-tab-btn:not(.active):hover,
+#asset-status-filter .asset-pill-btn:not(.active):hover,
+.hv-seg-btn:not(.active):hover,
+.cost-segmented button:not(.active):hover,
+.drawer-subtab:not(.active):hover {
+  background: var(--tp-link-hover-bg) !important;
+  text-decoration: underline !important;
+  filter: none !important;
+}

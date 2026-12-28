@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.16.0';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.17.0';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -442,7 +442,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.16.0' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.17.0' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -756,7 +756,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.16.0'}`;
+  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.17.0'}`;
   const pondBadge = document.getElementById('kpi-pond-area-badge');
   if (pondBadge && state.data?.pond_areas) {
     const pa = state.data.pond_areas;
@@ -1317,7 +1317,7 @@ function renderCostTab() {
       const repSpent = Number(fa.total_repair_spent_vnd || 0);
       return `
       <tr class="cost-row-clickable" data-dep-row="${escapeHtml(fa.id)}">
-        <td><strong>${escapeHtml(fa.item_name)}</strong><span class="cell-sub-clean">NG ${fmtVnd(fa.total_amount_vnd)}${repSpent > 0 ? ` • Đã sửa ${fmtVnd(repSpent)}` : ''}</span></td>
+        <td><strong>${escapeHtml(fa.item_name)}</strong> <span class="tp-row-cue">Xem ›</span><span class="cell-sub-clean">NG ${fmtVnd(fa.total_amount_vnd)}${repSpent > 0 ? ` • Đã sửa ${fmtVnd(repSpent)}` : ''}</span></td>
         <td style="white-space:nowrap;">${escapeHtml(startStr)}</td>
         <td class="num-col" style="white-space:nowrap;">${monthsTotal} tháng</td>
         <td class="num-col" style="white-space:nowrap;">${fmtVnd(fa.monthly_depreciation_vnd || 0)}</td>
@@ -1366,7 +1366,7 @@ function renderCostTab() {
       <div class="asset-m-card" data-dep-mcard="${escapeHtml(fa.id)}">
         <div class="asset-m-top">
           <div>
-            <strong>${escapeHtml(fa.item_name)}</strong>
+            <strong>${escapeHtml(fa.item_name)}</strong> <span class="tp-row-cue">Xem ›</span>
             <div class="cell-sub-clean">Bắt đầu ${escapeHtml(startStr)} • ${monthsTotal} tháng • ${fmtVnd(fa.monthly_depreciation_vnd || 0)}/tháng</div>
           </div>
           <span class="asset-status-badge ${stMeta.cls}">${stMeta.label}</span>
@@ -1712,14 +1712,14 @@ function renderHarvestAndPnlTab() {
   const revCntEl = document.getElementById('hv-kpi-rev-count');
   const btnRev = document.getElementById('btn-hv-rev-card');
   if (revValEl) revValEl.textContent = fmtVnd(totalRev);
-  if (revCntEl) revCntEl.textContent = state.hvRevDetailOpen ? `${harvests.length} phiếu • Thu gọn ▴` : `${harvests.length} phiếu • Xem ▾`;
+  if (revCntEl) revCntEl.textContent = state.hvRevDetailOpen ? `${harvests.length} phiếu • Thu gọn ▴` : `${harvests.length} phiếu • Xem chi tiết ›`;
   if (btnRev) btnRev.setAttribute('aria-expanded', String(state.hvRevDetailOpen));
 
   const costValEl = document.getElementById('hv-kpi-cost-val');
   const costExpEl = document.getElementById('hv-cost-expand-lbl');
   const btnCost = document.getElementById('btn-hv-cost-card');
   if (costValEl) costValEl.textContent = fmtVnd(totalCost);
-  if (costExpEl) costExpEl.textContent = state.hvCostDetailOpen ? 'Thu gọn ▴' : 'Xem chi tiết ▾';
+  if (costExpEl) costExpEl.textContent = state.hvCostDetailOpen ? 'Thu gọn ▴' : 'Xem chi tiết ›';
   if (btnCost) btnCost.setAttribute('aria-expanded', String(state.hvCostDetailOpen));
 
   const netCard = document.getElementById('hv-kpi-net-card');

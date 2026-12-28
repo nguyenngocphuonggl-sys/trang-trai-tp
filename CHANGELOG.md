@@ -4,6 +4,19 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.17.0] - 2026-12-28 (`2027_01`)
+### Phân Biệt Rõ Chữ Bấm Xem Được (`#1D4ED8` / `#93C5FD`) & Chữ Cố Định (`#111827`) Toàn Hệ Thống
+- **Quy ước màu chữ nhất quán ([styles.css](static/css/styles.css), [index.html](static/index.html), [app.js](static/js/app.js)):**
+  - **Chữ cố định** (tiêu đề, nhãn, ngày, số liệu chỉ xem, dòng tổng cộng): màu đen **`#111827`** (ghi chú **`#374151`**), không gạch chân, con trỏ chuột mặc định.
+  - **Chữ bấm xem được (DUY NHẤT dùng xanh dương `#1D4ED8` sáng / `#93C5FD` tối):**
+    - Đổi nhãn trạng thái không bấm được (`Đã khấu hao hết`) sang xám trung tính để dành riêng màu xanh dương cho phần tương tác.
+    - Tên tài sản, tên vật tư, tên khoản chi, tên khu trong các bảng bấm được đổi sang xanh dương kèm chữ **`Xem ›`**, rê chuột gạch chân + đổi nền **`#DBEAFE`** (tối xanh dịu) + con trỏ bàn tay.
+    - Thẻ tổng hợp bấm được (`Cảnh báo vận hành`, `Doanh thu`, `Chi phí tính lãi/lỗ`, 4 thẻ nhóm chi phí, 6 ô cấu thành chi phí, thẻ mobile tài sản) gắn chữ **`Xem chi tiết ›`** / **`Xem ›`** màu xanh dương.
+    - **Các ô tab & nút lọc chưa chọn** đổi từ chữ đen/viền xám sang **chữ & viền xanh dương** để không nhầm với chữ cố định; nút đang chọn giữ nền đậm `#065F46` chữ trắng.
+  - **Chú thích đầu bảng:** hiển thị rõ **`"Chữ xanh dương: bấm để xem chi tiết"`** trên bảng Tài sản cố định và toàn bộ các bảng chi tiết. Hoạt động tốt trên cả **điện thoại** và **chế độ tối** (`#93C5FD`).
+
+---
+
 ## [v6.16.0] - 2026-12-28 (`2027_01`)
 ### Chế Độ Sáng Tương Phản Cao (WCAG AA ≥ 4.5:1) Trên Toàn Bộ Hệ Thống
 - **Bảng màu chế độ sáng (`html[data-theme="light"]` trong [styles.css](static/css/styles.css), [app.js](static/js/app.js), [index.html](static/index.html)) — giữ nguyên chế độ tối, bố cục, chức năng & dữ liệu:**
