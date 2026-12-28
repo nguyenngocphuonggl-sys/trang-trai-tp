@@ -147,6 +147,7 @@ export class Farm3DEngine {
     this.plotsDataMap = new Map();
     this.rawFarmData = null;
     this.plotCropPoints = new Map();
+    this.plotPepperPoints = new Map();
     this.arecaPoints = [];
     this.terrainConfig = {
       base_elevation_m: 684.0,
@@ -203,6 +204,7 @@ export class Farm3DEngine {
     this.pinMode = false;
     this.terrainMesh = null;
     this.specialTreeMeshes = [];
+    this.pepperTreeMeshes = [];
     this._lastJunctionKey = '';
     this._dirVec = new THREE.Vector3();
 
@@ -509,6 +511,7 @@ export class Farm3DEngine {
              Math.abs(lz) <= (boxCfg.size.depth * 0.5 + pad);
     };
     const specialTrees = this.rawFarmData?.special_trees || [];
+    const pepperPts = this.plotPepperPoints.get(plot.id) || [];
 
     for (let x = minX + 2.5; x <= maxX - 2.5; x += stepX) {
       for (let z = minZ + 2.5; z <= maxZ - 2.5; z += stepZ) {
@@ -533,11 +536,116 @@ export class Farm3DEngine {
         if (isInsideBox(jx, jz, infra.warehouse, 4.2)) continue;
         if (infra.main_gate && Math.hypot(jx - infra.main_gate.center.x, jz - infra.main_gate.center.z) < 7.5) continue;
         if (specialTrees.some(sp => Math.hypot(jx - sp.x, jz - sp.z) < 2.8)) continue;
+        if (pepperPts.some(pp => Math.hypot(jx - pp.x, jz - pp.z) < 1.9)) continue;
 
         positions.push([jx, jz]);
       }
     }
     return positions;
+  }
+
+  computePepperPositionsForPlot(plot) {
+    const poly = plot?.polygon_xz || [];
+    const rows = (plot?.plot_rows || []).filter(r => Number(r.pepper_count || 0) > 0);
+    if (poly.length < 3 || !rows.length) return [];
+
+    const paths = this.rawFarmData?.internal_paths || [];
+    const infra = this.rawFarmData?.infrastructure_3d || {};
+    const specialTrees = this.rawFarmData?.special_trees || [];
+    const placed = [];
+
+    const isInsideBox = (px, pz, boxCfg, pad = 2.8) => {
+      if (!boxCfg?.center || !boxCfg?.size) return false;
+      const dx = px - boxCfg.center.x;
+      const dz = pz - boxCfg.center.z;
+      const rot = boxCfg.rot_y || 0;
+      const cosR = Math.cos(rot);
+      const sinR = Math.sin(rot);
+      const lx = dx * cosR - dz * sinR;
+      const lz = dx * sinR + dz * cosR;
+      return Math.abs(lx) <= (boxCfg.size.width * 0.5 + pad) &&
+             Math.abs(lz) <= (boxCfg.size.depth * 0.5 + pad);
+    };
+
+    const isClear = (px, pz, strictEdge = true) => {
+      if (!pointInPolygon(px, pz, poly)) return false;
+      if (strictEdge && distanceToPolygonEdges(px, pz, poly) < 1.1) return false;
+      for (const path of paths) {
+        if (distanceToPolyline(px, pz, path.points_xz || []) < (path.width * 0.5 + 1.4)) return false;
+      }
+      if (isInsideBox(px, pz, infra.pond_1, 2.8)) return false;
+      if (isInsideBox(px, pz, infra.pond_2, 2.8)) return false;
+      if (isInsideBox(px, pz, infra.warehouse, 3.6)) return false;
+      if (infra.main_gate && Math.hypot(px - infra.main_gate.center.x, pz - infra.main_gate.center.z) < 6.8) return false;
+      if (specialTrees.some(sp => Math.hypot(px - sp.x, pz - sp.z) < 2.6)) return false;
+      if (placed.some(p => Math.hypot(px - p.x, pz - p.z) < 2.4)) return false;
+      return true;
+    };
+
+    rows.sort((a, b) => Number(a.row_number || 0) - Number(b.row_number || 0));
+
+    for (const row of rows) {
+      const count = Math.max(0, Math.floor(Number(row.pepper_count || 0)));
+      const rowNum = Number(row.row_number || 1);
+      const seg = this.getRowSegmentInPlot(plot, rowNum);
+      if (!seg) continue;
+
+      const [sx, sz] = seg.startXZ;
+      const [ex, ez] = seg.endXZ;
+      const dx = ex - sx;
+      const dz = ez - sz;
+      const segLen = Math.hypot(dx, dz) || 1;
+      const perpX = -dz / segLen;
+      const perpZ = dx / segLen;
+
+      for (let k = 0; k < count; k++) {
+        // Rải đều các trụ tiêu dọc theo đúng hàng cây trong khu
+        const fIdeal = (k + 1) / (count + 1);
+        const fracs = [
+          fIdeal,
+          Math.min(0.92, fIdeal + 0.14),
+          Math.max(0.08, fIdeal - 0.14),
+          Math.min(0.92, fIdeal + 0.28),
+          Math.max(0.08, fIdeal - 0.28),
+          0.5, 0.3, 0.7, 0.18, 0.82, 0.1, 0.9,
+        ];
+
+        let chosen = null;
+        for (const f of fracs) {
+          const cx = sx + dx * f;
+          const cz = sz + dz * f;
+          if (isClear(cx, cz, true)) { chosen = [cx, cz]; break; }
+        }
+        if (!chosen) {
+          // Thử dịch nhẹ sang hai bên cạnh hàng nếu đường đi hoặc nhà kho cắt ngang đúng đoạn này
+          for (const off of [2.6, -2.6, 5.0, -5.0, 7.6, -7.6]) {
+            for (const f of fracs) {
+              const cx = sx + dx * f + perpX * off;
+              const cz = sz + dz * f + perpZ * off;
+              if (isClear(cx, cz, false)) { chosen = [cx, cz]; break; }
+            }
+            if (chosen) break;
+          }
+        }
+        if (!chosen) {
+          // Dự phòng cuối cùng để đảm bảo tổng số trụ tiêu hiển thị luôn khớp đúng dữ liệu plot_rows
+          const cx = sx + dx * fIdeal;
+          const cz = sz + dz * fIdeal;
+          chosen = [cx, cz];
+        }
+
+        placed.push({
+          x: chosen[0],
+          z: chosen[1],
+          plotId: plot.id,
+          plotCode: plot.code || plot.id,
+          plotName: plot.name || plot.code || plot.id,
+          rowNumber: rowNum,
+          pepperCount: count,
+        });
+      }
+    }
+    return placed;
   }
 
   computeArecaRowPoints(arecaRow) {
@@ -574,6 +682,7 @@ export class Farm3DEngine {
 
     this.plotsDataMap.clear();
     this.plotCropPoints.clear();
+    this.plotPepperPoints.clear();
     this.arecaPoints = [
       ...this.computeArecaRowPoints(arecaRow),
       ...this.computeArecaRowPoints(arecaEast),
@@ -583,9 +692,12 @@ export class Farm3DEngine {
 
     plots.forEach(p => {
       this.plotsDataMap.set(p.id, p);
+      // Tính vị trí trụ tiêu trước để tránh đặt cây cà phê đè lên trụ tiêu
+      const pepperPts = this.computePepperPositionsForPlot(p);
+      this.plotPepperPoints.set(p.id, pepperPts);
       const pts = this.computeCropPositionsForPlot(p);
       this.plotCropPoints.set(p.id, pts);
-      totalTreeInstances += pts.length;
+      totalTreeInstances += pts.length + pepperPts.length;
     });
 
     // Luôn dựng nhãn HTML dùng chung cho WebGL và Fallback 2.5D
@@ -674,8 +786,9 @@ export class Farm3DEngine {
     this.farmRoot.add(this.cropsGroup3D);
     plots.forEach(plot => this.buildSlopedPlotAndCrops3D(plot));
 
-    // 7. Hàng cau dọc lối đi chính & dải cau cà phê trên Kho + Cây đặc biệt (* sầu riêng, * cam, * ổi)
+    // 7. Hàng cau dọc lối đi chính & dải cau cà phê trên Kho + Trụ tiêu theo hàng + Cây đặc biệt (* cam, * ổi, cây ghim)
     this.buildArecaRow3D();
+    this.buildPlotPepperTrees3D(plots);
     this.buildSpecialTrees3D(specialTrees);
 
     // 8. Ao 1 nằm ngang, Ao 2 nằm dọc, Nhà kho, Cổng chính
@@ -1141,6 +1254,69 @@ export class Farm3DEngine {
     this.cropsGroup3D.add(trunkInst, crownInst);
   }
 
+  buildPlotPepperTrees3D(plots) {
+    this.pepperTreeMeshes = [];
+    if (!plots || !plots.length || !this.cropsGroup3D) return;
+
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9 });
+    const vineMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x052e16, roughness: 0.65 });
+    const berryMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, roughness: 0.32 });
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
+    const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false });
+
+    const pillarGeo = new THREE.CylinderGeometry(0.28, 0.34, 4.3, 7);
+    const vineGeo = new THREE.CylinderGeometry(0.95, 1.18, 3.5, 8);
+    const crownGeo = new THREE.SphereGeometry(0.98, 8, 6);
+    const berryGeo = new THREE.SphereGeometry(0.32, 7, 7);
+    const ringGeo = new THREE.RingGeometry(1.18, 1.72, 20);
+    const hitGeo = new THREE.CylinderGeometry(2.1, 2.1, 5.2, 8);
+
+    plots.forEach(plot => {
+      const pts = this.plotPepperPoints.get(plot.id) || [];
+      pts.forEach(pp => {
+        const gy = this.getTerrainHeight(pp.x, pp.z) + 0.28;
+        const g = new THREE.Group();
+        g.position.set(pp.x, gy, pp.z);
+
+        const baseRing = new THREE.Mesh(ringGeo, ringMat);
+        baseRing.rotation.x = -Math.PI / 2;
+        baseRing.position.y = 0.22;
+        g.add(baseRing);
+
+        const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+        pillar.position.y = 2.15;
+        g.add(pillar);
+
+        const vine = new THREE.Mesh(vineGeo, vineMat);
+        vine.position.y = 2.25;
+        g.add(vine);
+
+        const top = new THREE.Mesh(crownGeo, vineMat);
+        top.position.y = 4.05;
+        top.scale.set(1.0, 0.72, 1.0);
+        g.add(top);
+
+        // Chùm quả tiêu đỏ nổi bật dễ nhận ra cả từ góc nhìn toàn cảnh lẫn Street View 5D
+        for (let b = 0; b < 6; b++) {
+          const ang = (b / 6) * Math.PI * 2;
+          const rad = b % 2 === 0 ? 1.02 : 0.88;
+          const by = 1.6 + (b % 3) * 0.95;
+          const berry = new THREE.Mesh(berryGeo, berryMat);
+          berry.position.set(Math.cos(ang) * rad, by, Math.sin(ang) * rad);
+          g.add(berry);
+        }
+
+        const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+        hitMesh.position.y = 2.6;
+        hitMesh.userData = { type: 'PLOT_PEPPER', plotId: pp.plotId, rowNumber: pp.rowNumber };
+        g.add(hitMesh);
+        this.pepperTreeMeshes.push(hitMesh);
+
+        this.cropsGroup3D.add(g);
+      });
+    });
+  }
+
   buildSpecialTrees3D(specialTrees) {
     this.specialTreeMeshes = [];
     if (!specialTrees || !specialTrees.length) return;
@@ -1360,12 +1536,14 @@ export class Farm3DEngine {
     el.className = 'label-3d-plot';
     el.dataset.plotId = plot.id;
     const elev = Math.round(plot.elevation_m || (this.terrainConfig.base_elevation_m + groundY));
+    const pepperTotal = (plot.plot_rows || []).reduce((s, r) => s + Number(r.pepper_count || 0), 0);
+    const pepperBadge = pepperTotal > 0 ? ` • 🌶️ ${pepperTotal} tiêu` : '';
     el.innerHTML = `
       <div class="lbl-top">
         <span class="status-dot ${plot.status}"></span>
         <span>${plot.name}</span>
       </div>
-      <div class="lbl-sub">${plot.area_ha} ha • ${plot.tree_count} cây • ${elev}m (dốc ${plot.slope_percent || 11}%)</div>
+      <div class="lbl-sub">${plot.area_ha} ha • ${plot.tree_count} cây${pepperBadge} • ${elev}m (dốc ${plot.slope_percent || 11}%)</div>
     `;
     el.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -1949,6 +2127,7 @@ export class Farm3DEngine {
     this.walkWaypointMeshes = [];
     this.terrainMesh = null;
     this.specialTreeMeshes = [];
+    this.pepperTreeMeshes = [];
     this.plotMeshes.clear();
     this.plotBorders.clear();
     this.plotLabelEls.clear();
@@ -2167,6 +2346,13 @@ export class Farm3DEngine {
           return;
         }
       }
+      if (!this.walkMode && this.pepperTreeMeshes.length) {
+        const ppHits = this.raycaster.intersectObjects(this.pepperTreeMeshes, false);
+        if (ppHits.length > 0) {
+          dom.style.cursor = 'pointer';
+          return;
+        }
+      }
       const meshes = Array.from(this.plotMeshes.values());
       const hits = this.raycaster.intersectObjects(meshes, false);
       dom.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
@@ -2210,6 +2396,13 @@ export class Farm3DEngine {
         const stHits = this.raycaster.intersectObjects(this.specialTreeMeshes, false);
         if (stHits.length > 0) {
           this.onPinTreeClick(stHits[0].object.userData.tree);
+          return;
+        }
+      }
+      if (!this.walkMode && this.pepperTreeMeshes.length) {
+        const ppHits = this.raycaster.intersectObjects(this.pepperTreeMeshes, false);
+        if (ppHits.length > 0) {
+          this.selectPlot(ppHits[0].object.userData.plotId, true);
           return;
         }
       }
@@ -2405,6 +2598,18 @@ export class Farm3DEngine {
         ctx.strokeStyle = '#451a03'; ctx.lineWidth = 1.4 * c.zoom; ctx.stroke();
         ctx.beginPath(); ctx.arc(top.x, top.y, r * c.zoom, 0, Math.PI * 2);
         ctx.fillStyle = fill; ctx.fill();
+      });
+
+      // 8b. Trụ tiêu xen canh theo đúng số liệu plot_rows
+      (this.plotPepperPoints.get(plot.id) || []).forEach(pp => {
+        const gy = this.getTerrainHeight(pp.x, pp.z) + 0.3;
+        const base = this.projectFallbackPoint(pp.x, gy, pp.z, w, h);
+        const top = this.projectFallbackPoint(pp.x, gy + 4.4, pp.z, w, h);
+        ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y);
+        ctx.strokeStyle = '#15803d'; ctx.lineWidth = Math.max(2.6, 3.6 * c.zoom); ctx.stroke();
+        ctx.beginPath(); ctx.arc(top.x, top.y, Math.max(3.2, 3.4 * c.zoom), 0, Math.PI * 2);
+        ctx.fillStyle = '#ef4444'; ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.1; ctx.stroke();
       });
     });
 
@@ -2622,12 +2827,20 @@ export class Farm3DEngine {
 
   exposeState(treeCount) {
     if (typeof treeCount === 'number') this._lastTreeCount = treeCount;
+    const pepperByPlot = {};
+    let totalPepper = 0;
+    this.plotPepperPoints.forEach((arr, pid) => {
+      pepperByPlot[pid] = arr.length;
+      totalPepper += arr.length;
+    });
     window.__FARM3D_STATE__ = {
-      mapVersion: 'v6.1_5d_nw_pin',
+      mapVersion: 'v6.11.1_pepper_rows',
       webglReady: this.webglReady,
       renderEngine: this.webglReady ? 'THREE_WEBGL_5D_TERRAIN' : 'CANVAS_25D_HILLSIDE',
       renderedPlotsCount: this.plotsDataMap.size,
       treeInstancesCount: this._lastTreeCount || 0,
+      pepperInstancesCount: totalPepper,
+      pepperByPlot,
       arecaCount: this.arecaPoints.length,
       showContours: this.showContours,
       useGoogleTerrain: this.useGoogleTerrain,

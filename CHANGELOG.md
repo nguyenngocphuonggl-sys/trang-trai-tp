@@ -4,6 +4,13 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.11.1] - 2026-12-28 (`2027_01`)
+### Hiển Thị Đầy Đủ Cây Tiêu (`pepper_count`) Từ `plot_rows` Lên Bản Đồ 3D/2.5D
+- **Khắc phục lỗi thêm cây tiêu nhưng bản đồ chưa thể hiện ([farm3d.js](static/js/farm3d.js)):** Bổ sung `computePepperPositionsForPlot()` và `buildPlotPepperTrees3D()` đọc trực tiếp `plot.plot_rows` (`pepper_count > 0`), dựng trụ tiêu cao `4.3m` có giàn lá xanh, 6 chùm tiêu đỏ nổi bật và vòng tròn đỏ định vị dưới gốc tại đúng từng hàng (`LOT-CF-NHO`: `5` trụ tiêu ở hàng 1–5; `LOT-CF-GIA`: `6` trụ tiêu ở hàng 3, 7, 11 → tổng `11` trụ khớp KPI).
+- **Tránh che khuất & hỗ trợ đa chế độ:** Tự động tránh lối đi, Ao 1/Ao 2, Nhà kho, Cổng và cây đặc biệt; tránh cây cà phê đè lên trụ tiêu; vẽ đồng bộ cả trên bản đồ **2.5D Fallback**; bấm vào trụ tiêu mở thẳng drawer khu cà; hiển thị thêm `🌶️ N tiêu` trên nhãn từng khu và expose `pepperInstancesCount` / `pepperByPlot` trong `window.__FARM3D_STATE__`.
+
+---
+
 ## [v6.11.0] - 2026-12-28 (`2027_01`)
 ### Diện Tích Ao Thực Tế (159 m²), Tách Mua Vào ↔ Xuất Sử Dụng (Bình Quân Gia Quyền) & Báo Hỏng / Sửa Chữa TSCĐ
 - **Diện tích ao thực tế ([seed_data.py](seed_data.py), [farm3d.js](static/js/farm3d.js), [index.html](static/index.html)):** **`Ao 1`: `7 m × 12 m = 84 m²`**, **`Ao 2`: `5 m × 15 m = 75 m²`**, **Tổng: `159 m²`** (hiển thị trên nhãn 3D/2.5D, thẻ KPI 1 và danh sách chọn Ao khi xuất vật tư).
