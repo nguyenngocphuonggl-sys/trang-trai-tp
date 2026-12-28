@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.17.0';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.17.1';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -442,7 +442,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.17.0' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.17.1' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -756,7 +756,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.17.0'}`;
+  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.17.1'}`;
   const pondBadge = document.getElementById('kpi-pond-area-badge');
   if (pondBadge && state.data?.pond_areas) {
     const pa = state.data.pond_areas;
@@ -1199,13 +1199,20 @@ function renderCostTab() {
       ['Chi phí dùng ngay', 'Không qua kho, không khấu hao', pnl.direct_operating_expenses_vnd || 0],
       ['Nhật ký canh tác', 'Công chăm sóc theo từng khu', pnl.total_care_logs_cost_vnd || 0],
     ];
+    const ovSum = bRows.reduce((a, [, , v]) => a + Number(v || 0), 0);
     ovBreakdown.innerHTML = bRows.map(([lbl, note, v]) => `
       <tr>
         <td><strong>${escapeHtml(lbl)}</strong></td>
         <td class="col-hide-sm" style="color:var(--text-dim);">${escapeHtml(note)}</td>
         <td class="num-col">${fmtVnd(v)}</td>
       </tr>
-    `).join('');
+    `).join('') + `
+      <tr class="tp-total-row">
+        <td>Tổng cộng chi phí tính lãi / lỗ</td>
+        <td class="col-hide-sm">Cộng 6 nguồn chi phí</td>
+        <td class="num-col">${fmtVnd(ovSum)}</td>
+      </tr>
+    `;
   }
   const stockNote = document.getElementById('cost-overview-stock-note');
   if (stockNote) {
@@ -1221,14 +1228,22 @@ function renderCostTab() {
     return state.expenseScopeFilter === 'ALL' || e.target_scope === state.expenseScopeFilter;
   });
   if (expTbody) {
-    expTbody.innerHTML = expList.map(e => `
-      <tr class="cost-row-clickable" data-exp-row="${escapeHtml(e.id)}">
-        <td style="white-space:nowrap;">${escapeHtml(e.expense_date)}</td>
-        <td><strong>${escapeHtml(e.item_name)}</strong></td>
-        <td class="col-hide-sm">${getCatLabel(e.target_scope, 'REVENUE')}</td>
-        <td class="num-col"><strong>${fmtVnd(e.total_amount_vnd)}</strong></td>
-      </tr>
-    `).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:20px;">Chưa có chi phí dùng ngay nào. Bấm <strong>"+ Thêm"</strong> để ghi nhận.</td></tr>`;
+    const expSum = expList.reduce((a, e) => a + Number(e.total_amount_vnd || 0), 0);
+    expTbody.innerHTML = expList.length
+      ? expList.map(e => `
+          <tr class="cost-row-clickable" data-exp-row="${escapeHtml(e.id)}">
+            <td style="white-space:nowrap;">${escapeHtml(e.expense_date)}</td>
+            <td><strong>${escapeHtml(e.item_name)}</strong></td>
+            <td class="col-hide-sm">${getCatLabel(e.target_scope, 'REVENUE')}</td>
+            <td class="num-col"><strong>${fmtVnd(e.total_amount_vnd)}</strong></td>
+          </tr>
+        `).join('') + `
+          <tr class="tp-total-row">
+            <td colspan="2">Tổng cộng chi phí dùng ngay (${expList.length} khoản)</td>
+            <td class="col-hide-sm"></td>
+            <td class="num-col">${fmtVnd(expSum)}</td>
+          </tr>`
+      : `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:20px;">Chưa có chi phí dùng ngay nào. Bấm <strong>"+ Thêm"</strong> để ghi nhận.</td></tr>`;
 
     expTbody.querySelectorAll('[data-exp-row]').forEach(tr => tr.addEventListener('click', () => {
       const e = expList.find(x => x.id === tr.dataset.expRow);
@@ -1305,44 +1320,56 @@ function renderCostTab() {
     : 'Chưa có tài sản cố định nào. Xuất kho <strong>"Tài sản dùng lâu"</strong> hoặc chọn <strong>"+ Thêm" → "Chi phí / Tài sản"</strong>.';
 
   if (depTbody) {
-    depTbody.innerHTML = filteredDepItems.map(fa => {
-      const stKey = fa.asset_status || ((Number(fa.active_quantity ?? fa.quantity ?? 1) <= 0) ? 'DISPOSED' : 'ACTIVE');
-      const stMeta = ASSET_STATUS_META[stKey] || ASSET_STATUS_META.ACTIVE;
-      const isDisposed = stKey === 'DISPOSED';
-      const monthsTotal = Number(fa.useful_life_months || (Number(fa.useful_life_years || 1) * 12));
-      const monthsDone = Number(fa.months_depreciated || 0);
-      const monthsRem = Number(fa.months_remaining ?? Math.max(0, monthsTotal - monthsDone));
-      const pct = Number(fa.depreciated_pct ?? (monthsTotal > 0 ? Math.min(100, Math.round((monthsDone / monthsTotal) * 100)) : 0));
-      const startStr = fa.depreciation_start_ym || fa.expense_date || String(fa.depreciation_start_year || '');
-      const repSpent = Number(fa.total_repair_spent_vnd || 0);
-      return `
-      <tr class="cost-row-clickable" data-dep-row="${escapeHtml(fa.id)}">
-        <td><strong>${escapeHtml(fa.item_name)}</strong> <span class="tp-row-cue">Xem ›</span><span class="cell-sub-clean">NG ${fmtVnd(fa.total_amount_vnd)}${repSpent > 0 ? ` • Đã sửa ${fmtVnd(repSpent)}` : ''}</span></td>
-        <td style="white-space:nowrap;">${escapeHtml(startStr)}</td>
-        <td class="num-col" style="white-space:nowrap;">${monthsTotal} tháng</td>
-        <td class="num-col" style="white-space:nowrap;">${fmtVnd(fa.monthly_depreciation_vnd || 0)}</td>
-        <td class="num-col" style="min-width:145px;">
-          <div><strong>${fmtVnd(fa.accumulated_depreciation_vnd)}</strong></div>
-          <div class="cell-sub-clean">${monthsDone} tháng</div>
-          <div class="asset-prog-wrap">
-            <div class="asset-prog-bar"><div class="asset-prog-fill ${stMeta.cls}" style="width:${pct}%"></div></div>
-            <span class="asset-prog-pct">${pct}%</span>
-          </div>
-        </td>
-        <td class="num-col" style="white-space:nowrap;">
-          <div><strong>${fmtVnd(fa.remaining_value_vnd)}</strong></div>
-          <div class="cell-sub-clean">${monthsRem} tháng</div>
-        </td>
-        <td><span class="asset-status-badge ${stMeta.cls}">${stMeta.label}</span></td>
-        <td class="num-col" style="white-space:nowrap;">
-          <div class="asset-row-actions">
-            <button type="button" class="btn btn-primary btn-sm" data-ae-repair="${escapeHtml(fa.id)}" ${isDisposed ? 'disabled' : ''}>Sửa chữa</button>
-            <button type="button" class="btn btn-secondary btn-sm" data-ae-damage="${escapeHtml(fa.id)}" ${isDisposed ? 'disabled' : ''}>Báo hỏng</button>
-          </div>
-        </td>
-      </tr>
-    `;
-    }).join('') || `<tr><td colspan="8" style="text-align:center;color:var(--text-dim);padding:20px;">${emptyMsg}</td></tr>`;
+    const depTotM = filteredDepItems.reduce((a, x) => a + Number(x.monthly_depreciation_vnd || 0), 0);
+    const depTotAcc = filteredDepItems.reduce((a, x) => a + Number(x.accumulated_depreciation_vnd || 0), 0);
+    const depTotRem = filteredDepItems.reduce((a, x) => a + Number(x.remaining_value_vnd || 0), 0);
+    depTbody.innerHTML = filteredDepItems.length
+      ? filteredDepItems.map(fa => {
+          const stKey = fa.asset_status || ((Number(fa.active_quantity ?? fa.quantity ?? 1) <= 0) ? 'DISPOSED' : 'ACTIVE');
+          const stMeta = ASSET_STATUS_META[stKey] || ASSET_STATUS_META.ACTIVE;
+          const isDisposed = stKey === 'DISPOSED';
+          const monthsTotal = Number(fa.useful_life_months || (Number(fa.useful_life_years || 1) * 12));
+          const monthsDone = Number(fa.months_depreciated || 0);
+          const monthsRem = Number(fa.months_remaining ?? Math.max(0, monthsTotal - monthsDone));
+          const pct = Number(fa.depreciated_pct ?? (monthsTotal > 0 ? Math.min(100, Math.round((monthsDone / monthsTotal) * 100)) : 0));
+          const startStr = fa.depreciation_start_ym || fa.expense_date || String(fa.depreciation_start_year || '');
+          const repSpent = Number(fa.total_repair_spent_vnd || 0);
+          return `
+          <tr class="cost-row-clickable" data-dep-row="${escapeHtml(fa.id)}">
+            <td><strong>${escapeHtml(fa.item_name)}</strong> <span class="tp-row-cue">Xem ›</span><span class="cell-sub-clean">NG ${fmtVnd(fa.total_amount_vnd)}${repSpent > 0 ? ` • Đã sửa ${fmtVnd(repSpent)}` : ''}</span></td>
+            <td style="white-space:nowrap;">${escapeHtml(startStr)}</td>
+            <td class="num-col" style="white-space:nowrap;">${monthsTotal} tháng</td>
+            <td class="num-col" style="white-space:nowrap;">${fmtVnd(fa.monthly_depreciation_vnd || 0)}</td>
+            <td class="num-col" style="min-width:145px;">
+              <div><strong>${fmtVnd(fa.accumulated_depreciation_vnd)}</strong></div>
+              <div class="cell-sub-clean">${monthsDone} tháng</div>
+              <div class="asset-prog-wrap">
+                <div class="asset-prog-bar"><div class="asset-prog-fill ${stMeta.cls}" style="width:${pct}%"></div></div>
+                <span class="asset-prog-pct">${pct}%</span>
+              </div>
+            </td>
+            <td class="num-col" style="white-space:nowrap;">
+              <div><strong>${fmtVnd(fa.remaining_value_vnd)}</strong></div>
+              <div class="cell-sub-clean">${monthsRem} tháng</div>
+            </td>
+            <td><span class="asset-status-badge ${stMeta.cls}">${stMeta.label}</span></td>
+            <td class="num-col" style="white-space:nowrap;">
+              <div class="asset-row-actions">
+                <button type="button" class="btn btn-primary btn-sm" data-ae-repair="${escapeHtml(fa.id)}" ${isDisposed ? 'disabled' : ''}>Sửa chữa</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-ae-damage="${escapeHtml(fa.id)}" ${isDisposed ? 'disabled' : ''}>Báo hỏng</button>
+              </div>
+            </td>
+          </tr>
+        `;
+        }).join('') + `
+          <tr class="tp-total-row">
+            <td colspan="3">Tổng cộng (${filteredDepItems.length} tài sản)</td>
+            <td class="num-col">${fmtVnd(depTotM)}</td>
+            <td class="num-col">${fmtVnd(depTotAcc)}</td>
+            <td class="num-col">${fmtVnd(depTotRem)}</td>
+            <td colspan="2"></td>
+          </tr>`
+      : `<tr><td colspan="8" style="text-align:center;color:var(--text-dim);padding:20px;">${emptyMsg}</td></tr>`;
 
     depTbody.querySelectorAll('[data-ae-repair]').forEach(btn => btn.addEventListener('click', (ev) => { ev.stopPropagation(); openAssetEventModal(btn.dataset.aeRepair, 'REPAIR'); }));
     depTbody.querySelectorAll('[data-ae-damage]').forEach(btn => btn.addEventListener('click', (ev) => { ev.stopPropagation(); openAssetEventModal(btn.dataset.aeDamage, 'HOLD_BROKEN'); }));
@@ -1400,16 +1427,29 @@ function renderCostTab() {
   const repTbody = document.getElementById('repair-amort-tbody');
   if (repPill) repPill.textContent = `Phân bổ kỳ này: ${fmtVnd(dep.total_repair_cost_vnd || 0)}`;
   if (repTbody) {
-    repTbody.innerHTML = allRepItems.map((r, idx) => `
-      <tr class="cost-row-clickable" data-rep-idx="${idx}">
-        <td><strong>${escapeHtml(r.asset_name)}</strong><span class="cell-sub-clean">${escapeHtml(r.repair_content || r.reason || 'Sửa chữa')}</span></td>
-        <td class="col-hide-sm" style="white-space:nowrap;">${escapeHtml(r.repair_date)}<span class="cell-sub-clean">${r.allocation_months} tháng</span></td>
-        <td class="num-col col-hide-sm" style="white-space:nowrap;">${fmtVnd(r.repair_cost_vnd)}</td>
-        <td class="num-col col-hide-sm" style="white-space:nowrap;">${fmtVnd(r.monthly_amortization_vnd)}</td>
-        <td class="num-col" style="white-space:nowrap;"><strong>${fmtVnd(r.accumulated_amortized_vnd)}</strong><span class="cell-sub-clean">${r.months_amortized ?? 0}/${r.allocation_months} tháng</span></td>
-        <td class="num-col" style="white-space:nowrap;"><strong>${fmtVnd(r.remaining_value_vnd)}</strong></td>
-      </tr>
-    `).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--text-dim);padding:16px;">Chưa có khoản khấu hao sửa chữa máy móc thiết bị nào.</td></tr>`;
+    const repTotCost = allRepItems.reduce((a, r) => a + Number(r.repair_cost_vnd || 0), 0);
+    const repTotM = allRepItems.reduce((a, r) => a + Number(r.monthly_amortization_vnd || 0), 0);
+    const repTotAcc = allRepItems.reduce((a, r) => a + Number(r.accumulated_amortized_vnd || 0), 0);
+    const repTotRem = allRepItems.reduce((a, r) => a + Number(r.remaining_value_vnd || 0), 0);
+    repTbody.innerHTML = allRepItems.length
+      ? allRepItems.map((r, idx) => `
+          <tr class="cost-row-clickable" data-rep-idx="${idx}">
+            <td><strong>${escapeHtml(r.asset_name)}</strong><span class="cell-sub-clean">${escapeHtml(r.repair_content || r.reason || 'Sửa chữa')}</span></td>
+            <td class="col-hide-sm" style="white-space:nowrap;">${escapeHtml(r.repair_date)}<span class="cell-sub-clean">${r.allocation_months} tháng</span></td>
+            <td class="num-col col-hide-sm" style="white-space:nowrap;">${fmtVnd(r.repair_cost_vnd)}</td>
+            <td class="num-col col-hide-sm" style="white-space:nowrap;">${fmtVnd(r.monthly_amortization_vnd)}</td>
+            <td class="num-col" style="white-space:nowrap;"><strong>${fmtVnd(r.accumulated_amortized_vnd)}</strong><span class="cell-sub-clean">${r.months_amortized ?? 0}/${r.allocation_months} tháng</span></td>
+            <td class="num-col" style="white-space:nowrap;"><strong>${fmtVnd(r.remaining_value_vnd)}</strong></td>
+          </tr>
+        `).join('') + `
+          <tr class="tp-total-row">
+            <td colspan="2">Tổng cộng (${allRepItems.length} lần sửa chữa)</td>
+            <td class="num-col col-hide-sm">${fmtVnd(repTotCost)}</td>
+            <td class="num-col col-hide-sm">${fmtVnd(repTotM)}</td>
+            <td class="num-col">${fmtVnd(repTotAcc)}</td>
+            <td class="num-col">${fmtVnd(repTotRem)}</td>
+          </tr>`
+      : `<tr><td colspan="6" style="text-align:center;color:var(--text-dim);padding:16px;">Chưa có khoản khấu hao sửa chữa máy móc thiết bị nào.</td></tr>`;
     repTbody.querySelectorAll('[data-rep-idx]').forEach(tr => tr.addEventListener('click', () => {
       const r = allRepItems[Number(tr.dataset.repIdx)];
       if (!r) return;
@@ -1432,21 +1472,35 @@ function renderCostTab() {
   const aeTbody = document.getElementById('asset-events-tbody');
   if (aeTbody) {
     const evs = state.data.asset_events || [];
-    aeTbody.innerHTML = evs.map(ev => {
-      const isDmg = ev.event_type === 'DAMAGE';
-      const isHold = ev.event_type === 'HOLD_BROKEN';
-      const badgeCls = isDmg ? 'PEST_ALERT' : (isHold ? 'HARVESTING' : 'NEEDS_CARE');
-      const badgeTxt = isDmg ? 'Thanh lý' : (isHold ? 'Đang hỏng (chờ sửa)' : 'Sửa dùng tiếp');
-      const impact = isDmg
-        ? (ev.loss_vnd > 0 ? `<span class="loss-text-clean">Lỗ ${fmtVnd(ev.loss_vnd)}</span>` : (ev.gain_vnd > 0 ? `<span class="primary-text-clean">TN khác +${fmtVnd(ev.gain_vnd)}</span>` : 'Hòa vốn'))
-        : (isHold ? '<span style="color:var(--tp-warn);">Chờ sửa</span>' : `Sửa ${fmtVnd(ev.repair_cost_vnd)} (${ev.allocation_months || 1} th)`);
-      return `<tr class="cost-row-clickable" data-ae-row="${escapeHtml(ev.id)}">
-        <td style="white-space:nowrap;">${escapeHtml(ev.event_date)}</td>
-        <td><strong>${escapeHtml(ev.asset_name || ev.asset_expense_id)}</strong><span class="cell-sub-clean">${escapeHtml(ev.repair_content || ev.reason || '')}</span></td>
-        <td class="col-hide-sm"><span class="badge ${badgeCls}">${badgeTxt}</span></td>
-        <td class="num-col">${impact}</td>
-      </tr>`;
-    }).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:16px;">Chưa có sự kiện báo hỏng hay sửa chữa nào.</td></tr>`;
+    const aeTotLoss = evs.reduce((a, ev) => a + (ev.event_type === 'DAMAGE' ? Number(ev.loss_vnd || 0) : 0), 0);
+    const aeTotRep = evs.reduce((a, ev) => a + (ev.event_type === 'REPAIR' ? Number(ev.repair_cost_vnd || 0) : 0), 0);
+    const aeTotGain = evs.reduce((a, ev) => a + (ev.event_type === 'DAMAGE' ? Number(ev.gain_vnd || 0) : 0), 0);
+    const aeSummaryTxt = [
+      aeTotLoss > 0 ? `Lỗ ${fmtVnd(aeTotLoss)}` : '',
+      aeTotRep > 0 ? `Sửa ${fmtVnd(aeTotRep)}` : '',
+      aeTotGain > 0 ? `TN khác +${fmtVnd(aeTotGain)}` : '',
+    ].filter(Boolean).join(' • ') || '0 ₫';
+    aeTbody.innerHTML = evs.length
+      ? evs.map(ev => {
+          const isDmg = ev.event_type === 'DAMAGE';
+          const isHold = ev.event_type === 'HOLD_BROKEN';
+          const badgeCls = isDmg ? 'PEST_ALERT' : (isHold ? 'HARVESTING' : 'NEEDS_CARE');
+          const badgeTxt = isDmg ? 'Thanh lý' : (isHold ? 'Đang hỏng (chờ sửa)' : 'Sửa dùng tiếp');
+          const impact = isDmg
+            ? (ev.loss_vnd > 0 ? `<span class="loss-text-clean">Lỗ ${fmtVnd(ev.loss_vnd)}</span>` : (ev.gain_vnd > 0 ? `<span class="primary-text-clean">TN khác +${fmtVnd(ev.gain_vnd)}</span>` : 'Hòa vốn'))
+            : (isHold ? '<span style="color:var(--tp-warn);">Chờ sửa</span>' : `Sửa ${fmtVnd(ev.repair_cost_vnd)} (${ev.allocation_months || 1} th)`);
+          return `<tr class="cost-row-clickable" data-ae-row="${escapeHtml(ev.id)}">
+            <td style="white-space:nowrap;">${escapeHtml(ev.event_date)}</td>
+            <td><strong>${escapeHtml(ev.asset_name || ev.asset_expense_id)}</strong><span class="cell-sub-clean">${escapeHtml(ev.repair_content || ev.reason || '')}</span></td>
+            <td class="col-hide-sm"><span class="badge ${badgeCls}">${badgeTxt}</span></td>
+            <td class="num-col">${impact}</td>
+          </tr>`;
+        }).join('') + `
+          <tr class="tp-total-row">
+            <td colspan="3">Tổng cộng (${evs.length} sự kiện)</td>
+            <td class="num-col">${aeSummaryTxt}</td>
+          </tr>`
+      : `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:16px;">Chưa có sự kiện báo hỏng hay sửa chữa nào.</td></tr>`;
     aeTbody.querySelectorAll('[data-ae-row]').forEach(tr => tr.addEventListener('click', () => {
       const ev = evs.find(x => x.id === tr.dataset.aeRow);
       if (!ev) return;
@@ -1474,14 +1528,22 @@ function renderCostTab() {
   const logsTbody = document.getElementById('care-logs-tbody');
   const logs = (state.data.care_logs || []).filter(l => state.carePlotFilter === 'ALL' || l.plot_id === state.carePlotFilter);
   if (logsTbody) {
-    logsTbody.innerHTML = logs.map(l => `
-      <tr class="cost-row-clickable" data-care-row="${escapeHtml(l.id)}">
-        <td style="white-space:nowrap;">${escapeHtml(l.log_date)}</td>
-        <td><strong>${escapeHtml(l.plot_code)}</strong></td>
-        <td class="col-hide-sm">${escapeHtml(ACTIVITY_LABELS[l.activity_type] || l.activity_type)} — ${escapeHtml(l.title)}</td>
-        <td class="num-col"><strong>${fmtVnd(l.total_cost_vnd)}</strong></td>
-      </tr>
-    `).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:20px;">Chưa có nhật ký canh tác nào.</td></tr>`;
+    const logSum = logs.reduce((a, l) => a + Number(l.total_cost_vnd || 0), 0);
+    logsTbody.innerHTML = logs.length
+      ? logs.map(l => `
+          <tr class="cost-row-clickable" data-care-row="${escapeHtml(l.id)}">
+            <td style="white-space:nowrap;">${escapeHtml(l.log_date)}</td>
+            <td><strong>${escapeHtml(l.plot_code)}</strong></td>
+            <td class="col-hide-sm">${escapeHtml(ACTIVITY_LABELS[l.activity_type] || l.activity_type)} — ${escapeHtml(l.title)}</td>
+            <td class="num-col"><strong>${fmtVnd(l.total_cost_vnd)}</strong></td>
+          </tr>
+        `).join('') + `
+          <tr class="tp-total-row">
+            <td colspan="2">Tổng cộng nhật ký canh tác (${logs.length} dòng)</td>
+            <td class="col-hide-sm"></td>
+            <td class="num-col">${fmtVnd(logSum)}</td>
+          </tr>`
+      : `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:20px;">Chưa có nhật ký canh tác nào.</td></tr>`;
     logsTbody.querySelectorAll('[data-care-row]').forEach(tr => tr.addEventListener('click', () => {
       const l = logs.find(x => x.id === tr.dataset.careRow);
       if (!l) return;
@@ -4006,15 +4068,26 @@ function renderInventoryLedgerTab() {
     if (state.season && state.season !== 'ALL') {
       rows = rows.filter(r => String(r.year) === String(state.season));
     }
-    ledgerTbody.innerHTML = rows.map((r, idx) => `
-      <tr class="cost-row-clickable" data-led-idx="${idx}">
-        <td style="white-space:nowrap;"><strong>${escapeHtml(r.period)}</strong><span class="cell-sub-clean">Đầu: ${fmtNum(r.opening_qty)} ${escapeHtml(r.unit)}</span></td>
-        <td><strong>${escapeHtml(r.item_name)}</strong>${r.item_type === 'LONG_TERM_ASSET' ? `<span class="cell-sub-clean" style="color:var(--tp-accent);">Tài sản dùng lâu</span>` : ''}</td>
-        <td class="num-col col-hide-sm">${fmtNum(r.purchased_qty)} ${escapeHtml(r.unit)}<span class="cell-sub-clean">${fmtVnd(r.purchased_val_vnd)}</span></td>
-        <td class="num-col">${fmtNum(r.issued_qty)} ${escapeHtml(r.unit)}<span class="cell-sub-clean">${fmtVnd(r.issued_val_vnd)}</span></td>
-        <td class="num-col"><strong>${fmtNum(r.closing_qty)} ${escapeHtml(r.unit)}</strong><span class="cell-sub-clean">${fmtVnd(r.closing_val_vnd)}</span></td>
-      </tr>
-    `).join('') || `<tr><td colspan="5" style="text-align:center;color:var(--text-dim);padding:20px;">Chưa có dữ liệu nhập/xuất vật tư. Bấm <strong>"+ Thêm" → "Mua vào"</strong> để bắt đầu.</td></tr>`;
+    const ledPurSum = rows.reduce((a, r) => a + Number(r.purchased_val_vnd || 0), 0);
+    const ledIssSum = rows.reduce((a, r) => a + Number(r.issued_val_vnd || 0), 0);
+    const ledClsSum = rows.reduce((a, r) => a + Number(r.closing_val_vnd || 0), 0);
+    ledgerTbody.innerHTML = rows.length
+      ? rows.map((r, idx) => `
+          <tr class="cost-row-clickable" data-led-idx="${idx}">
+            <td style="white-space:nowrap;"><strong>${escapeHtml(r.period)}</strong><span class="cell-sub-clean">Đầu: ${fmtNum(r.opening_qty)} ${escapeHtml(r.unit)}</span></td>
+            <td><strong>${escapeHtml(r.item_name)}</strong>${r.item_type === 'LONG_TERM_ASSET' ? `<span class="cell-sub-clean" style="color:var(--tp-accent);">Tài sản dùng lâu</span>` : ''}</td>
+            <td class="num-col col-hide-sm">${fmtNum(r.purchased_qty)} ${escapeHtml(r.unit)}<span class="cell-sub-clean">${fmtVnd(r.purchased_val_vnd)}</span></td>
+            <td class="num-col">${fmtNum(r.issued_qty)} ${escapeHtml(r.unit)}<span class="cell-sub-clean">${fmtVnd(r.issued_val_vnd)}</span></td>
+            <td class="num-col"><strong>${fmtNum(r.closing_qty)} ${escapeHtml(r.unit)}</strong><span class="cell-sub-clean">${fmtVnd(r.closing_val_vnd)}</span></td>
+          </tr>
+        `).join('') + `
+          <tr class="tp-total-row">
+            <td colspan="2">Tổng cộng (${rows.length} dòng)</td>
+            <td class="num-col col-hide-sm">${fmtVnd(ledPurSum)}</td>
+            <td class="num-col">${fmtVnd(ledIssSum)}</td>
+            <td class="num-col">${fmtVnd(ledClsSum)}</td>
+          </tr>`
+      : `<tr><td colspan="5" style="text-align:center;color:var(--text-dim);padding:20px;">Chưa có dữ liệu nhập/xuất vật tư. Bấm <strong>"+ Thêm" → "Mua vào"</strong> để bắt đầu.</td></tr>`;
     ledgerTbody.querySelectorAll('[data-led-idx]').forEach(tr => tr.addEventListener('click', () => {
       const r = rows[Number(tr.dataset.ledIdx)];
       if (!r) return;
@@ -4032,14 +4105,22 @@ function renderInventoryLedgerTab() {
   const purTbody = document.getElementById('purchases-tbody');
   if (purTbody) {
     const purs = state.data?.material_purchases || [];
-    purTbody.innerHTML = purs.map(p => `
-      <tr class="cost-row-clickable" data-pur-row="${escapeHtml(p.id)}">
-        <td style="white-space:nowrap;">${escapeHtml(p.purchase_date)}</td>
-        <td><strong>${escapeHtml(p.item_name)}</strong>${p.item_type === 'LONG_TERM_ASSET' ? `<span class="cell-sub-clean" style="color:var(--tp-accent);">Tài sản dùng lâu</span>` : ''}</td>
-        <td class="num-col col-hide-sm">${fmtNum(p.quantity)} ${escapeHtml(p.unit)} × ${fmtVnd(p.unit_price_vnd)}</td>
-        <td class="num-col"><strong>${fmtVnd(p.total_amount_vnd)}</strong></td>
-      </tr>
-    `).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:16px;">Chưa có phiếu mua vào nào.</td></tr>`;
+    const purSum = purs.reduce((a, p) => a + Number(p.total_amount_vnd || 0), 0);
+    purTbody.innerHTML = purs.length
+      ? purs.map(p => `
+          <tr class="cost-row-clickable" data-pur-row="${escapeHtml(p.id)}">
+            <td style="white-space:nowrap;">${escapeHtml(p.purchase_date)}</td>
+            <td><strong>${escapeHtml(p.item_name)}</strong>${p.item_type === 'LONG_TERM_ASSET' ? `<span class="cell-sub-clean" style="color:var(--tp-accent);">Tài sản dùng lâu</span>` : ''}</td>
+            <td class="num-col col-hide-sm">${fmtNum(p.quantity)} ${escapeHtml(p.unit)} × ${fmtVnd(p.unit_price_vnd)}</td>
+            <td class="num-col"><strong>${fmtVnd(p.total_amount_vnd)}</strong></td>
+          </tr>
+        `).join('') + `
+          <tr class="tp-total-row">
+            <td colspan="2">Tổng cộng phiếu mua (${purs.length} phiếu)</td>
+            <td class="col-hide-sm"></td>
+            <td class="num-col">${fmtVnd(purSum)}</td>
+          </tr>`
+      : `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:16px;">Chưa có phiếu mua vào nào.</td></tr>`;
     purTbody.querySelectorAll('[data-pur-row]').forEach(tr => tr.addEventListener('click', () => {
       const p = purs.find(x => x.id === tr.dataset.purRow);
       if (!p) return;
@@ -4062,14 +4143,25 @@ function renderInventoryLedgerTab() {
   const issTbody = document.getElementById('issues-tbody');
   if (issTbody) {
     const isss = state.data?.material_issues || [];
-    issTbody.innerHTML = isss.map(i => `
-      <tr class="cost-row-clickable" data-iss-row="${escapeHtml(i.id)}">
-        <td style="white-space:nowrap;">${escapeHtml(i.issue_date)}</td>
-        <td><strong>${escapeHtml(i.item_name)}</strong><span class="cell-sub-clean">${escapeHtml(i.target_label || 'Dùng chung')}${i.item_type === 'LONG_TERM_ASSET' ? ` • TS ${i.useful_life_months || 0} tháng` : ''}</span></td>
-        <td class="num-col col-hide-sm">${fmtNum(i.quantity)} ${escapeHtml(i.unit)} × ${fmtVnd(i.unit_cost_vnd || 0)}</td>
-        <td class="num-col"><strong>${i.item_type === 'LONG_TERM_ASSET' ? `TSCĐ ${fmtVnd(i.total_cost_vnd || 0)}` : fmtVnd(i.total_cost_vnd || 0)}</strong></td>
-      </tr>
-    `).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:16px;">Chưa có phiếu xuất sử dụng nào.</td></tr>`;
+    const issSum = isss.reduce((a, i) => a + Number(i.total_cost_vnd || 0), 0);
+    const issConsumableSum = isss.filter(i => i.item_type !== 'LONG_TERM_ASSET').reduce((a, i) => a + Number(i.total_cost_vnd || 0), 0);
+    const issAssetSum = issSum - issConsumableSum;
+    const issNote = issAssetSum > 0 ? `Tiêu hao: ${fmtVnd(issConsumableSum)} • TSCĐ: ${fmtVnd(issAssetSum)}` : '';
+    issTbody.innerHTML = isss.length
+      ? isss.map(i => `
+          <tr class="cost-row-clickable" data-iss-row="${escapeHtml(i.id)}">
+            <td style="white-space:nowrap;">${escapeHtml(i.issue_date)}</td>
+            <td><strong>${escapeHtml(i.item_name)}</strong><span class="cell-sub-clean">${escapeHtml(i.target_label || 'Dùng chung')}${i.item_type === 'LONG_TERM_ASSET' ? ` • TS ${i.useful_life_months || 0} tháng` : ''}</span></td>
+            <td class="num-col col-hide-sm">${fmtNum(i.quantity)} ${escapeHtml(i.unit)} × ${fmtVnd(i.unit_cost_vnd || 0)}</td>
+            <td class="num-col"><strong>${i.item_type === 'LONG_TERM_ASSET' ? `TSCĐ ${fmtVnd(i.total_cost_vnd || 0)}` : fmtVnd(i.total_cost_vnd || 0)}</strong></td>
+          </tr>
+        `).join('') + `
+          <tr class="tp-total-row">
+            <td colspan="2">Tổng cộng phiếu xuất (${isss.length} phiếu)</td>
+            <td class="num-col col-hide-sm" style="font-size:13px;font-weight:600;">${issNote}</td>
+            <td class="num-col">${fmtVnd(issSum)}</td>
+          </tr>`
+      : `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:16px;">Chưa có phiếu xuất sử dụng nào.</td></tr>`;
     issTbody.querySelectorAll('[data-iss-row]').forEach(tr => tr.addEventListener('click', () => {
       const i = isss.find(x => x.id === tr.dataset.issRow);
       if (!i) return;

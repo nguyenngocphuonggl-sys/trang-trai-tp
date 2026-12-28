@@ -77,7 +77,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
-APP_VERSION = "6.17.0"
+APP_VERSION = "6.17.1"
 logger = logging.getLogger("tp_farm")
 if not logger.handlers:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -604,7 +604,7 @@ async def pin_auth_middleware(request: Request, call_next):
     if is_https_request(request):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6", "6.6.1", "6.6.2", "6.7", "6.8", "6.8.1", "6.9", "6.9.0", "6.10", "6.10.0", "6.10.1", "6.10.2", "6.11", "6.11.0", "6.11.1", "6.11.2", "6.12", "6.12.0", "6.13", "6.13.0", "6.14", "6.14.0", "6.14.1", "6.15", "6.15.0", "6.16", "6.16.0", "6.17", "6.17.0"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6", "6.6.1", "6.6.2", "6.7", "6.8", "6.8.1", "6.9", "6.9.0", "6.10", "6.10.0", "6.10.1", "6.10.2", "6.11", "6.11.0", "6.11.1", "6.11.2", "6.12", "6.12.0", "6.13", "6.13.0", "6.14", "6.14.0", "6.14.1", "6.15", "6.15.0", "6.16", "6.16.0", "6.17", "6.17.0", "6.17.1"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 

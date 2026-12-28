@@ -4,6 +4,17 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.17.1] - 2026-12-28 (`2027_01`)
+### Bổ Sung Dòng Tổng Cộng Cho Toàn Bộ Các Bảng Chi Phí & Sửa Màu Link Cột 2
+- **Bổ sung dòng `Tổng cộng` (`.tp-total-row`) tại 9 bảng có chi phí ([app.js](static/js/app.js), [styles.css](static/css/styles.css)):**
+  - `Chi phí → Tổng quan`: Cơ cấu chi phí mùa vụ (`Tổng cộng chi phí tính lãi / lỗ`).
+  - `Chi phí → Kho vật tư`: **Sổ tồn kho** (`Mua vào`, `Xuất dùng`, `Tồn cuối`), **Phiếu mua** (VD: `30.000.000 ₫` cho `2 phiếu`), **Phiếu xuất** (tách ghi chú `Tiêu hao` / `TSCĐ`).
+  - `Chi phí → Tài sản & khấu hao`: **Danh sách tài sản cố định** (`Mỗi tháng`, `Đã khấu hao`, `Còn lại`), **Khấu hao sửa chữa MMTB** (`Số tiền`, `Mỗi tháng`, `Đã phân bổ`, `Còn lại`), **Lịch sử báo hỏng & sửa chữa**, **Chi phí dùng ngay**.
+  - `Chi phí → Nhật ký canh tác`: `Tổng cộng nhật ký canh tác`.
+- **Sửa màu link xanh dương cột 2 ([styles.css](static/css/styles.css)):** các bảng có cột 1 là `Ngày` / `Kỳ` và cột 2 là tên (`Phiếu mua`, `Phiếu xuất`, `Sổ tồn kho`, `Chi phí dùng ngay`, `Nhật ký`, `Lịch sử báo hỏng`) giờ tô xanh dương **`#1D4ED8`** / **`#93C5FD`** đúng vào cột tên vật tư/nội dung thay vì cột ngày.
+
+---
+
 ## [v6.17.0] - 2026-12-28 (`2027_01`)
 ### Phân Biệt Rõ Chữ Bấm Xem Được (`#1D4ED8` / `#93C5FD`) & Chữ Cố Định (`#111827`) Toàn Hệ Thống
 - **Quy ước màu chữ nhất quán ([styles.css](static/css/styles.css), [index.html](static/index.html), [app.js](static/js/app.js)):**
