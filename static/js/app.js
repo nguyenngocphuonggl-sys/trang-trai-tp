@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.14.0';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.15.0';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -392,6 +392,12 @@ const state = {
   assetSearch: '',
   assetStatusFilter: 'ALL',
   assetDetailTab: 'schedule',
+  hvRevDetailOpen: false,
+  hvCostDetailOpen: false,
+  hvShowAllCrops: false,
+  hvChartMode: 'crop',
+  hvSeasonsCache: [],
+  pendingDelHarvestId: null,
   estNorms: { ...DEFAULT_EST_NORMS },
   estNormsLoaded: false,
   selectedPlotId: null,
@@ -436,7 +442,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.14.0' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.15.0' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -495,6 +501,11 @@ function switchTab(tabId) {
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === tabId));
   const h = document.getElementById('page-heading');
   if (h && TAB_TITLES[tabId]) h.textContent = TAB_TITLES[tabId];
+  const isHv = tabId === 'tab-harvest';
+  const kpiStrip = document.getElementById('kpi-strip');
+  const kpiToggle = document.getElementById('btn-mobile-kpi-toggle');
+  if (kpiStrip) kpiStrip.style.display = isHv ? 'none' : '';
+  if (kpiToggle) kpiToggle.style.display = isHv ? 'none' : '';
   if (tabId === 'tab-overview' && state.farm3d) setTimeout(() => state.farm3d.handleResize(), 40);
   if (tabId === 'tab-harvest') setTimeout(() => renderCharts(), 50);
 }
@@ -745,7 +756,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.14.0'}`;
+  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.15.0'}`;
   const pondBadge = document.getElementById('kpi-pond-area-badge');
   if (pondBadge && state.data?.pond_areas) {
     const pa = state.data.pond_areas;
@@ -1542,107 +1553,429 @@ function renderCostTab() {
   }
 }
 
-// ==================== TAB THU HOẠCH & LÃI / LỖ ====================
+// ==================== TAB THU HOẠCH & LÃI / LỖ (v6.15.0 — ĐÃ DUYỆT) ====================
+
+function fmtSignedVnd(val) {
+  const n = Math.round(Number(val || 0));
+  return (n > 0 ? '+' : '') + new Intl.NumberFormat('vi-VN').format(n) + ' ₫';
+}
+
+function fmtShortM(val) {
+  const m = Number(val || 0) / 1e6;
+  if (Math.abs(m) >= 100) return Math.round(m).toLocaleString('vi-VN');
+  if (Math.abs(m) >= 10) return m.toFixed(1).replace('.', ',');
+  if (m === 0) return '0';
+  return m.toFixed(2).replace('.', ',').replace(/,00$/, '').replace(/(,\d)0$/, '$1');
+}
+
+function buildHvCostBreakdownGroups() {
+  const d = state.data || {};
+  const pnl = d.pnl_summary || {};
+  const dep = d.depreciation_summary || {};
+
+  const issuedRows = (d.material_issues || [])
+    .filter(i => i.item_type !== 'LONG_TERM_ASSET')
+    .map(i => ({
+      date: i.issue_date || '—',
+      title: i.item_name || 'Vật tư xuất dùng',
+      target: i.target_label || 'Dùng chung',
+      basis: `${fmtNum(i.quantity)} ${i.unit || ''} × ${fmtVnd(i.unit_cost_vnd || 0)} BQ`,
+      amount: Number(i.total_cost_vnd || 0),
+    }));
+
+  const directRows = (d.expenses || [])
+    .filter(e => !(Number(e.is_fixed_asset || 0) === 1 && Number(e.useful_life_years || 1) >= 2) && Number(e.migrated_to_inventory || 0) !== 1)
+    .map(e => ({
+      date: e.expense_date || '—',
+      title: e.item_name || 'Chi phí trực tiếp',
+      target: String(getCatLabel(e.target_scope, 'REVENUE')).replace(/<[^>]+>/g, ''),
+      basis: `${fmtNum(e.quantity || 1)} ${e.unit || ''} × ${fmtVnd(e.unit_price_vnd || 0)}`,
+      amount: Number(e.total_amount_vnd || 0),
+    }));
+
+  const depRows = (dep.items || []).map(fa => {
+    const monthsTotal = Number(fa.useful_life_months || (Number(fa.useful_life_years || 1) * 12));
+    return {
+      date: fa.depreciation_start_ym || fa.expense_date || String(fa.depreciation_start_year || '—'),
+      title: fa.item_name || 'Tài sản cố định',
+      target: String(getCatLabel(fa.target_scope, 'REVENUE')).replace(/<[^>]+>/g, ''),
+      basis: `${fmtVnd(fa.total_amount_vnd)} ÷ ${monthsTotal} th (${fmtVnd(fa.monthly_depreciation_vnd || 0)}/th)`,
+      amount: Number(fa.allocated_season_vnd || 0),
+    };
+  });
+
+  const damageRows = (d.asset_events || [])
+    .filter(ev => ev.event_type === 'DAMAGE')
+    .map(ev => ({
+      date: ev.event_date || '—',
+      title: ev.asset_name || ev.asset_expense_id || 'Thanh lý tài sản',
+      target: String(getCatLabel(ev.target_scope, 'REVENUE')).replace(/<[^>]+>/g, ''),
+      basis: `GTCL ${fmtVnd(ev.book_value_at_event_vnd || 0)} − Thu hồi ${fmtVnd(ev.recovery_amount_vnd || 0)}`,
+      amount: Number(ev.loss_vnd || 0),
+    }));
+
+  const repairRows = (dep.repair_items || []).map(r => ({
+    date: r.repair_date || '—',
+    title: `${r.asset_name || 'Thiết bị'} — ${r.repair_content || r.reason || 'Sửa chữa'}`,
+    target: String(getCatLabel(r.target_scope, 'REVENUE')).replace(/<[^>]+>/g, ''),
+    basis: `${fmtVnd(r.repair_cost_vnd)} phân bổ ${r.allocation_months || 1} th (${fmtVnd(r.monthly_amortization_vnd || 0)}/th)`,
+    amount: Number(r.allocated_season_vnd || 0),
+  }));
+
+  const careRows = (d.care_logs || []).map(l => ({
+    date: l.log_date || '—',
+    title: l.title || ACTIVITY_LABELS[l.activity_type] || 'Nhật ký canh tác',
+    target: l.plot_code || '—',
+    basis: l.supply_name ? `${l.supply_name} (${fmtNum(l.supply_qty)} ${l.supply_unit || ''})` : 'Nhân công',
+    amount: Number(l.total_cost_vnd || 0),
+  }));
+
+  return [
+    { key: 'issued', name: 'Xuất dùng vật tư', note: 'Bình quân gia quyền', amount: Number(pnl.issued_material_cost_vnd || 0), items: issuedRows },
+    { key: 'direct', name: 'Chi phí trực tiếp', note: 'Khoản chi dùng ngay', amount: Number(pnl.direct_operating_expenses_vnd || 0), items: directRows },
+    { key: 'dep', name: 'Khấu hao tài sản', note: 'Đường thẳng theo tháng', amount: Number(pnl.depreciation_cost_vnd || 0), items: depRows },
+    { key: 'damage', name: 'Lỗ hỏng / thanh lý', note: 'GTCL trừ tiền thu hồi', amount: Number(pnl.asset_damage_loss_vnd || 0), items: damageRows },
+    { key: 'repair', name: 'Sửa chữa MMTB', note: 'Phân bổ theo số tháng', amount: Number(pnl.asset_repair_cost_vnd || 0), items: repairRows },
+    { key: 'care', name: 'Nhật ký canh tác', note: 'Công chăm sóc các khu', amount: Number(pnl.total_care_logs_cost_vnd || 0), items: careRows },
+  ];
+}
+
+function openHvCostItemModal(key) {
+  const groups = buildHvCostBreakdownGroups();
+  const sel = groups.find(g => g.key === key);
+  if (!sel) return;
+  const titleEl = document.getElementById('hv-cid-modal-title');
+  const bodyEl = document.getElementById('hv-cid-modal-body');
+  if (titleEl) titleEl.textContent = `${sel.name} — ${sel.items.length} chứng từ (${fmtVnd(sel.amount)})`;
+  if (bodyEl) {
+    const rowsHtml = sel.items.length
+      ? sel.items.map(row => `
+          <tr>
+            <td style="white-space:nowrap;">${escapeHtml(row.date)}</td>
+            <td><strong>${escapeHtml(row.title)}</strong></td>
+            <td>${escapeHtml(row.target)}</td>
+            <td>${escapeHtml(row.basis)}</td>
+            <td class="num hv-val-cost">${fmtVnd(row.amount)}</td>
+          </tr>
+        `).join('') + `
+          <tr class="hv-row-total">
+            <td colspan="4">Tổng cộng ${escapeHtml(sel.name.toLowerCase())}</td>
+            <td class="num hv-val-cost">${fmtVnd(sel.amount)}</td>
+          </tr>`
+      : `<tr><td colspan="5" style="text-align:center;color:var(--hv-muted);padding:20px;">Chưa có chứng từ nào trong mục này ở kỳ đang xem.</td></tr>`;
+    bodyEl.innerHTML = `<div class="hv-tbl-wrap" style="border-color:var(--hv-cost-border);">
+      <table class="hv-table">
+        <thead><tr><th>Ngày / Kỳ</th><th>Nội dung</th><th>Dùng cho</th><th>Diễn giải</th><th class="num">Số tiền</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>`;
+  }
+  openModal('modal-pnl-cost-detail');
+}
+
+function askDeleteHarvest(harvId) {
+  const hv = (state.data?.harvests || []).find(x => x.id === harvId);
+  if (!hv) return;
+  state.pendingDelHarvestId = harvId;
+  const msgEl = document.getElementById('hv-del-confirm-msg');
+  const cropName = String(getCatLabel(hv.crop_category, 'REVENUE')).replace(/<[^>]+>/g, '').trim();
+  if (msgEl) {
+    msgEl.innerHTML = `Bạn có chắc muốn xóa phiếu <strong>${escapeHtml(cropName)}</strong> ngày <strong>${escapeHtml(hv.harvest_date)}</strong> (${fmtVnd(hv.revenue_vnd)})?`;
+  }
+  openModal('modal-confirm-delete-harvest');
+}
+
+function formatHarvestQty(h) {
+  if (Number(h.quantity || 0) > 0) return `${fmtNum(h.quantity)} ${escapeHtml(h.unit || 'kg')}`;
+  if (Number(h.dry_weight_kg || 0) > 0) return fmtTons(Number(h.dry_weight_kg) / 1000);
+  return fmtTons(Number(h.fresh_weight_kg || 0) / 1000);
+}
 
 function renderHarvestAndPnlTab() {
-  const hbc = state.data.harvest_by_crop || {};
-  const revCats = state.data.revenue_categories || [];
   const pnl = state.data.pnl_summary || { rows: [] };
+  const harvests = state.data.harvests || [];
+  const totalRev = Number(pnl.total_income_vnd ?? pnl.total_revenue_vnd ?? 0);
+  const totalCost = Number(pnl.total_all_cost_vnd || 0);
+  const netProfit = Number(pnl.net_profit_vnd || 0);
+  const isLoss = netProfit < 0;
+  const marginPct = Number(pnl.margin_percent || 0);
 
-  const cardsBox = document.getElementById('harvest-crop-cards');
-  if (cardsBox) {
-    cardsBox.innerHTML = revCats.map(cat => {
-      const c = hbc[cat.code] || { fresh_tons: 0, dry_tons: 0, avg_price_per_kg: 0, revenue_vnd: 0 };
-      const saleTons = c.dry_tons > 0 ? c.dry_tons : c.fresh_tons;
-      return `<div class="kpi-card">
-        <div class="kpi-header"><span>${escapeHtml(cat.icon || '🌱')} ${escapeHtml(cat.name)}</span><span>⚖️</span></div>
-        <div class="kpi-value emerald" style="font-size:18px;">${fmtTons(saleTons)}</div>
-        <div class="kpi-sub">Tươi: ${fmtTons(c.fresh_tons)} • TB: <strong>${fmtVnd(c.avg_price_per_kg)}/kg</strong></div>
-        <div style="font-size:12.5px;font-weight:700;color:#a7f3d0;margin-top:2px;">DT: ${fmtVnd(c.revenue_vnd)}</div>
-      </div>`;
-    }).join('');
+  const seasonChip = document.getElementById('hv-season-label');
+  if (seasonChip) {
+    seasonChip.textContent = state.season === 'ALL'
+      ? 'Tất cả mùa vụ'
+      : (state.month && state.month !== 'ALL' ? `Tháng ${state.month}` : `Mùa vụ ${state.season}`);
   }
 
-  const pnlPill = document.getElementById('pnl-status-pill');
-  if (pnlPill) {
-    pnlPill.className = `badge ${pnl.is_profit ? 'HEALTHY' : 'PEST_ALERT'}`;
-    pnlPill.textContent = `${pnl.is_profit ? '📈 ĐANG LÃI' : '📉 ĐANG LỖ'}: ${pnl.net_profit_vnd > 0 ? '+' : ''}${fmtVnd(pnl.net_profit_vnd)} (${pnl.margin_percent}%)`;
+  // 1. 3 THẺ LỚN
+  const revValEl = document.getElementById('hv-kpi-rev-val');
+  const revCntEl = document.getElementById('hv-kpi-rev-count');
+  const btnRev = document.getElementById('btn-hv-rev-card');
+  if (revValEl) revValEl.textContent = fmtVnd(totalRev);
+  if (revCntEl) revCntEl.textContent = state.hvRevDetailOpen ? `${harvests.length} phiếu • Thu gọn ▴` : `${harvests.length} phiếu • Xem ▾`;
+  if (btnRev) btnRev.setAttribute('aria-expanded', String(state.hvRevDetailOpen));
+
+  const costValEl = document.getElementById('hv-kpi-cost-val');
+  const costExpEl = document.getElementById('hv-cost-expand-lbl');
+  const btnCost = document.getElementById('btn-hv-cost-card');
+  if (costValEl) costValEl.textContent = fmtVnd(totalCost);
+  if (costExpEl) costExpEl.textContent = state.hvCostDetailOpen ? 'Thu gọn ▴' : 'Xem chi tiết ▾';
+  if (btnCost) btnCost.setAttribute('aria-expanded', String(state.hvCostDetailOpen));
+
+  const netCard = document.getElementById('hv-kpi-net-card');
+  if (netCard) {
+    netCard.classList.toggle('is-profit', !isLoss);
+    netCard.classList.toggle('is-loss', isLoss);
+  }
+  const netTitle = document.getElementById('hv-kpi-net-title');
+  const netVal = document.getElementById('hv-kpi-net-val');
+  const marginPill = document.getElementById('hv-kpi-margin-pill');
+  const netSub = document.getElementById('hv-kpi-net-sub');
+  if (netTitle) netTitle.textContent = isLoss ? 'Lỗ ròng' : 'Lãi ròng';
+  if (netVal) netVal.textContent = fmtSignedVnd(netProfit);
+  if (marginPill) marginPill.textContent = `Biên ${marginPct.toFixed(1).replace('.', ',')}%`;
+  if (netSub) {
+    const otherInc = Number(pnl.other_income_vnd || 0);
+    netSub.textContent = otherInc > 0
+      ? `Gồm thu nhập khác (lãi thanh lý): +${fmtVnd(otherInc)}`
+      : (isLoss ? 'Chi phí đang cao hơn doanh thu' : 'Doanh thu trừ chi phí');
+  }
+
+  // Drawer Doanh thu
+  const revDrawer = document.getElementById('hv-rev-detail-drawer');
+  if (revDrawer) revDrawer.classList.toggle('open', state.hvRevDetailOpen);
+  const revTitle = document.getElementById('hv-rev-detail-title');
+  if (revTitle) revTitle.textContent = `Chi tiết doanh thu (${harvests.length} phiếu thu hoạch)`;
+  const revBody = document.getElementById('hv-rev-detail-tbody');
+  if (revBody) {
+    revBody.innerHTML = harvests.length
+      ? harvests.map(h => {
+          const pState = String(h.product_state || 'Nhân').trim();
+          const cropName = String(getCatLabel(h.crop_category, 'REVENUE')).replace(/<[^>]+>/g, '').trim();
+          return `<tr>
+            <td style="white-space:nowrap;">${escapeHtml(h.harvest_date)}</td>
+            <td><strong>${escapeHtml(cropName)}</strong></td>
+            <td>${escapeHtml(h.plot_code)}</td>
+            <td><span class="hv-badge-state">${escapeHtml(pState)}</span></td>
+            <td class="num">${formatHarvestQty(h)} × ${fmtVnd(h.unit_price_vnd)}/kg</td>
+            <td class="num hv-val-rev">${fmtVnd(h.revenue_vnd)}</td>
+            <td class="num" style="white-space:nowrap;"><button type="button" class="hv-btn-edit" data-edit-harv="${escapeHtml(h.id)}">Sửa</button></td>
+          </tr>`;
+        }).join('') + `
+          <tr class="hv-row-total">
+            <td colspan="5">Tổng cộng doanh thu</td>
+            <td class="num hv-val-rev">${fmtVnd(totalRev)}</td>
+            <td></td>
+          </tr>`
+      : `<tr><td colspan="7" style="text-align:center;color:var(--hv-muted);padding:18px;">Chưa có phiếu thu hoạch nào trong kỳ này.</td></tr>`;
+    revBody.querySelectorAll('[data-edit-harv]').forEach(btn => btn.addEventListener('click', () => openEditHarvestModal(btn.dataset.editHarv)));
+  }
+
+  // Drawer 6 ô Chi phí (bấm ô mở popup modal #modal-pnl-cost-detail)
+  const costDrawer = document.getElementById('hv-cost-detail-drawer');
+  if (costDrawer) costDrawer.classList.toggle('open', state.hvCostDetailOpen);
+  const costGrid = document.getElementById('hv-cost-6-grid');
+  if (costGrid) {
+    const groups = buildHvCostBreakdownGroups();
+    costGrid.innerHTML = groups.map(g => `
+      <button type="button" class="hv-cost-6-item" data-hv-cost-key="${escapeHtml(g.key)}">
+        <div class="hv-cost-6-name">
+          <span>${escapeHtml(g.name)}</span>
+          <span class="hv-cost-6-hint">${g.items.length} dòng ›</span>
+        </div>
+        <div class="hv-cost-6-val">${fmtVnd(g.amount)}</div>
+        <div class="hv-cost-6-note">${escapeHtml(g.note)}</div>
+      </button>
+    `).join('');
+    costGrid.querySelectorAll('[data-hv-cost-key]').forEach(btn => {
+      btn.addEventListener('click', () => openHvCostItemModal(btn.dataset.hvCostKey));
+    });
+  }
+  const costFoot = document.getElementById('hv-cost-detail-foot');
+  if (costFoot) {
+    costFoot.innerHTML = `<span>Tổng 6 khoản: <strong>${fmtVnd(totalCost)}</strong></span><span>Tồn kho cuối (chưa tính vào chi phí): <strong>${fmtVnd(pnl.ending_inventory_value_vnd || 0)}</strong></span>`;
+  }
+
+  // 2. BẢNG LÃI / LỖ THEO LOẠI CÂY (ẩn cây chưa có số liệu mặc định)
+  const allRows = pnl.rows || [];
+  const hasRowData = (r) => Number(r.tons_saleable || 0) > 0 || Number(r.revenue_vnd || 0) > 0 || Number(r.cost_vnd || 0) > 0;
+  const hiddenCount = allRows.filter(r => !hasRowData(r)).length;
+  const shownRows = state.hvShowAllCrops ? allRows : allRows.filter(hasRowData);
+  const totalTons = allRows.reduce((a, r) => a + Number(r.tons_saleable || 0), 0);
+
+  const btnToggleAll = document.getElementById('btn-hv-toggle-all-crops');
+  const descEl = document.getElementById('hv-pnl-filter-desc');
+  if (btnToggleAll) {
+    btnToggleAll.style.display = hiddenCount > 0 ? '' : 'none';
+    btnToggleAll.textContent = state.hvShowAllCrops ? 'Ẩn cây chưa có số liệu' : `Hiện tất cả (${hiddenCount} chưa có số liệu)`;
+  }
+  if (descEl) {
+    descEl.textContent = state.hvShowAllCrops || hiddenCount === 0
+      ? 'Đang hiển thị đầy đủ các loại cây và chi phí dùng chung.'
+      : `Đang ẩn ${hiddenCount} loại cây chưa có số liệu để bảng gọn hơn.`;
   }
 
   const pnlTbody = document.getElementById('pnl-tbody');
   if (pnlTbody) {
-    const rowsHtml = (pnl.rows || []).map(r => `
-      <tr>
-        <td><strong>${r.key === 'WHOLE_FARM' ? '🌐 Chi phí dùng chung toàn trang trại' : `${escapeHtml(r.icon || '🌱')} ${escapeHtml(r.label)}`}</strong></td>
-        <td>${r.tons_saleable > 0 ? fmtTons(r.tons_saleable) : '—'}</td>
-        <td>${r.avg_price_per_kg > 0 ? `${fmtVnd(r.avg_price_per_kg)}/kg` : '—'}</td>
-        <td style="color:var(--emerald-400);font-weight:600;">${fmtVnd(r.revenue_vnd)}</td>
-        <td style="color:#fbbf24;font-weight:600;">${fmtVnd(r.cost_vnd)}</td>
-        <td style="color:${r.profit_vnd >= 0 ? 'var(--emerald-400)' : '#f87171'};font-weight:700;">${r.profit_vnd > 0 ? '+' : ''}${fmtVnd(r.profit_vnd)}</td>
-      </tr>
-    `).join('');
-    pnlTbody.innerHTML = rowsHtml + `
-      <tr class="pnl-total-row ${pnl.is_profit ? '' : 'loss'}">
-        <td colspan="3">${pnl.is_profit ? '🎉 TỔNG KẾT TRANG TRẠI T&P (LÃI RÒNG)' : '⚠️ TỔNG KẾT TRANG TRẠI T&P (LỖ RÒNG)'}<div style="font-size:11px;font-weight:500;color:var(--text-dim);">Xuất dùng VT: ${fmtVnd(pnl.issued_material_cost_vnd || 0)} • CP trực tiếp: ${fmtVnd(pnl.direct_operating_expenses_vnd || 0)} • Khấu hao: ${fmtVnd(pnl.depreciation_cost_vnd || 0)} • Lỗ hỏng: ${fmtVnd(pnl.asset_damage_loss_vnd || 0)} • Sửa chữa: ${fmtVnd(pnl.asset_repair_cost_vnd || 0)} • Nhật ký: ${fmtVnd(pnl.total_care_logs_cost_vnd || 0)}${(pnl.other_income_vnd || 0) > 0 ? ` • TN khác (lãi thanh lý): +${fmtVnd(pnl.other_income_vnd)}` : ''} • Tồn kho cuối: ${fmtVnd(pnl.ending_inventory_value_vnd || 0)}</div></td>
-        <td style="color:var(--emerald-400);">${fmtVnd(pnl.total_income_vnd ?? pnl.total_revenue_vnd)}</td>
-        <td style="color:#fbbf24;">${fmtVnd(pnl.total_all_cost_vnd)}</td>
-        <td style="color:${pnl.is_profit ? '#34d399' : '#f87171'};">${pnl.net_profit_vnd > 0 ? '+' : ''}${fmtVnd(pnl.net_profit_vnd)}</td>
+    const bodyRows = shownRows.map(r => {
+      const label = r.key === 'WHOLE_FARM' ? 'Dùng chung toàn trang trại' : (r.label || r.key);
+      const pv = Number(r.profit_vnd || 0);
+      return `<tr class="${hasRowData(r) ? '' : 'hv-row-empty'}">
+        <td><strong>${escapeHtml(label)}</strong></td>
+        <td class="num">${Number(r.tons_saleable || 0) > 0 ? fmtTons(r.tons_saleable) : '—'}</td>
+        <td class="num">${Number(r.avg_price_per_kg || 0) > 0 ? `${fmtVnd(r.avg_price_per_kg)}/kg` : '—'}</td>
+        <td class="num ${Number(r.revenue_vnd || 0) > 0 ? 'hv-val-rev' : ''}">${fmtVnd(r.revenue_vnd)}</td>
+        <td class="num ${Number(r.cost_vnd || 0) > 0 ? 'hv-val-cost' : ''}">${fmtVnd(r.cost_vnd)}</td>
+        <td class="num ${pv > 0 ? 'hv-val-profit' : (pv < 0 ? 'hv-val-loss' : '')}">${fmtSignedVnd(pv)}</td>
+      </tr>`;
+    }).join('');
+    pnlTbody.innerHTML = (bodyRows || `<tr><td colspan="6" style="text-align:center;color:var(--hv-muted);padding:18px;">Chưa có số liệu nào trong kỳ này.</td></tr>`) + `
+      <tr class="hv-row-total">
+        <td>Tổng cộng toàn trang trại</td>
+        <td class="num">${totalTons > 0 ? fmtTons(totalTons) : '—'}</td>
+        <td class="num">—</td>
+        <td class="num hv-val-rev">${fmtVnd(totalRev)}</td>
+        <td class="num hv-val-cost">${fmtVnd(totalCost)}</td>
+        <td class="num ${isLoss ? 'hv-val-loss' : 'hv-val-profit'}">${fmtSignedVnd(netProfit)}</td>
       </tr>
     `;
   }
 
+  const pnlMobile = document.getElementById('pnl-mobile');
+  if (pnlMobile) {
+    pnlMobile.innerHTML = shownRows.map(r => {
+      const label = r.key === 'WHOLE_FARM' ? 'Dùng chung toàn trang trại' : (r.label || r.key);
+      const pv = Number(r.profit_vnd || 0);
+      return `<div class="hv-m-card">
+        <div class="hv-m-top">
+          <span>${escapeHtml(label)}</span>
+          <span class="${pv > 0 ? 'hv-val-profit' : (pv < 0 ? 'hv-val-loss' : '')}">${fmtSignedVnd(pv)}</span>
+        </div>
+        <div class="hv-m-kv">
+          <span class="k">Sản lượng</span><span class="v">${Number(r.tons_saleable || 0) > 0 ? fmtTons(r.tons_saleable) : '—'}</span>
+          <span class="k">Đơn giá TB</span><span class="v">${Number(r.avg_price_per_kg || 0) > 0 ? `${fmtVnd(r.avg_price_per_kg)}/kg` : '—'}</span>
+          <span class="k">Doanh thu</span><span class="v hv-val-rev">${fmtVnd(r.revenue_vnd)}</span>
+          <span class="k">Chi phí</span><span class="v hv-val-cost">${fmtVnd(r.cost_vnd)}</span>
+        </div>
+      </div>`;
+    }).join('') + `
+      <div class="hv-m-card" style="background:var(--hv-pnl-total-bg);border-width:2px;">
+        <div class="hv-m-top">
+          <span>Tổng cộng</span>
+          <span class="${isLoss ? 'hv-val-loss' : 'hv-val-profit'}">${fmtSignedVnd(netProfit)}</span>
+        </div>
+        <div class="hv-m-kv">
+          <span class="k">Doanh thu</span><span class="v hv-val-rev">${fmtVnd(totalRev)}</span>
+          <span class="k">Chi phí</span><span class="v hv-val-cost">${fmtVnd(totalCost)}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  // 5. SỔ THU HOẠCH
   const tbody = document.getElementById('harvest-tbody');
   if (tbody) {
-    tbody.innerHTML = (state.data.harvests || []).map(h => {
+    tbody.innerHTML = harvests.map(h => {
       const pState = String(h.product_state || 'Nhân').trim();
-      const pForm = String(h.product_form || '').trim();
-      const extraForm = (pForm && pForm.toLowerCase() !== pState.toLowerCase()) ? ` <span style="color:var(--text-dim);font-size:11.5px;">${escapeHtml(pForm)}</span>` : '';
-      return `
-      <tr>
-        <td>${escapeHtml(h.harvest_date)}</td>
-        <td><span class="badge HEALTHY">${escapeHtml(getCatLabel(h.crop_category, 'REVENUE'))}</span></td>
-        <td><strong>${escapeHtml(h.plot_code)}</strong></td>
-        <td><span class="badge HARVESTING">${escapeHtml(pState)}</span>${extraForm}</td>
-        <td>${fmtTons((h.fresh_weight_kg || 0) / 1000)}</td>
-        <td><strong>${h.quantity > 0 ? `${fmtNum(h.quantity)} ${escapeHtml(h.unit)}` : fmtTons((h.dry_weight_kg || 0) / 1000)}</strong></td>
-        <td>${fmtVnd(h.unit_price_vnd)}/kg</td>
-        <td><strong style="color:var(--emerald-400);">${fmtVnd(h.revenue_vnd)}</strong></td>
-        <td style="white-space:nowrap;">
-          <button class="btn btn-amber btn-sm" data-edit-harv="${escapeHtml(h.id)}" title="Sửa bản ghi thu hoạch / doanh thu này">✏️</button>
-          <button class="btn btn-danger btn-sm" data-del-harv="${escapeHtml(h.id)}" title="Xóa bản ghi thu hoạch này">✕</button>
+      const cropName = String(getCatLabel(h.crop_category, 'REVENUE')).replace(/<[^>]+>/g, '').trim();
+      return `<tr>
+        <td style="white-space:nowrap;">${escapeHtml(h.harvest_date)}</td>
+        <td><strong>${escapeHtml(cropName)}</strong></td>
+        <td>${escapeHtml(h.plot_code)}</td>
+        <td><span class="hv-badge-state">${escapeHtml(pState)}</span></td>
+        <td class="num">${formatHarvestQty(h)}</td>
+        <td class="num">${fmtVnd(h.unit_price_vnd)}/kg</td>
+        <td class="num hv-val-rev">${fmtVnd(h.revenue_vnd)}</td>
+        <td class="num" style="white-space:nowrap;">
+          <button type="button" class="hv-btn-edit" data-edit-harv="${escapeHtml(h.id)}">Sửa</button>
+          <button type="button" class="hv-btn-del" data-del-harv="${escapeHtml(h.id)}">Xóa</button>
         </td>
-      </tr>
-    `;
-    }).join('') || `<tr><td colspan="9" style="text-align:center;color:var(--text-dim);padding:24px;">Chưa có dữ liệu thu hoạch nào. Bấm <strong>"+ Ghi nhận thu hoạch"</strong> để nhập!</td></tr>`;
+      </tr>`;
+    }).join('') || `<tr><td colspan="8" style="text-align:center;color:var(--hv-muted);padding:22px;">Chưa có dữ liệu thu hoạch nào. Bấm <strong>"+ Ghi nhận thu hoạch"</strong> để nhập.</td></tr>`;
 
     tbody.querySelectorAll('[data-edit-harv]').forEach(btn => btn.addEventListener('click', () => openEditHarvestModal(btn.dataset.editHarv)));
-    tbody.querySelectorAll('[data-del-harv]').forEach(btn => btn.addEventListener('click', async () => {
-      const hv = (state.data.harvests || []).find(x => x.id === btn.dataset.delHarv);
-      const label = hv ? `bản ghi thu hoạch ${getCatLabel(hv.crop_category, 'REVENUE')} (${fmtVnd(hv.revenue_vnd)})` : 'bản ghi thu hoạch này';
-      if (!confirm(`Chuyển ${label} vào Thùng rác? (Có thể khôi phục lại)`)) return;
-      const res = await apiCall(`/api/harvests/${btn.dataset.delHarv}`, 'DELETE');
-      showToast(res.message);
-      await loadBootstrapData();
-    }));
+    tbody.querySelectorAll('[data-del-harv]').forEach(btn => btn.addEventListener('click', () => askDeleteHarvest(btn.dataset.delHarv)));
   }
+
+  const hvMobile = document.getElementById('harvest-mobile');
+  if (hvMobile) {
+    hvMobile.innerHTML = harvests.map(h => {
+      const pState = String(h.product_state || 'Nhân').trim();
+      const cropName = String(getCatLabel(h.crop_category, 'REVENUE')).replace(/<[^>]+>/g, '').trim();
+      return `<div class="hv-m-card">
+        <div class="hv-m-top">
+          <span>${escapeHtml(cropName)} • ${escapeHtml(h.harvest_date)}</span>
+          <span class="hv-val-rev">${fmtVnd(h.revenue_vnd)}</span>
+        </div>
+        <div class="hv-m-kv">
+          <span class="k">Khu cà</span><span class="v">${escapeHtml(h.plot_code)}</span>
+          <span class="k">Quy cách</span><span class="v">${escapeHtml(pState)}</span>
+          <span class="k">Số lượng</span><span class="v">${formatHarvestQty(h)}</span>
+          <span class="k">Đơn giá</span><span class="v">${fmtVnd(h.unit_price_vnd)}/kg</span>
+        </div>
+        <div class="hv-m-actions">
+          <button type="button" class="hv-btn-edit" data-edit-harv="${escapeHtml(h.id)}">Sửa</button>
+          <button type="button" class="hv-btn-del" data-del-harv="${escapeHtml(h.id)}">Xóa</button>
+        </div>
+      </div>`;
+    }).join('') || `<div class="hv-m-card" style="text-align:center;color:var(--hv-muted);">Chưa có dữ liệu thu hoạch nào.</div>`;
+
+    hvMobile.querySelectorAll('[data-edit-harv]').forEach(btn => btn.addEventListener('click', () => openEditHarvestModal(btn.dataset.editHarv)));
+    hvMobile.querySelectorAll('[data-del-harv]').forEach(btn => btn.addEventListener('click', () => askDeleteHarvest(btn.dataset.delHarv)));
+  }
+
+  renderCharts();
   loadMultiSeasonAndVariance();
 }
 
 async function loadMultiSeasonAndVariance() {
   const msBody = document.getElementById('multi-season-tbody');
+  const msMobile = document.getElementById('multi-season-mobile');
   const bvBox = document.getElementById('budget-variance-box');
-  if (msBody) {
+  if (msBody || msMobile) {
     try {
       const data = await apiCall('/api/analytics/multi-season');
-      msBody.innerHTML = (data.seasons || []).map(s => `
-        <tr>
-          <td><strong>Vụ ${escapeHtml(s.season)}</strong></td>
-          <td style="color:var(--emerald-400);white-space:nowrap;">${fmtVnd(s.revenue_vnd)}</td>
-          <td style="color:#fbbf24;white-space:nowrap;">${fmtVnd(s.total_cost_vnd)}</td>
-          <td style="color:${s.net_profit_vnd >= 0 ? 'var(--emerald-400)' : '#f87171'};font-weight:700;white-space:nowrap;">${s.net_profit_vnd > 0 ? '+' : ''}${fmtVnd(s.net_profit_vnd)}</td>
-          <td style="white-space:nowrap;">${s.margin_percent}%</td>
-        </tr>
-      `).join('');
+      const seasons = data.seasons || [];
+      state.hvSeasonsCache = seasons;
+      if (msBody) {
+        msBody.innerHTML = seasons.map((s, idx) => {
+          const isCur = String(s.season) === String(state.season);
+          let deltaHtml = '—';
+          if (idx > 0) {
+            const diff = Number(s.net_profit_vnd || 0) - Number(seasons[idx - 1].net_profit_vnd || 0);
+            deltaHtml = `<span class="${diff >= 0 ? 'hv-val-profit' : 'hv-val-loss'}">${fmtSignedVnd(diff)}</span>`;
+          }
+          const pv = Number(s.net_profit_vnd || 0);
+          return `<tr class="${isCur ? 'hv-row-cur' : ''}">
+            <td>Vụ ${escapeHtml(s.season)}${isCur ? '<span class="hv-badge-cur">Đang xem</span>' : ''}</td>
+            <td class="num hv-val-rev">${fmtVnd(s.revenue_vnd)}</td>
+            <td class="num hv-val-cost">${fmtVnd(s.total_cost_vnd)}</td>
+            <td class="num ${pv >= 0 ? 'hv-val-profit' : 'hv-val-loss'}">${fmtSignedVnd(pv)}</td>
+            <td class="num">${s.margin_percent}%</td>
+            <td class="num">${deltaHtml}</td>
+          </tr>`;
+        }).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--hv-muted);padding:16px;">Chưa có dữ liệu nhiều mùa vụ.</td></tr>`;
+      }
+      if (msMobile) {
+        msMobile.innerHTML = seasons.map((s, idx) => {
+          const isCur = String(s.season) === String(state.season);
+          const pv = Number(s.net_profit_vnd || 0);
+          const diff = idx > 0 ? pv - Number(seasons[idx - 1].net_profit_vnd || 0) : null;
+          return `<div class="hv-m-card" style="${isCur ? 'background:var(--hv-season-cur-bg);border-width:2px;' : ''}">
+            <div class="hv-m-top">
+              <span>Vụ ${escapeHtml(s.season)}${isCur ? '<span class="hv-badge-cur">Đang xem</span>' : ''}</span>
+              <span class="${pv >= 0 ? 'hv-val-profit' : 'hv-val-loss'}">${fmtSignedVnd(pv)}</span>
+            </div>
+            <div class="hv-m-kv">
+              <span class="k">Doanh thu</span><span class="v hv-val-rev">${fmtVnd(s.revenue_vnd)}</span>
+              <span class="k">Chi phí</span><span class="v hv-val-cost">${fmtVnd(s.total_cost_vnd)}</span>
+              <span class="k">Biên lãi</span><span class="v">${s.margin_percent}%</span>
+              ${diff !== null ? `<span class="k">So vụ trước</span><span class="v ${diff >= 0 ? 'hv-val-profit' : 'hv-val-loss'}">${fmtSignedVnd(diff)}</span>` : ''}
+            </div>
+          </div>`;
+        }).join('');
+      }
+      if (state.hvChartMode === 'season') renderCharts();
     } catch (_) {}
   }
   if (bvBox && state.data) {
@@ -1655,69 +1988,141 @@ async function loadMultiSeasonAndVariance() {
     if (estTotal > 0) {
       const diff = actualCost - estTotal;
       const pct = Math.round((diff / estTotal) * 1000) / 10;
-      const color = diff <= 0 ? 'var(--emerald-400)' : '#f87171';
-      bvBox.innerHTML = `
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
-          <div style="padding:8px 10px;border-radius:8px;background:var(--bg-input);border:1px solid var(--border-subtle);">
-            <div style="font-size:11px;color:var(--text-dim);">Dự trù kế hoạch</div>
-            <strong style="font-size:15px;">${fmtVnd(estTotal)}</strong>
-          </div>
-          <div style="padding:8px 10px;border-radius:8px;background:var(--bg-input);border:1px solid var(--border-subtle);">
-            <div style="font-size:11px;color:var(--text-dim);">Thực chi mùa vụ</div>
-            <strong style="font-size:15px;color:#fbbf24;">${fmtVnd(actualCost)}</strong>
-          </div>
-        </div>
-        <div>Chênh lệch: <strong style="color:${color};">${diff > 0 ? '+' : ''}${fmtVnd(diff)} (${pct > 0 ? '+' : ''}${pct}%)</strong> — ${diff <= 0 ? 'Đang trong ngân sách dự trù.' : 'Vượt ngân sách dự trù!'}</div>
-      `;
+      const cls = diff <= 0 ? 'hv-val-profit' : 'hv-val-loss';
+      bvBox.innerHTML = `Đối chiếu ngân sách: Dự trù <strong>${fmtVnd(estTotal)}</strong> • Thực chi <strong class="hv-val-cost">${fmtVnd(actualCost)}</strong> • Chênh lệch <strong class="${cls}">${diff > 0 ? '+' : ''}${fmtVnd(diff)} (${pct > 0 ? '+' : ''}${pct}%)</strong> — ${diff <= 0 ? 'Trong ngân sách dự trù.' : 'Vượt ngân sách dự trù!'}`;
     } else {
-      bvBox.innerHTML = `Thực chi mùa vụ hiện tại: <strong style="color:#fbbf24;">${fmtVnd(actualCost)}</strong>. Mở tab <strong>Chi phí → 🧮 Dự trù vật tư</strong> để cập nhật định mức dự trù và đối chiếu chênh lệch %.`;
+      bvBox.innerHTML = `Thực chi mùa vụ hiện tại: <strong class="hv-val-cost">${fmtVnd(actualCost)}</strong>. Mở tab <strong>Chi phí → Dự trù</strong> để đối chiếu ngân sách.`;
     }
   }
 }
 
+function buildHvGroupedBarSvg(groups, series) {
+  const W = 580, H = 285;
+  const padL = 48, padR = 16, padT = 36, padB = 46;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const safeGroups = groups.length ? groups : [{ label: 'Chưa có số liệu', values: [0, 0, 0] }];
+  const allVals = safeGroups.flatMap(g => g.values);
+  const maxPos = Math.max(10, ...allVals, 0);
+  const minNeg = Math.min(0, ...allVals);
+  const span = Math.max(1, maxPos - minNeg);
+  const yOf = (v) => padT + ((maxPos - v) / span) * plotH;
+  const y0 = yOf(0);
+
+  let grid = '';
+  for (let i = 0; i <= 4; i++) {
+    const val = minNeg + (span * i) / 4;
+    const y = yOf(val);
+    grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--hv-chart-grid)" stroke-width="1" />`;
+    grid += `<text x="${padL - 8}" y="${(y + 5).toFixed(1)}" text-anchor="end" fill="var(--hv-chart-axis)" font-size="14">${fmtShortM(val * 1e6)}</text>`;
+  }
+  grid += `<line x1="${padL}" y1="${y0.toFixed(1)}" x2="${W - padR}" y2="${y0.toFixed(1)}" stroke="var(--hv-chart-axis)" stroke-width="1.5" />`;
+
+  const gW = plotW / Math.max(1, safeGroups.length);
+  const bW = Math.min(34, (gW * 0.74) / series.length);
+  const gap = 4;
+
+  let bars = '';
+  safeGroups.forEach((g, gi) => {
+    const totalGW = series.length * bW + (series.length - 1) * gap;
+    const startX = padL + gi * gW + (gW - totalGW) / 2;
+    g.values.forEach((v, si) => {
+      const x = startX + si * (bW + gap);
+      const absV = Math.abs(v);
+      const isNeg = v < 0;
+      let rawH = (absV / span) * plotH;
+      if (absV > 0 && rawH < 5) rawH = 5;
+      const y = isNeg ? y0 : y0 - rawH;
+      const fill = (isNeg && series[si].negColor) ? series[si].negColor : series[si].color;
+      const lblY = isNeg ? Math.min(H - padB - 4, y0 + rawH + 16) : Math.max(15, y - 6);
+      bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bW.toFixed(1)}" height="${Math.max(1, rawH).toFixed(1)}" rx="4" fill="${fill}" />`;
+      bars += `<text x="${(x + bW / 2).toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" fill="var(--hv-text)" font-size="14" font-weight="700">${fmtShortM(v * 1e6)}</text>`;
+    });
+    bars += `<text x="${(padL + gi * gW + gW / 2).toFixed(1)}" y="${H - 14}" text-anchor="middle" fill="var(--hv-text)" font-size="14" font-weight="600">${escapeHtml(g.label)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ Doanh thu Chi phí Lãi Lỗ">${grid}${bars}</svg>`;
+}
+
+function buildHvQtyBarSvg(items) {
+  const W = 420, H = 285;
+  const padL = 44, padR = 16, padT = 36, padB = 46;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const safeItems = items.length ? items : [{ label: 'Chưa có sản lượng', value: 0 }];
+  const maxV = Math.max(1, ...safeItems.map(i => i.value)) * 1.15;
+  const yOf = (v) => padT + ((maxV - v) / maxV) * plotH;
+
+  let grid = '';
+  for (let i = 0; i <= 4; i++) {
+    const val = (maxV * i) / 4;
+    const y = yOf(val);
+    grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--hv-chart-grid)" stroke-width="1" />`;
+    grid += `<text x="${padL - 8}" y="${(y + 5).toFixed(1)}" text-anchor="end" fill="var(--hv-chart-axis)" font-size="14">${Number(val).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}</text>`;
+  }
+  grid += `<line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="var(--hv-chart-axis)" stroke-width="1.5" />`;
+
+  const gW = plotW / Math.max(1, safeItems.length);
+  const bW = Math.min(62, gW * 0.52);
+  let bars = '';
+  safeItems.forEach((it, i) => {
+    const x = padL + i * gW + (gW - bW) / 2;
+    let h = (it.value / maxV) * plotH;
+    if (it.value > 0 && h < 8) h = 8;
+    const y = padT + plotH - h;
+    const txt = it.value > 0 ? `${Number(it.value).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} t` : '0';
+    bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bW.toFixed(1)}" height="${Math.max(1, h).toFixed(1)}" rx="5" fill="var(--hv-bar-qty)" />`;
+    bars += `<text x="${(x + bW / 2).toFixed(1)}" y="${Math.max(15, y - 8).toFixed(1)}" text-anchor="middle" fill="var(--hv-text)" font-size="14" font-weight="700">${txt}</text>`;
+    bars += `<text x="${(padL + i * gW + gW / 2).toFixed(1)}" y="${H - 14}" text-anchor="middle" fill="var(--hv-text)" font-size="14" font-weight="600">${escapeHtml(it.label)}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ sản lượng theo loại cây">${grid}${bars}</svg>`;
+}
+
 function renderCharts() {
-  if (!window.Chart || !state.data) return;
-  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-  const tickColor = isLight ? '#19382b' : '#a7f3d0';
-  const legendColor = isLight ? '#0f2e22' : '#d1fae5';
-  const gridColor = isLight ? 'rgba(15,46,34,0.08)' : 'rgba(255,255,255,0.06)';
+  if (!state.data) return;
+  document.querySelectorAll('#hv-chart-mode-toggle [data-hv-chart-mode]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.hvChartMode === state.hvChartMode);
+  });
 
   const pnlRows = state.data.pnl_summary?.rows || [];
-  const labels = pnlRows.map(r => r.key === 'WHOLE_FARM' ? 'Dùng chung' : r.label);
+  const hasData = (r) => Number(r.tons_saleable || 0) > 0 || Number(r.revenue_vnd || 0) > 0 || Number(r.cost_vnd || 0) > 0;
+  const isSeason = state.hvChartMode === 'season';
 
-  const ctxProfit = document.getElementById('chart-profit-by-plot');
-  if (ctxProfit) {
-    if (state.profitChart) state.profitChart.destroy();
-    state.profitChart = new window.Chart(ctxProfit, {
-      type: 'bar',
-      data: {
-        labels,
-        datasets: [
-          { label: 'Doanh thu (Triệu ₫)', data: pnlRows.map(r => +(r.revenue_vnd / 1e6).toFixed(2)), backgroundColor: 'rgba(16,185,129,0.8)', borderRadius: 6 },
-          { label: 'Chi phí (Triệu ₫)', data: pnlRows.map(r => +(r.cost_vnd / 1e6).toFixed(2)), backgroundColor: 'rgba(245,158,11,0.82)', borderRadius: 6 },
-          { label: 'Lãi / Lỗ (Triệu ₫)', data: pnlRows.map(r => +(r.profit_vnd / 1e6).toFixed(2)), backgroundColor: 'rgba(59,130,246,0.82)', borderRadius: 6 },
-        ],
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: legendColor } } }, scales: { x: { ticks: { color: tickColor }, grid: { color: gridColor } }, y: { ticks: { color: tickColor }, grid: { color: gridColor } } } },
-    });
+  const t1 = document.getElementById('hv-chart1-title');
+  if (t1) t1.textContent = isSeason ? 'Doanh thu, Chi phí, Lãi / Lỗ theo mùa vụ (triệu ₫)' : 'Doanh thu, Chi phí, Lãi / Lỗ theo loại cây (triệu ₫)';
+
+  const w1 = document.getElementById('chart-pnl-svg-wrap');
+  if (w1) {
+    const groups = isSeason
+      ? (state.hvSeasonsCache || []).map(s => ({
+          label: `Vụ ${s.season}`,
+          values: [Number(s.revenue_vnd || 0) / 1e6, Number(s.total_cost_vnd || 0) / 1e6, Number(s.net_profit_vnd || 0) / 1e6],
+        }))
+      : pnlRows.filter(r => state.hvShowAllCrops || hasData(r)).map(r => ({
+          label: r.key === 'WHOLE_FARM' ? 'Dùng chung' : (r.label || r.key),
+          values: [Number(r.revenue_vnd || 0) / 1e6, Number(r.cost_vnd || 0) / 1e6, Number(r.profit_vnd || 0) / 1e6],
+        }));
+    w1.innerHTML = buildHvGroupedBarSvg(groups, [
+      { name: 'Doanh thu', color: 'var(--hv-bar-rev)' },
+      { name: 'Chi phí', color: 'var(--hv-bar-cost)' },
+      { name: 'Lãi / Lỗ', color: 'var(--hv-bar-profit)', negColor: 'var(--hv-bar-loss)' },
+    ]);
+  }
+  const leg1 = document.getElementById('hv-chart-pnl-legend');
+  if (leg1) {
+    leg1.innerHTML = `
+      <span class="hv-leg-item"><span class="hv-leg-dot" style="background:var(--hv-bar-rev);"></span>Doanh thu</span>
+      <span class="hv-leg-item"><span class="hv-leg-dot" style="background:var(--hv-bar-cost);"></span>Chi phí</span>
+      <span class="hv-leg-item"><span class="hv-leg-dot" style="background:var(--hv-bar-profit);"></span>Lãi</span>
+      <span class="hv-leg-item"><span class="hv-leg-dot" style="background:var(--hv-bar-loss);"></span>Lỗ</span>
+    `;
   }
 
-  const revCats = state.data.revenue_categories || [];
-  const hbc = state.data.harvest_by_crop || {};
-  const ctxYield = document.getElementById('chart-yield-by-plot');
-  if (ctxYield) {
-    if (state.yieldChart) state.yieldChart.destroy();
-    state.yieldChart = new window.Chart(ctxYield, {
-      type: 'bar',
-      data: {
-        labels: revCats.map(c => c.name),
-        datasets: [
-          { label: 'Tấn tươi', data: revCats.map(c => hbc[c.code]?.fresh_tons || 0), backgroundColor: 'rgba(52,211,153,0.45)', borderColor: '#10b981', borderWidth: 1, borderRadius: 6 },
-          { label: 'Tấn nhân / khô / bán', data: revCats.map(c => hbc[c.code]?.dry_tons || 0), backgroundColor: 'rgba(139,92,246,0.85)', borderRadius: 6 },
-        ],
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: legendColor } } }, scales: { x: { ticks: { color: tickColor }, grid: { color: gridColor } }, y: { ticks: { color: tickColor }, grid: { color: gridColor } } } },
-    });
+  const w2 = document.getElementById('chart-qty-svg-wrap');
+  if (w2) {
+    const qtyItems = pnlRows
+      .filter(r => r.key !== 'WHOLE_FARM' && (state.hvShowAllCrops || Number(r.tons_saleable || 0) > 0))
+      .map(r => ({ label: r.label || r.key, value: Number(r.tons_saleable || 0) }));
+    w2.innerHTML = buildHvQtyBarSvg(qtyItems);
   }
 }
 
@@ -3259,7 +3664,47 @@ function bindUiEvents() {
   });
   document.getElementById('btn-tab-add-care')?.addEventListener('click', () => { document.getElementById('care-date-input').value = todayIn2027(); openModal('modal-care'); });
   document.getElementById('btn-add-supply')?.addEventListener('click', () => { closeAllDrop(); openModal('modal-supply'); });
-  document.getElementById('btn-tab-add-harvest').addEventListener('click', openHarvestModal);
+  document.getElementById('btn-tab-add-harvest')?.addEventListener('click', openHarvestModal);
+  document.getElementById('btn-hv-rev-card')?.addEventListener('click', () => {
+    state.hvRevDetailOpen = !state.hvRevDetailOpen;
+    if (state.hvRevDetailOpen) state.hvCostDetailOpen = false;
+    renderHarvestAndPnlTab();
+  });
+  document.getElementById('btn-close-hv-rev-detail')?.addEventListener('click', () => {
+    state.hvRevDetailOpen = false;
+    renderHarvestAndPnlTab();
+  });
+  document.getElementById('btn-hv-jump-harvest')?.addEventListener('click', () => {
+    document.getElementById('hv-section-harvest')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  document.getElementById('btn-hv-cost-card')?.addEventListener('click', () => {
+    state.hvCostDetailOpen = !state.hvCostDetailOpen;
+    if (state.hvCostDetailOpen) state.hvRevDetailOpen = false;
+    renderHarvestAndPnlTab();
+  });
+  document.getElementById('btn-close-hv-cost-detail')?.addEventListener('click', () => {
+    state.hvCostDetailOpen = false;
+    renderHarvestAndPnlTab();
+  });
+  document.getElementById('btn-hv-toggle-all-crops')?.addEventListener('click', () => {
+    state.hvShowAllCrops = !state.hvShowAllCrops;
+    renderHarvestAndPnlTab();
+  });
+  document.querySelectorAll('#hv-chart-mode-toggle [data-hv-chart-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.hvChartMode = btn.dataset.hvChartMode || 'crop';
+      renderCharts();
+    });
+  });
+  document.getElementById('btn-confirm-del-harvest-yes')?.addEventListener('click', async () => {
+    if (!state.pendingDelHarvestId) return;
+    const delId = state.pendingDelHarvestId;
+    state.pendingDelHarvestId = null;
+    closeModal('modal-confirm-delete-harvest');
+    const res = await apiCall(`/api/harvests/${encodeURIComponent(delId)}`, 'DELETE');
+    showToast(res.message);
+    await loadBootstrapData();
+  });
   document.getElementById('btn-tab-add-pest').addEventListener('click', () => { document.getElementById('pest-date-input').value = todayIn2027(); openModal('modal-pest'); });
   document.getElementById('btn-tab-create-snapshot').addEventListener('click', () => openModal('modal-backup'));
   document.getElementById('btn-tab-enc-snapshot')?.addEventListener('click', () => {

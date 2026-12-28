@@ -4,6 +4,19 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.15.0] - 2026-12-28 (`2027_01`)
+### Thiết Kế Lại Trang "Thu Hoạch & Lãi/Lỗ" (Màu Nền Nhẹ • Popup Chi Tiết 6 Khoản • Biểu Đồ SVG Ghi Số Trên Đầu Cột)
+- **Bố cục mới theo bản demo đã duyệt ([index.html](static/index.html), [styles.css](static/css/styles.css), [app.js](static/js/app.js)):**
+  - **3 thẻ lớn trên cùng** (ẩn thanh KPI chung khi đang mở tab Thu Hoạch để tránh trùng): **`Doanh thu`** (xanh lá nhạt, bấm vào xổ danh sách từng phiếu thu hoạch kèm nút `Sửa` & `Tới Sổ thu hoạch ↓`), **`Chi phí tính lãi/lỗ`** (cam nhạt, bấm mở 6 ô cấu thành), **`Lãi / Lỗ`** (xanh dương nhạt khi lãi / đỏ nhạt khi lỗ).
+  - **Bấm từng ô trong 6 ô chi tiết chi phí** (`Xuất dùng vật tư`, `Chi phí trực tiếp`, `Khấu hao tài sản`, `Lỗ hỏng / thanh lý`, `Sửa chữa MMTB`, `Nhật ký canh tác`): bật **hộp thoại popup trực tiếp `#modal-pnl-cost-detail`** liệt kê chứng từ thật từ CSDL, không xổ bảng phía dưới.
+  - **Bảng lãi / lỗ theo loại cây (nền trắng):** bỏ 5 thẻ loại cây trùng lặp; mặc định ẩn cây chưa có số liệu kèm nút **`Hiện tất cả`**; đầy đủ dòng tổng cộng & thẻ mobile.
+  - **Biểu đồ so sánh (nền xám xanh nhạt, SVG offline):** `Doanh thu / Chi phí / Lãi-Lỗ` có nút chuyển **`Theo loại cây`** / **`Theo mùa vụ`** + biểu đồ **`Sản lượng theo loại cây (tấn)`**, **ghi số trực tiếp trên đầu mỗi cột** (cả cột nhỏ vẫn đọc rõ).
+  - **So sánh các mùa vụ (nền tím nhạt):** thêm cột `So với vụ trước`, giữ ghi chú đối chiếu thực chi vs dự trù.
+  - **Sổ thu hoạch (nền vàng kem):** nút `+ Ghi nhận thu hoạch`, `Sửa`, `Xóa` (hộp thoại xác nhận `#modal-confirm-delete-harvest` trước khi xóa mềm vào Thùng rác), `Xuất Excel CSV` (`Thu hoạch CSV` & `Lãi/Lỗ CSV`).
+- **Trình bày:** Chữ tối thiểu `14px`, số tiền căn phải (`tabular-nums`), hỗ trợ đầy đủ cả chế độ **Sáng** & **Tối** (màu trầm tương ứng) và giao diện thẻ gọn trên điện thoại (`≤ 900px`).
+
+---
+
 ## [v6.14.1] - 2026-12-28 (`2027_01`)
 ### Màu Nền Pastel Nhẹ Nhàng Cho Các Ô Tab, Nút Lọc, Nhãn Trạng Thái & Nút Sửa Chữa / Báo Hỏng
 - **Màu nền dịu mắt cho cả chế độ Tối & Sáng ([styles.css](static/css/styles.css)):**

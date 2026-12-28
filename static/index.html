@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=6.14.1" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=6.15.0" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -830,104 +830,198 @@
           </div>
         </section>
 
-        <!-- ==================== TAB 4: HARVEST, TONS, PRICE & P&L (LÃI / LỖ) ==================== -->
+        <!-- ==================== TAB 4: THU HOẠCH & LÃI / LỖ (v6.15.0 — ĐÃ DUYỆT) ==================== -->
         <section class="tab-panel" id="tab-harvest">
-          <div class="section-header">
+          <div class="hv-page-head">
             <div>
-              <h2>Thu Hoạch Theo Từng Loại Cây (Tấn • Đơn Giá) &amp; Bảng Lãi / Lỗ</h2>
-              <p style="font-size:12.5px;color:var(--text-dim);">Tổng hợp tự động số tấn thu hoạch, đơn giá bán bình quân của <strong>Cà phê, Hồ tiêu, Sầu riêng, Cam/Ổi</strong> và tính <strong>Lãi / Lỗ = Doanh thu − Chi phí</strong>.</p>
+              <h2>Thu Hoạch &amp; Lãi / Lỗ</h2>
+              <p class="hv-sub">Bấm vào thẻ Doanh thu để xem các phiếu thu; bấm thẻ Chi phí để xem 6 khoản cấu thành (chọn từng ô để mở hộp thoại chứng từ).</p>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-primary" id="btn-tab-add-harvest">⚖️ + Ghi nhận thu hoạch (Tấn &amp; Giá)</button>
-              <button class="btn btn-secondary btn-sm" id="btn-export-harvests-csv" title="Xuất Sổ Thu Hoạch Excel / CSV">⬇ Thu hoạch</button>
-              <button class="btn btn-secondary btn-sm" id="btn-export-pnl-csv" title="Xuất Bảng Lãi/Lỗ Excel / CSV">⬇ Lãi/Lỗ</button>
+            <span class="hv-season-chip" id="hv-season-label">Mùa vụ 2027</span>
+          </div>
+
+          <!-- 1. 3 THẺ LỚN: DOANH THU / CHI PHÍ / LÃI-LỖ -->
+          <div class="hv-kpi-3-grid">
+            <button type="button" class="hv-kpi-big rev" id="btn-hv-rev-card" aria-expanded="false">
+              <div class="hv-kpi-lbl">
+                <span>Doanh thu</span>
+                <span class="hv-kpi-pill" id="hv-kpi-rev-count">0 phiếu • Xem ▾</span>
+              </div>
+              <div class="hv-kpi-amount" id="hv-kpi-rev-val">0 ₫</div>
+              <div class="hv-kpi-foot" id="hv-kpi-rev-sub">Bấm để xem chi tiết từng phiếu thu</div>
+            </button>
+
+            <button type="button" class="hv-kpi-big cost" id="btn-hv-cost-card" aria-expanded="false">
+              <div class="hv-kpi-lbl">
+                <span>Chi phí tính lãi/lỗ</span>
+                <span class="hv-kpi-pill" id="hv-cost-expand-lbl">Xem chi tiết ▾</span>
+              </div>
+              <div class="hv-kpi-amount" id="hv-kpi-cost-val">0 ₫</div>
+              <div class="hv-kpi-foot">Bấm để mở 6 khoản cấu thành</div>
+            </button>
+
+            <div class="hv-kpi-big net is-profit" id="hv-kpi-net-card">
+              <div class="hv-kpi-lbl">
+                <span id="hv-kpi-net-title">Lãi ròng</span>
+                <span class="hv-kpi-pill" id="hv-kpi-margin-pill">0%</span>
+              </div>
+              <div class="hv-kpi-amount" id="hv-kpi-net-val">0 ₫</div>
+              <div class="hv-kpi-foot" id="hv-kpi-net-sub">Doanh thu trừ chi phí</div>
             </div>
           </div>
 
-          <!-- Thẻ tóm tắt thu hoạch từng loại cây -->
-          <div id="harvest-crop-cards" class="harvest-crop-cards-grid"></div>
-
-          <!-- Bảng LÃI / LỖ RÕ RÀNG -->
-          <div class="panel-card" style="border-color: var(--border-strong);">
-            <div class="section-header">
-              <h2>📊 Bảng Tổng Hợp LÃI / LỖ Mùa Vụ (Doanh Thu − Chi Phí = Lãi / Lỗ)</h2>
-              <span id="pnl-status-pill" class="badge HEALTHY" style="font-size:13px;padding:5px 14px;">Đang tính...</span>
+          <!-- Chi tiết Doanh thu (mở khi bấm thẻ Doanh thu) -->
+          <div class="hv-rev-drawer" id="hv-rev-detail-drawer">
+            <div class="hv-drawer-head">
+              <h3 id="hv-rev-detail-title">Chi tiết doanh thu</h3>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-hv-jump-harvest">Tới Sổ thu hoạch ↓</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-close-hv-rev-detail">Thu gọn ▴</button>
+              </div>
             </div>
-            <div class="data-table-wrap">
-              <table class="data-table">
+            <div class="hv-tbl-wrap">
+              <table class="hv-table">
                 <thead>
                   <tr>
-                    <th>Loại cây / Khoản mục</th>
-                    <th>Sản lượng bán (Tấn)</th>
-                    <th>Đơn giá TB (₫/kg)</th>
-                    <th>Doanh thu (₫)</th>
-                    <th>Chi phí (₫)</th>
-                    <th>Lãi / Lỗ (₫)</th>
+                    <th>Ngày</th>
+                    <th>Loại cây</th>
+                    <th>Khu</th>
+                    <th>Quy cách</th>
+                    <th class="num">Số lượng × Đơn giá</th>
+                    <th class="num">Thành tiền</th>
+                    <th class="num">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="hv-rev-detail-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Chi tiết 6 khoản Chi phí (bấm từng ô để mở HỘP THOẠI TRỰC TIẾP, không xổ bảng phía dưới) -->
+          <div class="hv-cost-drawer" id="hv-cost-detail-drawer">
+            <div class="hv-drawer-head">
+              <h3>Chi tiết chi phí tính lãi / lỗ (6 khoản — bấm vào từng ô để xem chứng từ)</h3>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-close-hv-cost-detail">Thu gọn ▴</button>
+            </div>
+            <div class="hv-cost-6-grid" id="hv-cost-6-grid"></div>
+            <div class="hv-cost-drawer-foot" id="hv-cost-detail-foot"></div>
+          </div>
+
+          <!-- 2. BẢNG LÃI / LỖ THEO LOẠI CÂY (NỀN TRẮNG) -->
+          <div class="hv-sec hv-sec-pnl">
+            <div class="hv-sec-head">
+              <div>
+                <h2>Bảng lãi / lỗ theo loại cây</h2>
+                <p class="hv-sec-desc" id="hv-pnl-filter-desc">Đang ẩn các cây chưa có số liệu để bảng gọn hơn.</p>
+              </div>
+              <div class="hv-sec-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-hv-toggle-all-crops">Hiện tất cả</button>
+              </div>
+            </div>
+            <div class="hv-tbl-wrap hv-desktop-only">
+              <table class="hv-table">
+                <thead>
+                  <tr>
+                    <th>Loại cây</th>
+                    <th class="num">Sản lượng</th>
+                    <th class="num">Đơn giá TB</th>
+                    <th class="num">Doanh thu</th>
+                    <th class="num">Chi phí</th>
+                    <th class="num">Lãi / Lỗ</th>
                   </tr>
                 </thead>
                 <tbody id="pnl-tbody"></tbody>
               </table>
             </div>
+            <div class="hv-mobile-only hv-m-list" id="pnl-mobile"></div>
           </div>
 
-          <div class="grid-2">
-            <div class="panel-card">
-              <div class="section-header"><h2>Biểu Đồ Doanh Thu • Chi Phí • Lãi/Lỗ Theo Loại Cây</h2></div>
-              <div class="chart-box"><canvas id="chart-profit-by-plot"></canvas></div>
-            </div>
-            <div class="panel-card">
-              <div class="section-header"><h2>Sản Lượng Thu Hoạch Thực Tế (Tấn)</h2></div>
-              <div class="chart-box"><canvas id="chart-yield-by-plot"></canvas></div>
-            </div>
-          </div>
-
-          <!-- So sánh nhiều mùa vụ (M-03) & Đối chiếu Thực chi vs Dự trù (M-03) -->
-          <div class="grid-2" style="margin-top:14px;">
-            <div class="panel-card">
-              <div class="section-header"><h2>📆 So Sánh Nhiều Mùa Vụ (2027 – 2029)</h2></div>
-              <div class="data-table-wrap">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th>Vụ</th>
-                      <th>Doanh thu</th>
-                      <th>Tổng chi</th>
-                      <th>Lãi / Lỗ</th>
-                      <th>Biên %</th>
-                    </tr>
-                  </thead>
-                  <tbody id="multi-season-tbody"></tbody>
-                </table>
+          <!-- 3. BIỂU ĐỒ SO SÁNH (NỀN XÁM XANH NHẠT — SVG GHI SỐ TRÊN ĐẦU CỘT) -->
+          <div class="hv-sec hv-sec-charts">
+            <div class="hv-sec-head">
+              <div>
+                <h2>Biểu đồ so sánh</h2>
+                <p class="hv-sec-desc">Ghi số trực tiếp trên đầu mỗi cột — cả cột nhỏ vẫn đọc rõ.</p>
+              </div>
+              <div class="hv-seg-toggle" id="hv-chart-mode-toggle">
+                <button type="button" class="hv-seg-btn active" data-hv-chart-mode="crop">Theo loại cây</button>
+                <button type="button" class="hv-seg-btn" data-hv-chart-mode="season">Theo mùa vụ</button>
               </div>
             </div>
-            <div class="panel-card">
-              <div class="section-header"><h2>🧮 Đối Chiếu Thực Chi vs Dự Trù</h2></div>
-              <div id="budget-variance-box" style="font-size:13px;line-height:1.65;color:var(--text-secondary);">Đang tính toán...</div>
+            <div class="hv-charts-2-grid">
+              <div class="hv-chart-box">
+                <h3 class="hv-chart-title" id="hv-chart1-title">Doanh thu, Chi phí, Lãi / Lỗ theo loại cây (triệu ₫)</h3>
+                <div class="hv-svg-wrap" id="chart-pnl-svg-wrap"></div>
+                <div class="hv-chart-legend" id="hv-chart-pnl-legend"></div>
+              </div>
+              <div class="hv-chart-box">
+                <h3 class="hv-chart-title">Sản lượng theo loại cây (tấn)</h3>
+                <div class="hv-svg-wrap" id="chart-qty-svg-wrap"></div>
+                <div class="hv-chart-legend">
+                  <span class="hv-leg-item"><span class="hv-leg-dot" style="background:var(--hv-bar-qty);"></span>Sản lượng thu hoạch (quy đổi tấn)</span>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div class="panel-card">
-            <div class="section-header">
-              <h2>Chi Tiết Sổ Thu Hoạch (Cà Phê • Hồ Tiêu • Sầu Riêng • Trái Cây)</h2>
+          <!-- 4. SO SÁNH CÁC MÙA VỤ (NỀN TÍM NHẠT) -->
+          <div class="hv-sec hv-sec-seasons">
+            <div class="hv-sec-head">
+              <div>
+                <h2>So sánh các mùa vụ</h2>
+                <p class="hv-sec-desc">Theo dõi doanh thu, chi phí, biên lãi và chênh lệch so với vụ trước.</p>
+              </div>
             </div>
-            <div class="data-table-wrap">
-              <table class="data-table">
+            <div class="hv-tbl-wrap hv-desktop-only">
+              <table class="hv-table">
+                <thead>
+                  <tr>
+                    <th>Mùa vụ</th>
+                    <th class="num">Doanh thu</th>
+                    <th class="num">Chi phí</th>
+                    <th class="num">Lãi / Lỗ</th>
+                    <th class="num">Biên lãi</th>
+                    <th class="num">So với vụ trước</th>
+                  </tr>
+                </thead>
+                <tbody id="multi-season-tbody"></tbody>
+              </table>
+            </div>
+            <div class="hv-mobile-only hv-m-list" id="multi-season-mobile"></div>
+            <div class="hv-variance-note" id="budget-variance-box">Đang tính toán...</div>
+          </div>
+
+          <!-- 5. SỔ THU HOẠCH (NỀN VÀNG KEM) -->
+          <div class="hv-sec hv-sec-harvest" id="hv-section-harvest">
+            <div class="hv-sec-head">
+              <div>
+                <h2>Sổ thu hoạch</h2>
+                <p class="hv-sec-desc">Ghi nhận, sửa, xóa (có hỏi lại trước khi xóa vào Thùng rác) và xuất Excel CSV.</p>
+              </div>
+              <div class="hv-sec-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-export-harvests-csv" title="Xuất Sổ Thu Hoạch Excel / CSV">⬇ Thu hoạch CSV</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-export-pnl-csv" title="Xuất Bảng Lãi/Lỗ Excel / CSV">⬇ Lãi/Lỗ CSV</button>
+                <button type="button" class="btn btn-primary" id="btn-tab-add-harvest">+ Ghi nhận thu hoạch</button>
+              </div>
+            </div>
+            <div class="hv-tbl-wrap hv-desktop-only">
+              <table class="hv-table">
                 <thead>
                   <tr>
                     <th>Ngày thu</th>
                     <th>Loại cây</th>
                     <th>Khu cà</th>
                     <th>Quy cách</th>
-                    <th>Tấn tươi</th>
-                    <th>Tấn nhân / bán</th>
-                    <th>Đơn giá (₫/kg)</th>
-                    <th>Thành tiền (₫)</th>
-                    <th></th>
+                    <th class="num">Số lượng</th>
+                    <th class="num">Đơn giá</th>
+                    <th class="num">Thành tiền</th>
+                    <th class="num">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody id="harvest-tbody"></tbody>
               </table>
             </div>
+            <div class="hv-mobile-only hv-m-list" id="harvest-mobile"></div>
           </div>
         </section>
 
@@ -2123,9 +2217,41 @@
     </div>
   </div>
 
+  <!-- Modal Chi Tiết Khoản Chi Phí (popup trực tiếp khi bấm ô trong 6 khoản tại Thu Hoạch & Lãi/Lỗ) -->
+  <div class="modal-backdrop" id="modal-pnl-cost-detail">
+    <div class="modal-card hv-cid-modal-card">
+      <div class="modal-header hv-cid-modal-hd">
+        <h3 id="hv-cid-modal-title">Chi tiết khoản chi phí</h3>
+        <button type="button" class="drawer-close" data-close-modal="modal-pnl-cost-detail">✕</button>
+      </div>
+      <div class="modal-body" id="hv-cid-modal-body" style="max-height:70vh;overflow-y:auto;"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close-modal="modal-pnl-cost-detail">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Xác Nhận Xóa Phiếu Thu Hoạch -->
+  <div class="modal-backdrop" id="modal-confirm-delete-harvest">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-header">
+        <h3>Xác nhận xóa phiếu thu hoạch</h3>
+        <button type="button" class="drawer-close" data-close-modal="modal-confirm-delete-harvest">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="hv-del-confirm-msg" style="margin:0;font-size:15px;"></p>
+        <p style="margin:6px 0 0;font-size:14px;color:var(--text-dim);">Phiếu sẽ được chuyển vào Thùng rác (xóa mềm) để bạn có thể khôi phục nếu bấm nhầm.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="modal-confirm-delete-harvest">Hủy</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-del-harvest-yes">Đồng ý xóa</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=6.14.0"></script>
+  <script type="module" src="/static/js/app.js?v=6.15.0"></script>
 </body>
 </html>
