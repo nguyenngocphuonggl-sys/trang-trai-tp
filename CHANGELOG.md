@@ -4,6 +4,16 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.14.1] - 2026-12-28 (`2027_01`)
+### Màu Nền Pastel Nhẹ Nhàng Cho Các Ô Tab, Nút Lọc, Nhãn Trạng Thái & Nút Sửa Chữa / Báo Hỏng
+- **Màu nền dịu mắt cho cả chế độ Tối & Sáng ([styles.css](static/css/styles.css)):**
+  - **5 tab Chi phí** (`Tổng quan`, `Kho vật tư`, `Tài sản & khấu hao`, `Nhật ký canh tác`, `Dự trù`): chuyển thành các ô bo góc có nền pastel nhẹ phân biệt rõ từng tab, viền mảnh và thanh nhấn đáy khi chọn.
+  - **5 nút lọc trạng thái tài sản** (`Tất cả`, `Đang dùng`, `Đang hỏng`, `Đã khấu hao hết`, `Đã thanh lý`): nền pastel dịu theo đúng màu ý nghĩa từng trạng thái, giảm chói khi đang chọn.
+  - **Nhãn trạng thái** (`Đang dùng` / `Đang hỏng` / `Đã khấu hao hết` / `Đã thanh lý`) & **2 nút thao tác** (`Sửa chữa` xanh ngọc dịu, `Báo hỏng` hổ phách dịu) tăng độ tương phản dễ đọc.
+  - **Sửa lỗi hiển thị thanh tiến độ `%`:** đồng bộ selector `.asset-prog-bar` với `.asset-prog-track`, thêm `.asset-m-lbl` cho thẻ mobile và nới khoảng cách ngang cột bảng tránh sát chữ giữa `Còn lại` và `Trạng thái`.
+
+---
+
 ## [v6.14.0] - 2026-12-28 (`2027_01`)
 ### Cải Tiến Tab "Tài Sản & Khấu Hao" (4 Thẻ KPI, Tiến Độ %, Tìm/Lọc, 2 Nút Sửa Chữa / Báo Hỏng & Lịch Từng Tháng)
 - **4 thẻ tổng hợp đầu tab ([index.html](static/index.html), [app.js](static/js/app.js), [styles.css](static/css/styles.css)):** `Tổng nguyên giá`, `Đã khấu hao`, `Giá trị còn lại`, `Khấu hao tháng này` (tách `TS + SC`).
