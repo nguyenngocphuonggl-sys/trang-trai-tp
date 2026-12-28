@@ -77,7 +77,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
-APP_VERSION = "6.12.0"
+APP_VERSION = "6.13.0"
 logger = logging.getLogger("tp_farm")
 if not logger.handlers:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -604,7 +604,7 @@ async def pin_auth_middleware(request: Request, call_next):
     if is_https_request(request):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6", "6.6.1", "6.6.2", "6.7", "6.8", "6.8.1", "6.9", "6.9.0", "6.10", "6.10.0", "6.10.1", "6.10.2", "6.11", "6.11.0", "6.11.1", "6.11.2", "6.12", "6.12.0"}:
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") not in {"5.6.3", "6.0", "6.1", "6.2", "6.2.1", "6.3", "6.4", "6.4.1", "6.4.2", "6.5", "6.6", "6.6.1", "6.6.2", "6.7", "6.8", "6.8.1", "6.9", "6.9.0", "6.10", "6.10.0", "6.10.1", "6.10.2", "6.11", "6.11.0", "6.11.1", "6.11.2", "6.12", "6.12.0", "6.13", "6.13.0"}:
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -1062,6 +1062,29 @@ def init_database() -> None:
         exp_cols_now = {r["name"] for r in conn.execute("PRAGMA table_info(expenses)").fetchall()}
         if "migrated_to_inventory" not in exp_cols_now:
             conn.execute("ALTER TABLE expenses ADD COLUMN migrated_to_inventory INTEGER DEFAULT 0;")
+        if "useful_life_months" not in exp_cols_now:
+            conn.execute("ALTER TABLE expenses ADD COLUMN useful_life_months INTEGER DEFAULT 0;")
+        if "depreciation_start_ym" not in exp_cols_now:
+            conn.execute("ALTER TABLE expenses ADD COLUMN depreciation_start_ym TEXT DEFAULT '';")
+        if "source_issue_id" not in exp_cols_now:
+            conn.execute("ALTER TABLE expenses ADD COLUMN source_issue_id TEXT DEFAULT '';")
+        pur_cols_now = {r["name"] for r in conn.execute("PRAGMA table_info(material_purchases)").fetchall()}
+        if "item_type" not in pur_cols_now:
+            conn.execute("ALTER TABLE material_purchases ADD COLUMN item_type TEXT DEFAULT 'CONSUMABLE';")
+        iss_cols_now = {r["name"] for r in conn.execute("PRAGMA table_info(material_issues)").fetchall()}
+        if "item_type" not in iss_cols_now:
+            conn.execute("ALTER TABLE material_issues ADD COLUMN item_type TEXT DEFAULT 'CONSUMABLE';")
+        if "useful_life_months" not in iss_cols_now:
+            conn.execute("ALTER TABLE material_issues ADD COLUMN useful_life_months INTEGER DEFAULT 0;")
+        if "created_asset_id" not in iss_cols_now:
+            conn.execute("ALTER TABLE material_issues ADD COLUMN created_asset_id TEXT DEFAULT '';")
+        ae_cols_now = {r["name"] for r in conn.execute("PRAGMA table_info(asset_events)").fetchall()}
+        if "allocation_months" not in ae_cols_now:
+            conn.execute("ALTER TABLE asset_events ADD COLUMN allocation_months INTEGER DEFAULT 1;")
+        if "repair_content" not in ae_cols_now:
+            conn.execute("ALTER TABLE asset_events ADD COLUMN repair_content TEXT DEFAULT '';")
+        if "repair_date" not in ae_cols_now:
+            conn.execute("ALTER TABLE asset_events ADD COLUMN repair_date TEXT DEFAULT '';")
 
         ver_row = conn.execute("SELECT value FROM meta WHERE key = 'map_version'").fetchone()
         current_ver = ver_row["value"] if ver_row else ""
@@ -1679,7 +1702,11 @@ def api_multi_season_analytics():
             for e in exps_d
             if str(e.get("season")) == s and not (int(e.get("is_fixed_asset") or 0) == 1 and int(e.get("useful_life_years") or 1) >= 2) and int(e.get("migrated_to_inventory") or 0) == 0
         )
-        issued_cost = sum(float(v["total_cost_vnd"] or 0) for v in inv_led["issues_enriched"].values() if str(v.get("season")) == s)
+        issued_cost = sum(
+            float(v["total_cost_vnd"] or 0)
+            for v in inv_led["issues_enriched"].values()
+            if str(v.get("season")) == s and str(v.get("item_type") or "CONSUMABLE").upper() != "LONG_TERM_ASSET"
+        )
         fa_calc = compute_fixed_assets_schedule(fa_list, evs_d, yr, "ALL", max(yr, 2027), ["WHOLE_FARM"])
         dep_cost = fa_calc["total_depreciation_vnd"]
         dmg_loss = fa_calc["total_damage_loss_vnd"]
@@ -2024,22 +2051,28 @@ def api_bootstrap(
         is_migrated = int(ex.get("migrated_to_inventory") or 0) == 1
         if not is_migrated:
             cash_expenses_summary[sc] += amt
-        if int(ex.get("is_fixed_asset") or 0) == 1 and int(ex.get("useful_life_years") or 1) >= 2:
+        if int(ex.get("is_fixed_asset") or 0) == 1 and (int(ex.get("useful_life_years") or 1) >= 2 or int(ex.get("useful_life_months") or 0) >= 1 or bool(ex.get("source_issue_id"))):
             orig = amt
             salv = max(0.0, min(orig, float(ex.get("salvage_value_vnd") or 0)))
-            life = max(2, int(ex.get("useful_life_years") or 2))
-            ex["annual_depreciation_vnd"] = round(max(0.0, orig - salv) / life, 0)
+            lm = int(ex.get("useful_life_months") or 0)
+            life_m = lm if lm >= 1 else max(2, int(ex.get("useful_life_years") or 2)) * 12
+            ex["annual_depreciation_vnd"] = round(max(0.0, orig - salv) / life_m * 12, 0)
         elif not is_migrated:
             ex["annual_depreciation_vnd"] = amt
             operating_expense_summary[sc] += amt
         else:
             ex["annual_depreciation_vnd"] = 0.0
 
-    # Cộng chi phí XUẤT SỬ DỤNG vật tư (bình quân gia quyền) vào đúng đối tượng/loại cây!
+    # Cộng chi phí XUẤT SỬ DỤNG vật tư TIÊU HAO (bình quân gia quyền) vào đúng đối tượng/loại cây!
+    # Tài sản dùng lâu (LONG_TERM_ASSET) KHÔNG cộng cả giá trị xuất vào chi phí -> chỉ tính khấu hao tháng!
     issued_material_by_scope = {sc: 0.0 for sc in scopes}
     issued_material_cost_vnd = 0.0
+    issued_asset_value_vnd = 0.0
     for iss in issues_period:
         iv = float(iss.get("total_cost_vnd") or 0)
+        if str(iss.get("item_type") or "CONSUMABLE").upper() == "LONG_TERM_ASSET":
+            issued_asset_value_vnd += iv
+            continue
         issued_material_cost_vnd += iv
         t_type = (iss.get("target_type") or "GENERAL").upper()
         t_ref = iss.get("target_ref") or ""
@@ -2133,6 +2166,7 @@ def api_bootstrap(
         "total_income_vnd": total_income_vnd,
         "direct_operating_expenses_vnd": direct_operating_expenses_vnd,
         "issued_material_cost_vnd": issued_material_cost_vnd,
+        "issued_asset_value_vnd": issued_asset_value_vnd,
         "purchased_inventory_period_vnd": total_purchased_inventory_period_vnd,
         "ending_inventory_value_vnd": inv_ledger["total_stock_value_vnd"],
         "asset_damage_loss_vnd": total_damage_loss_vnd,
@@ -2151,12 +2185,15 @@ def api_bootstrap(
 
     depreciation_summary = {
         "items": depreciation_schedule,
+        "repair_items": fa_calc.get("repair_items", []),
         "events": fa_calc["events"],
         "count": len(depreciation_schedule),
         "total_original_cost_vnd": total_fixed_assets_cost_vnd,
         "total_allocated_season_vnd": total_depreciation_vnd,
         "total_damage_loss_vnd": total_damage_loss_vnd,
         "total_repair_cost_vnd": total_repair_cost_vnd,
+        "total_repair_orig_vnd": fa_calc.get("total_repair_orig_vnd", 0.0),
+        "total_repair_remaining_vnd": fa_calc.get("total_repair_remaining_vnd", 0.0),
         "total_disposal_gain_vnd": total_disposal_gain_vnd,
         "total_remaining_value_vnd": total_fixed_assets_remaining_vnd,
         "cash_outflow_this_season_vnd": cash_outflow_fixed_assets_vnd,
@@ -2975,8 +3012,9 @@ def api_restore_snapshot(snapshot_id: str):
                 INSERT INTO expenses (
                     id, season, expense_date, target_scope, plot_id, category,
                     item_name, quantity, unit, unit_price_vnd, price_unit, total_amount_vnd,
-                    is_fixed_asset, useful_life_years, salvage_value_vnd, depreciation_start_year, note
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    is_fixed_asset, useful_life_years, useful_life_months, salvage_value_vnd,
+                    depreciation_start_year, depreciation_start_ym, source_issue_id, migrated_to_inventory, note
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     ex["id"], ex["season"], ex["expense_date"], ex["target_scope"], ex.get("plot_id"),
@@ -2984,8 +3022,12 @@ def api_restore_snapshot(snapshot_id: str):
                     ex.get("price_unit") or ex["unit"], ex["total_amount_vnd"],
                     int(ex.get("is_fixed_asset", 0) or 0),
                     int(ex.get("useful_life_years", 1) or 1),
+                    int(ex.get("useful_life_months", 0) or 0),
                     float(ex.get("salvage_value_vnd", 0) or 0),
                     int(ex.get("depreciation_start_year", 0) or 0),
+                    ex.get("depreciation_start_ym", ""),
+                    ex.get("source_issue_id", ""),
+                    int(ex.get("migrated_to_inventory", 0) or 0),
                     ex.get("note", ""),
                 ),
             )
@@ -3019,22 +3061,22 @@ def api_restore_snapshot(snapshot_id: str):
             conn.execute("DELETE FROM material_purchases")
             for mp in data["material_purchases"]:
                 conn.execute(
-                    "INSERT INTO material_purchases (id,season,purchase_date,item_key,item_name,unit,quantity,unit_price_vnd,price_unit,total_amount_vnd,category,supplier_note,source_expense_id,deleted_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    (mp["id"], mp.get("season", "2027"), mp["purchase_date"], mp.get("item_key") or normalize_item_key(mp["item_name"], mp["unit"]), mp["item_name"], mp["unit"], float(mp["quantity"]), float(mp["unit_price_vnd"]), mp.get("price_unit") or mp["unit"], float(mp["total_amount_vnd"]), mp.get("category", "OTHER"), mp.get("supplier_note", ""), mp.get("source_expense_id", ""), mp.get("deleted_at"), mp.get("updated_at", "")),
+                    "INSERT INTO material_purchases (id,season,purchase_date,item_key,item_name,unit,quantity,unit_price_vnd,price_unit,total_amount_vnd,category,item_type,supplier_note,source_expense_id,deleted_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (mp["id"], mp.get("season", "2027"), mp["purchase_date"], mp.get("item_key") or normalize_item_key(mp["item_name"], mp["unit"]), mp["item_name"], mp["unit"], float(mp["quantity"]), float(mp["unit_price_vnd"]), mp.get("price_unit") or mp["unit"], float(mp["total_amount_vnd"]), mp.get("category", "OTHER"), mp.get("item_type", "CONSUMABLE"), mp.get("supplier_note", ""), mp.get("source_expense_id", ""), mp.get("deleted_at"), mp.get("updated_at", "")),
                 )
         if data.get("material_issues") is not None:
             conn.execute("DELETE FROM material_issues")
             for mi in data["material_issues"]:
                 conn.execute(
-                    "INSERT INTO material_issues (id,season,issue_date,item_key,item_name,unit,quantity,target_type,target_ref,target_label,category,note,deleted_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    (mi["id"], mi.get("season", "2027"), mi["issue_date"], mi.get("item_key") or normalize_item_key(mi["item_name"], mi["unit"]), mi["item_name"], mi["unit"], float(mi["quantity"]), mi.get("target_type", "GENERAL"), mi.get("target_ref", ""), mi.get("target_label", ""), mi.get("category", "OTHER"), mi.get("note", ""), mi.get("deleted_at"), mi.get("updated_at", "")),
+                    "INSERT INTO material_issues (id,season,issue_date,item_key,item_name,unit,quantity,target_type,target_ref,target_label,category,item_type,useful_life_months,created_asset_id,note,deleted_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (mi["id"], mi.get("season", "2027"), mi["issue_date"], mi.get("item_key") or normalize_item_key(mi["item_name"], mi["unit"]), mi["item_name"], mi["unit"], float(mi["quantity"]), mi.get("target_type", "GENERAL"), mi.get("target_ref", ""), mi.get("target_label", ""), mi.get("category", "OTHER"), mi.get("item_type", "CONSUMABLE"), int(mi.get("useful_life_months") or 0), mi.get("created_asset_id", ""), mi.get("note", ""), mi.get("deleted_at"), mi.get("updated_at", "")),
                 )
         if data.get("asset_events") is not None:
             conn.execute("DELETE FROM asset_events")
             for ae in data["asset_events"]:
                 conn.execute(
-                    "INSERT INTO asset_events (id,asset_expense_id,event_type,event_date,season,quantity_damaged,recovery_amount_vnd,repair_cost_vnd,reason,note,deleted_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    (ae["id"], ae["asset_expense_id"], ae["event_type"], ae["event_date"], ae.get("season", "2027"), float(ae.get("quantity_damaged", 0) or 0), float(ae.get("recovery_amount_vnd", 0) or 0), float(ae.get("repair_cost_vnd", 0) or 0), ae.get("reason", ""), ae.get("note", ""), ae.get("deleted_at"), ae.get("created_at", ""), ae.get("updated_at", "")),
+                    "INSERT INTO asset_events (id,asset_expense_id,event_type,event_date,season,quantity_damaged,recovery_amount_vnd,repair_cost_vnd,allocation_months,repair_content,repair_date,reason,note,deleted_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (ae["id"], ae["asset_expense_id"], ae["event_type"], ae["event_date"], ae.get("season", "2027"), float(ae.get("quantity_damaged", 0) or 0), float(ae.get("recovery_amount_vnd", 0) or 0), float(ae.get("repair_cost_vnd", 0) or 0), max(1, int(ae.get("allocation_months") or 1)), ae.get("repair_content", ""), ae.get("repair_date", ""), ae.get("reason", ""), ae.get("note", ""), ae.get("deleted_at"), ae.get("created_at", ""), ae.get("updated_at", "")),
                 )
     return {"status": "ok", "message": f"Đã khôi phục dữ liệu về phiên bản {snap['version_tag']}."}
 
@@ -3112,6 +3154,7 @@ class MaterialPurchaseCreate(BaseModel):
     price_unit: Optional[str] = ""
     total_amount_vnd: Optional[float] = None
     category: Optional[str] = "OTHER"
+    item_type: Optional[str] = "CONSUMABLE"  # CONSUMABLE | LONG_TERM_ASSET
     supplier_note: Optional[str] = ""
     expected_updated_at: Optional[str] = None
 
@@ -3126,6 +3169,8 @@ class MaterialIssueCreate(BaseModel):
     target_ref: Optional[str] = ""
     target_label: Optional[str] = ""
     category: Optional[str] = "OTHER"
+    item_type: Optional[str] = "CONSUMABLE"  # CONSUMABLE | LONG_TERM_ASSET
+    useful_life_months: Optional[int] = Field(default=0, ge=0)
     note: Optional[str] = ""
     expected_updated_at: Optional[str] = None
 
@@ -3136,6 +3181,9 @@ class AssetEventCreate(BaseModel):
     quantity_damaged: Optional[float] = Field(default=0, ge=0)
     recovery_amount_vnd: Optional[float] = Field(default=0, ge=0)
     repair_cost_vnd: Optional[float] = Field(default=0, ge=0)
+    allocation_months: Optional[int] = Field(default=1, ge=1)
+    repair_content: Optional[str] = ""
+    repair_date: Optional[str] = ""
     reason: Optional[str] = ""
     note: Optional[str] = ""
 
@@ -3201,6 +3249,9 @@ def api_create_purchase(payload: MaterialPurchaseCreate, request: Request):
         total = calc_tot
     season = (payload.season or "").strip() or (payload.purchase_date[:4] if len(payload.purchase_date) >= 4 else str(datetime.now().year))
     item_key = normalize_item_key(name_clean, unit_clean)
+    item_type = (payload.item_type or "CONSUMABLE").upper().strip()
+    if item_type not in {"CONSUMABLE", "LONG_TERM_ASSET"}:
+        item_type = "CONSUMABLE"
     pid = make_unique_id("PUR")
     now_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:23]
     with get_db() as conn:
@@ -3210,10 +3261,10 @@ def api_create_purchase(payload: MaterialPurchaseCreate, request: Request):
             INSERT INTO material_purchases (
                 id, season, purchase_date, item_key, item_name, unit,
                 quantity, unit_price_vnd, price_unit, total_amount_vnd,
-                category, supplier_note, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                category, item_type, supplier_note, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (pid, season, payload.purchase_date, item_key, name_clean, unit_clean, qty, up, p_unit, total, payload.category or "OTHER", (payload.supplier_note or "").strip(), now_ts),
+            (pid, season, payload.purchase_date, item_key, name_clean, unit_clean, qty, up, p_unit, total, payload.category or "OTHER", item_type, (payload.supplier_note or "").strip(), now_ts),
         )
         after_d = row_to_dict(conn.execute("SELECT * FROM material_purchases WHERE id = ?", (pid,)).fetchone())
     role, ai_ro = resolve_request_role(request)
@@ -3234,8 +3285,11 @@ def api_update_purchase(purchase_id: str, payload: MaterialPurchaseCreate, reque
     calc_tot = calc_purchase_total(qty, unit_clean, up, p_unit)
     raw_tot = ensure_finite_non_negative(payload.total_amount_vnd, "Thành tiền") if payload.total_amount_vnd is not None else 0.0
     total = raw_tot if raw_tot > 0 else calc_tot
-    season = (payload.season or "").strip() or (payload.purchase_date[:4] if len(payload.purchase_date) >= 4 else str(datetime.now().year))
+    season = (payload.season or "").strip() or (payload.issue_date[:4] if len(payload.issue_date) >= 4 else str(datetime.now().year))
     new_key = normalize_item_key(name_clean, unit_clean)
+    item_type = (payload.item_type or "CONSUMABLE").upper().strip()
+    if item_type not in {"CONSUMABLE", "LONG_TERM_ASSET"}:
+        item_type = "CONSUMABLE"
     now_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:23]
     with get_db() as conn:
         old = conn.execute("SELECT * FROM material_purchases WHERE id = ? AND deleted_at IS NULL", (purchase_id,)).fetchone()
@@ -3251,10 +3305,10 @@ def api_update_purchase(purchase_id: str, payload: MaterialPurchaseCreate, reque
             UPDATE material_purchases
             SET season=?, purchase_date=?, item_key=?, item_name=?, unit=?,
                 quantity=?, unit_price_vnd=?, price_unit=?, total_amount_vnd=?,
-                category=?, supplier_note=?, updated_at=?
+                category=?, item_type=?, supplier_note=?, updated_at=?
             WHERE id=?
             """,
-            (season, payload.purchase_date, new_key, name_clean, unit_clean, qty, up, p_unit, total, payload.category or "OTHER", (payload.supplier_note or "").strip(), now_ts, purchase_id),
+            (season, payload.purchase_date, new_key, name_clean, unit_clean, qty, up, p_unit, total, payload.category or "OTHER", item_type, (payload.supplier_note or "").strip(), now_ts, purchase_id),
         )
         # Kiểm tra không làm tồn kho âm ở các phiếu xuất sau đó
         for check_k in {before_d["item_key"], new_key}:
@@ -3302,44 +3356,93 @@ def api_create_issue(payload: MaterialIssueCreate, request: Request):
     item_key = normalize_item_key(name_clean, unit_clean)
     iid = make_unique_id("ISS")
     now_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:23]
+    req_item_type = (payload.item_type or "").upper().strip()
     with get_db() as conn:
         assert_period_open(conn, season, payload.issue_date)
         t_label = _resolve_target_label(payload.target_type, payload.target_ref or "", payload.target_label or "", conn)
         ps, is_ = _load_item_timeline(conn, item_key)
+        detected_type = "LONG_TERM_ASSET" if any(str(p.get("item_type") or "").upper() == "LONG_TERM_ASSET" for p in ps) else "CONSUMABLE"
+        item_type = req_item_type if req_item_type in {"CONSUMABLE", "LONG_TERM_ASSET"} else detected_type
+        life_months = int(payload.useful_life_months or 0) if item_type == "LONG_TERM_ASSET" else 0
+        if item_type == "LONG_TERM_ASSET" and life_months <= 0:
+            raise HTTPException(status_code=400, detail="Vui lòng nhập thời gian khấu hao (> 0 tháng) khi xuất tài sản dùng lâu.")
+
         candidate = {
             "id": iid, "season": season, "issue_date": payload.issue_date,
             "item_key": item_key, "item_name": name_clean, "unit": unit_clean,
             "quantity": qty, "target_type": (payload.target_type or "GENERAL").upper(),
             "target_ref": payload.target_ref or "", "target_label": t_label,
-            "category": payload.category or "OTHER", "note": (payload.note or "").strip(),
+            "category": payload.category or "OTHER", "item_type": item_type,
+            "useful_life_months": life_months, "note": (payload.note or "").strip(),
         }
         try:
             led = compute_inventory_ledger(ps, is_ + [candidate], strict_validate=True)
         except ValueError as ve:
             raise HTTPException(status_code=400, detail=str(ve))
         enr = led["issues_enriched"][iid]
+
+        created_asset_id = ""
+        if item_type == "LONG_TERM_ASSET":
+            created_asset_id = make_unique_id("EXP")
+            tt = candidate["target_type"]
+            t_ref = candidate["target_ref"]
+            asset_scope = t_ref if tt == "CROP" and t_ref else ("COFFEE" if tt == "PLOT" else "WHOLE_FARM")
+            asset_plot = t_ref if tt == "PLOT" else None
+            start_ym = payload.issue_date[:7]
+            start_yr = int(start_ym[:4]) if start_ym[:4].isdigit() else 2027
+            life_years = max(1, (life_months + 11) // 12)
+            conn.execute(
+                """
+                INSERT INTO expenses (
+                    id, season, expense_date, target_scope, plot_id, category,
+                    item_name, quantity, unit, unit_price_vnd, price_unit, total_amount_vnd,
+                    is_fixed_asset, useful_life_years, useful_life_months, salvage_value_vnd,
+                    depreciation_start_year, depreciation_start_ym, source_issue_id, note, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 0, ?, ?, ?, ?, ?)
+                """,
+                (
+                    created_asset_id, season, payload.issue_date, asset_scope, asset_plot, candidate["category"] or "EQUIPMENT",
+                    name_clean, qty, unit_clean, enr["unit_cost_vnd"], unit_clean, enr["total_cost_vnd"],
+                    life_years, life_months, start_yr, start_ym, iid,
+                    f"Tự tạo từ phiếu xuất {iid} ({t_label}). {candidate['note']}".strip(), now_ts,
+                ),
+            )
+
         conn.execute(
             """
             INSERT INTO material_issues (
                 id, season, issue_date, item_key, item_name, unit,
-                quantity, target_type, target_ref, target_label, category, note, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                quantity, target_type, target_ref, target_label, category,
+                item_type, useful_life_months, created_asset_id, note, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (iid, season, payload.issue_date, item_key, name_clean, unit_clean, qty, candidate["target_type"], candidate["target_ref"], t_label, candidate["category"], candidate["note"], now_ts),
+            (
+                iid, season, payload.issue_date, item_key, name_clean, unit_clean,
+                qty, candidate["target_type"], candidate["target_ref"], t_label, candidate["category"],
+                item_type, life_months, created_asset_id, candidate["note"], now_ts,
+            ),
         )
         after_d = row_to_dict(conn.execute("SELECT * FROM material_issues WHERE id = ?", (iid,)).fetchone())
     role, _ = resolve_request_role(request)
     cost_fmt = f"{int(enr['total_cost_vnd']):,}".replace(",", ".")
-    log_audit_event(role or "ADMIN", ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "POST", "/api/inventory/issues", 200, get_client_ip(request), f"Xuất dùng '{name_clean}' ({qty:g} {unit_clean} = {cost_fmt} ₫ -> {t_label})", after_obj=after_d)
+    if item_type == "LONG_TERM_ASSET":
+        monthly_fmt = f"{int(round(enr['total_cost_vnd'] / life_months)):,}".replace(",", ".")
+        msg = f"Đã xuất tài sản '{name_clean}' ({cost_fmt} ₫) → tự tạo TSCĐ khấu hao {life_months} tháng ({monthly_fmt} ₫/tháng từ {payload.issue_date[:7]}), không tính trùng chi phí."
+    else:
+        msg = f"Đã xuất {qty:g} {unit_clean} '{name_clean}' → Chi phí {cost_fmt} ₫ (tồn còn {enr['qty_after']:g} {unit_clean})."
+    log_audit_event(role or "ADMIN", ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "POST", "/api/inventory/issues", 200, get_client_ip(request), msg[:280], after_obj=after_d)
     request.state.audit_logged = True
     return {
         "status": "ok",
         "id": iid,
+        "item_type": item_type,
+        "created_asset_id": created_asset_id,
+        "useful_life_months": life_months,
         "unit_cost_vnd": enr["unit_cost_vnd"],
         "total_cost_vnd": enr["total_cost_vnd"],
         "qty_after": enr["qty_after"],
         "val_after_vnd": enr["val_after_vnd"],
-        "message": f"Đã xuất {qty:g} {unit_clean} '{name_clean}' → Chi phí {cost_fmt} ₫ (tồn còn {enr['qty_after']:g} {unit_clean}).",
+        "message": msg,
     }
 
 
@@ -3395,6 +3498,9 @@ def api_delete_issue(issue_id: str, request: Request):
         before_d = row_to_dict(old)
         assert_period_open(conn, before_d["season"], before_d["issue_date"])
         conn.execute("UPDATE material_issues SET deleted_at = ? WHERE id = ?", (now_str, issue_id))
+        if before_d.get("created_asset_id"):
+            conn.execute("UPDATE expenses SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL", (now_str, before_d["created_asset_id"]))
+        conn.execute("UPDATE expenses SET deleted_at = ? WHERE source_issue_id = ? AND deleted_at IS NULL", (now_str, issue_id))
     role, _ = resolve_request_role(request)
     log_audit_event(role or "ADMIN", ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "DELETE", f"/api/inventory/issues/{issue_id}", 200, get_client_ip(request), f"Xóa mềm phiếu xuất '{before_d['item_name']}'", before_obj=before_d)
     request.state.audit_logged = True
@@ -3423,6 +3529,9 @@ def api_create_asset_event(asset_id: str, payload: AssetEventCreate, request: Re
         dq = 0.0
         rec_amt = 0.0
         rep_cost = 0.0
+        alloc_m = 1
+        rep_content = (payload.repair_content or "").strip()
+        rep_date = (payload.repair_date or "").strip() or payload.event_date
         if ev_type == "DAMAGE":
             dq = ensure_finite_non_negative(payload.quantity_damaged, "Số lượng hỏng")
             if dq <= 0:
@@ -3434,24 +3543,28 @@ def api_create_asset_event(asset_id: str, payload: AssetEventCreate, request: Re
             rep_cost = ensure_finite_non_negative(payload.repair_cost_vnd, "Chi phí sửa chữa")
             if rep_cost <= 0:
                 raise HTTPException(status_code=400, detail="Chi phí sửa chữa phải lớn hơn 0.")
+            alloc_m = max(1, int(payload.allocation_months or 1))
+            assert_period_open(conn, rep_date[:4] if len(rep_date) >= 4 else season, rep_date)
 
         conn.execute(
             """
             INSERT INTO asset_events (
                 id, asset_expense_id, event_type, event_date, season,
                 quantity_damaged, recovery_amount_vnd, repair_cost_vnd,
+                allocation_months, repair_content, repair_date,
                 reason, note, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (ev_id, asset_id, ev_type, payload.event_date, season, dq, rec_amt, rep_cost, (payload.reason or "").strip(), (payload.note or "").strip(), now_ts, now_ts),
+            (ev_id, asset_id, ev_type, payload.event_date, season, dq, rec_amt, rep_cost, alloc_m, rep_content, rep_date, (payload.reason or "").strip(), (payload.note or "").strip(), now_ts, now_ts),
         )
         new_evs = existing_evs + [{
             "id": ev_id, "asset_expense_id": asset_id, "event_type": ev_type,
             "event_date": payload.event_date, "season": season,
             "quantity_damaged": dq, "recovery_amount_vnd": rec_amt, "repair_cost_vnd": rep_cost,
+            "allocation_months": alloc_m, "repair_content": rep_content, "repair_date": rep_date,
             "reason": (payload.reason or "").strip(),
         }]
-        calc = compute_fixed_assets_schedule([asset_d], new_evs, int(season) if season.isdigit() else None, payload.event_date[:7], int(season) if season.isdigit() else 2027, [asset_d.get("target_scope") or "WHOLE_FARM", "WHOLE_FARM"])
+        calc = compute_fixed_assets_schedule([asset_d], new_evs, int(season) if season.isdigit() else None, (rep_date if ev_type == "REPAIR" else payload.event_date)[:7], int(season) if season.isdigit() else 2027, [asset_d.get("target_scope") or "WHOLE_FARM", "WHOLE_FARM"])
         ev_info = next((e for e in calc["events"] if e["id"] == ev_id), {})
     role, _ = resolve_request_role(request)
     if ev_type == "DAMAGE":
@@ -3459,12 +3572,13 @@ def api_create_asset_event(asset_id: str, payload: AssetEventCreate, request: Re
         gain_v = ev_info.get("gain_vnd", 0)
         bv_v = ev_info.get("book_value_at_event_vnd", 0)
         summary_msg = (
-            f"Đã báo hỏng {dq:g} '{asset_d['item_name']}' (GTCL: {int(bv_v):,} ₫) — "
+            f"Đã thanh lý {dq:g} '{asset_d['item_name']}' (GTCL: {int(bv_v):,} ₫) — "
             + (f"Lỗ ghi chi phí tháng {payload.event_date[:7]}: {int(loss_v):,} ₫" if loss_v > 0 else (f"Thu nhập khác tháng {payload.event_date[:7]}: {int(gain_v):,} ₫" if gain_v > 0 else "Hòa vốn (0 ₫)"))
-            + ". Ngừng khấu hao phần hỏng từ tháng sau."
+            + ". Ngừng khấu hao phần đã thanh lý từ tháng sau."
         ).replace(",", ".")
     else:
-        summary_msg = f"Đã ghi chi phí sửa chữa '{asset_d['item_name']}': {int(rep_cost):,} ₫ vào tháng {payload.event_date[:7]} (vẫn tiếp tục khấu hao như cũ).".replace(",", ".")
+        m_fmt = f"{int(round(rep_cost / alloc_m)):,}".replace(",", ".")
+        summary_msg = f"Đã ghi sửa chữa '{asset_d['item_name']}': {int(rep_cost):,} ₫ phân bổ {alloc_m} tháng ({m_fmt} ₫/tháng từ {rep_date[:7]}). Tài sản trở lại Đang dùng & khấu hao như cũ.".replace(",", ".")
     log_audit_event(role or "ADMIN", ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "POST", f"/api/assets/{asset_id}/events", 200, get_client_ip(request), summary_msg[:280], after_obj=ev_info)
     request.state.audit_logged = True
     return {"status": "ok", "id": ev_id, "event": ev_info, "message": summary_msg}

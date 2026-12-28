@@ -416,6 +416,85 @@ class TestFarmSecurityAndIntegrity(unittest.TestCase):
             conn.execute("DELETE FROM material_purchases WHERE source_expense_id = 'EXP-OLD-MIG'")
             conn.execute("DELETE FROM expenses WHERE id = 'EXP-OLD-MIG'")
 
+    def test_13_long_term_asset_issue_and_repair_amortization(self):
+        self._login("202768", {"X-Forwarded-For": "203.0.113.130"})
+        # 1. Mua máy bơm 6.000.000 đ (Tài sản dùng lâu) ngày 2027-01-05 -> chưa xuất nên tồn kho, chưa khấu hao
+        pur = self.client.post("/api/inventory/purchases", json={
+            "purchase_date": "2027-01-05",
+            "item_name": "Máy bơm test 3HP",
+            "item_type": "LONG_TERM_ASSET",
+            "unit": "cái",
+            "quantity": 1,
+            "unit_price_vnd": 6000000,
+            "category": "EQUIPMENT",
+        })
+        self.assertEqual(pur.status_code, 200)
+        pid = pur.json()["id"]
+
+        bs_jan = self.client.get("/api/bootstrap?season=2027&month=2027-01").json()
+        self.assertEqual(bs_jan["pnl_summary"]["depreciation_cost_vnd"], 0.0)
+        self.assertEqual(bs_jan["pnl_summary"]["issued_material_cost_vnd"], 0.0)
+        self.assertEqual(bs_jan["inventory_ledger"]["total_stock_value_vnd"], 6000000.0)
+
+        # 2. Xuất sử dụng tài sản dùng lâu ngày 2027-02-01, khấu hao 60 tháng -> tự tạo TSCĐ, trích ngay từ 2027-02 (100.000 đ/tháng)
+        iss = self.client.post("/api/inventory/issues", json={
+            "issue_date": "2027-02-01",
+            "item_name": "Máy bơm test 3HP",
+            "item_type": "LONG_TERM_ASSET",
+            "useful_life_months": 60,
+            "unit": "cái",
+            "quantity": 1,
+            "target_type": "POND_1",
+        })
+        self.assertEqual(iss.status_code, 200)
+        iid = iss.json()["id"]
+        aid = iss.json()["created_asset_id"]
+        self.assertTrue(bool(aid))
+
+        # Không tính trùng giá trị xuất vào chi phí; chỉ trích 100.000 đ/tháng từ 2027-02
+        bs_feb = self.client.get("/api/bootstrap?season=2027&month=2027-02").json()
+        self.assertEqual(bs_feb["pnl_summary"]["issued_material_cost_vnd"], 0.0)
+        self.assertEqual(bs_feb["pnl_summary"]["depreciation_cost_vnd"], 100000.0)
+        self.assertEqual(bs_feb["pnl_summary"]["total_all_cost_vnd"], 100000.0)
+        self.assertEqual(bs_feb["inventory_ledger"]["total_stock_value_vnd"], 0.0)
+
+        # 3. Báo hỏng -> Sửa để dùng tiếp ngày 2027-03-10: 600.000 đ, phân bổ 6 tháng -> thêm 100.000 đ/tháng (T3..T8)
+        rep = self.client.post(f"/api/assets/{aid}/events", json={
+            "event_type": "REPAIR",
+            "event_date": "2027-03-08",
+            "repair_date": "2027-03-10",
+            "repair_content": "Quấn lại mô tơ máy bơm",
+            "repair_cost_vnd": 600000,
+            "allocation_months": 6,
+            "reason": "Cháy cuộn dây",
+        })
+        self.assertEqual(rep.status_code, 200)
+        ev_id = rep.json()["id"]
+
+        for m in ("2027-03", "2027-04", "2027-05", "2027-06", "2027-07", "2027-08"):
+            bs_m = self.client.get(f"/api/bootstrap?season=2027&month={m}").json()
+            self.assertEqual(bs_m["pnl_summary"]["depreciation_cost_vnd"], 100000.0, f"month {m}")
+            self.assertEqual(bs_m["pnl_summary"]["asset_repair_cost_vnd"], 100000.0, f"month {m}")
+            self.assertEqual(bs_m["pnl_summary"]["total_all_cost_vnd"], 200000.0, f"month {m}")
+            self.assertEqual(len(bs_m["depreciation_summary"]["repair_items"]), 1)
+            self.assertEqual(bs_m["depreciation_summary"]["items"][0]["active_quantity"], 1.0)
+
+        # Tháng 2027-09 hết 6 tháng phân bổ sửa chữa -> chỉ còn khấu hao gốc 100.000 đ/tháng
+        bs_sep = self.client.get("/api/bootstrap?season=2027&month=2027-09").json()
+        self.assertEqual(bs_sep["pnl_summary"]["depreciation_cost_vnd"], 100000.0)
+        self.assertEqual(bs_sep["pnl_summary"]["asset_repair_cost_vnd"], 0.0)
+        self.assertEqual(bs_sep["pnl_summary"]["total_all_cost_vnd"], 100000.0)
+
+        # 4. Xóa mềm phiếu xuất -> tự xóa mềm TSCĐ liên kết & hoàn tồn kho
+        self.client.delete(f"/api/asset-events/{ev_id}")
+        self.client.delete(f"/api/inventory/issues/{iid}")
+        bs_after_del = self.client.get("/api/bootstrap?season=2027&month=2027-02").json()
+        self.assertEqual(len(bs_after_del["depreciation_summary"]["items"]), 0)
+        self.assertEqual(bs_after_del["inventory_ledger"]["total_stock_value_vnd"], 6000000.0)
+
+        # Cleanup
+        self.client.delete(f"/api/inventory/purchases/{pid}")
+
 
 if __name__ == "__main__":
     unittest.main()

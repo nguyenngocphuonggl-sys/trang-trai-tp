@@ -55,14 +55,22 @@ def compute_inventory_ledger(
         if p.get("deleted_at"):
             continue
         k = p.get("item_key") or normalize_item_key(p.get("item_name", ""), p.get("unit", ""))
-        item_meta.setdefault(k, {"item_key": k, "item_name": p.get("item_name", ""), "unit": p.get("unit", ""), "category": p.get("category", "OTHER")})
+        it_type = str(p.get("item_type") or "CONSUMABLE").upper()
+        if it_type not in {"CONSUMABLE", "LONG_TERM_ASSET"}:
+            it_type = "CONSUMABLE"
+        meta = item_meta.setdefault(k, {"item_key": k, "item_name": p.get("item_name", ""), "unit": p.get("unit", ""), "category": p.get("category", "OTHER"), "item_type": it_type})
+        if it_type == "LONG_TERM_ASSET":
+            meta["item_type"] = "LONG_TERM_ASSET"
         by_item_events[k].append((str(p.get("purchase_date") or ""), 0, str(p.get("id") or ""), p))
 
     for iss in issues:
         if iss.get("deleted_at"):
             continue
         k = iss.get("item_key") or normalize_item_key(iss.get("item_name", ""), iss.get("unit", ""))
-        item_meta.setdefault(k, {"item_key": k, "item_name": iss.get("item_name", ""), "unit": iss.get("unit", ""), "category": iss.get("category", "OTHER")})
+        it_type = str(iss.get("item_type") or "CONSUMABLE").upper()
+        if it_type not in {"CONSUMABLE", "LONG_TERM_ASSET"}:
+            it_type = "CONSUMABLE"
+        item_meta.setdefault(k, {"item_key": k, "item_name": iss.get("item_name", ""), "unit": iss.get("unit", ""), "category": iss.get("category", "OTHER"), "item_type": it_type})
         by_item_events[k].append((str(iss.get("issue_date") or ""), 1, str(iss.get("id") or ""), iss))
 
     issues_enriched: Dict[str, Dict[str, Any]] = {}
@@ -133,8 +141,12 @@ def compute_inventory_ledger(
                 if ym:
                     month_out_qty[ym] += iq
                     month_out_val[ym] += iv
+                eff_type = str(rec.get("item_type") or meta.get("item_type") or "CONSUMABLE").upper()
+                if eff_type not in {"CONSUMABLE", "LONG_TERM_ASSET"}:
+                    eff_type = "CONSUMABLE"
                 issues_enriched[ev_id] = {
                     **rec,
+                    "item_type": eff_type,
                     "unit_cost_vnd": round(avg_price, 2),
                     "total_cost_vnd": iv,
                     "qty_after": round(qty, 4),
@@ -165,6 +177,7 @@ def compute_inventory_ledger(
                     "item_name": meta["item_name"],
                     "unit": meta["unit"],
                     "category": meta["category"],
+                    "item_type": meta.get("item_type", "CONSUMABLE"),
                     "opening_qty": round(oq, 4),
                     "opening_val_vnd": round(ov, 0),
                     "purchased_qty": round(iq_m, 4),
@@ -207,6 +220,7 @@ def compute_inventory_ledger(
                     "item_name": meta["item_name"],
                     "unit": meta["unit"],
                     "category": meta["category"],
+                    "item_type": meta.get("item_type", "CONSUMABLE"),
                     "opening_qty": round(ys["opening_qty"], 4),
                     "opening_val_vnd": round(ys["opening_val_vnd"], 0),
                     "purchased_qty": round(ys["purchased_qty"], 4),
@@ -225,6 +239,7 @@ def compute_inventory_ledger(
             "item_name": meta["item_name"],
             "unit": meta["unit"],
             "category": meta["category"],
+            "item_type": meta.get("item_type", "CONSUMABLE"),
             "stock_qty": final_qty,
             "stock_value_vnd": final_val,
             "avg_unit_price_vnd": round(final_val / final_qty, 0) if final_qty > 1e-9 else 0.0,
@@ -280,6 +295,9 @@ def compute_fixed_assets_schedule(
     total_remaining = 0.0
     cash_outflow_fa = 0.0
     enriched_events_all: List[Dict[str, Any]] = []
+    repair_amortization_schedule: List[Dict[str, Any]] = []
+    total_repair_remaining = 0.0
+    total_repair_orig = 0.0
 
     is_month_view = bool(month_filter and month_filter != "ALL" and len(month_filter) >= 7 and month_filter[:4].isdigit())
     filter_ym = month_filter[:7] if is_month_view else ""
@@ -292,22 +310,30 @@ def compute_fixed_assets_schedule(
         salvage = max(0.0, min(orig_cost, float(fa.get("salvage_value_vnd") or 0)))
         orig_qty = max(1.0, float(fa.get("quantity") or 1.0))
         life = max(1, int(fa.get("useful_life_years") or 1))
-        total_months = life * 12
+        life_months_raw = int(fa.get("useful_life_months") or 0)
+        total_months = life_months_raw if life_months_raw >= 1 else life * 12
         try:
             start_yr = int(fa.get("depreciation_start_year") or 0)
             if start_yr < 1990:
                 start_yr = int(str(fa.get("expense_date") or fa.get("season") or "2027")[:4])
         except Exception:
             start_yr = 2027
-        end_yr = start_yr + life - 1
-        start_ym_int = start_yr * 12  # bắt đầu từ tháng 01 của start_yr (tương thích 100% test_07)
+        start_ym_raw = str(fa.get("depreciation_start_ym") or "").strip()
+        if len(start_ym_raw) >= 7 and start_ym_raw[:4].isdigit() and start_ym_raw[4] == "-" and start_ym_raw[5:7].isdigit():
+            start_ym_int = _ym_to_int(start_ym_raw[:7])
+            start_yr = start_ym_int // 12
+        else:
+            start_ym_int = start_yr * 12  # bắt đầu từ tháng 01 của start_yr (tương thích 100% test_07)
         end_ym_int = start_ym_int + total_months - 1
+        start_ym_str = _int_to_ym(start_ym_int)
+        end_ym_str = _int_to_ym(end_ym_int)
+        end_yr = end_ym_int // 12
 
         per_unit_orig = orig_cost / orig_qty
         per_unit_salvage = salvage / orig_qty
         per_unit_base = max(0.0, per_unit_orig - per_unit_salvage)
         monthly_dep_per_unit = per_unit_base / total_months
-        annual_dep_initial = round(max(0.0, orig_cost - salvage) / life, 0)
+        annual_dep_initial = round(monthly_dep_per_unit * orig_qty * 12, 0)
 
         evs = sorted(events_by_asset.get(aid, []), key=lambda e: (str(e.get("event_date") or ""), str(e.get("id") or "")))
         damaged_by_month: List[Tuple[str, float]] = []
@@ -350,12 +376,78 @@ def compute_fixed_assets_schedule(
                     disposal_gain_total += gain_v
             else:
                 rep_cost = max(0.0, float(ev.get("repair_cost_vnd") or 0))
+                alloc_m = max(1, int(ev.get("allocation_months") or 1))
+                rep_date = str(ev.get("repair_date") or ev_date or "")
+                rep_start_ym = rep_date[:7] if len(rep_date) >= 7 and rep_date[4] == "-" else ev_ym
+                rep_start_int = _ym_to_int(rep_start_ym)
+                rep_end_int = rep_start_int + alloc_m - 1
+                monthly_rep = rep_cost / alloc_m
+
+                if is_month_view:
+                    m_int = _ym_to_int(filter_ym)
+                    rep_alloc = round(monthly_rep, 0) if rep_start_int <= m_int <= rep_end_int else 0.0
+                    rep_active = rep_start_int <= m_int <= rep_end_int
+                    rep_cutoff = min(rep_end_int, m_int)
+                elif target_year is not None:
+                    y_start = target_year * 12
+                    y_end = y_start + 11
+                    overlap_start = max(rep_start_int, y_start)
+                    overlap_end = min(rep_end_int, y_end)
+                    months_in_yr = max(0, overlap_end - overlap_start + 1)
+                    rep_alloc = round(monthly_rep * months_in_yr, 0)
+                    rep_active = months_in_yr > 0
+                    rep_cutoff = min(rep_end_int, y_end)
+                else:
+                    rep_cutoff = min(rep_end_int, max_active_year * 12 + 11)
+                    months_all = max(0, rep_cutoff - rep_start_int + 1)
+                    rep_alloc = round(monthly_rep * months_all, 0)
+                    rep_active = months_all > 0
+
+                rep_months_acc = max(0, min(alloc_m, rep_cutoff - rep_start_int + 1)) if rep_cutoff >= rep_start_int else 0
+                rep_acc = round(monthly_rep * rep_months_acc, 0)
+                rep_rem = round(max(0.0, rep_cost - rep_acc), 0)
+
                 ev_copy["loss_vnd"] = 0.0
                 ev_copy["gain_vnd"] = 0.0
-                if in_period:
-                    fa_repair_period += rep_cost
-                    repair_cost_by_scope[sc] += rep_cost
-                    total_repair_cost_vnd += rep_cost
+                ev_copy["allocation_months"] = alloc_m
+                ev_copy["repair_date"] = rep_date
+                ev_copy["repair_content"] = str(ev.get("repair_content") or ev.get("reason") or "")
+                ev_copy["start_ym"] = rep_start_ym
+                ev_copy["end_ym"] = _int_to_ym(rep_end_int)
+                ev_copy["monthly_amortization_vnd"] = round(monthly_rep, 0)
+                ev_copy["allocated_season_vnd"] = rep_alloc
+                ev_copy["accumulated_amortized_vnd"] = rep_acc
+                ev_copy["remaining_value_vnd"] = rep_rem
+                ev_copy["is_active_this_season"] = rep_active
+                ev_copy["is_fully_amortized"] = rep_months_acc >= alloc_m
+
+                fa_repair_period += rep_alloc
+                repair_cost_by_scope[sc] += rep_alloc
+                total_repair_cost_vnd += rep_alloc
+                total_repair_orig += rep_cost
+                total_repair_remaining += rep_rem
+
+                repair_amortization_schedule.append({
+                    "id": ev_copy["id"],
+                    "asset_expense_id": aid,
+                    "asset_name": fa.get("item_name", ""),
+                    "target_scope": sc,
+                    "damage_date": ev_date,
+                    "repair_date": rep_date,
+                    "repair_content": ev_copy["repair_content"],
+                    "reason": ev.get("reason", ""),
+                    "repair_cost_vnd": rep_cost,
+                    "allocation_months": alloc_m,
+                    "start_ym": rep_start_ym,
+                    "end_ym": _int_to_ym(rep_end_int),
+                    "monthly_amortization_vnd": round(monthly_rep, 0),
+                    "allocated_season_vnd": rep_alloc,
+                    "accumulated_amortized_vnd": rep_acc,
+                    "remaining_value_vnd": rep_rem,
+                    "months_amortized": rep_months_acc,
+                    "is_active_this_season": rep_active,
+                    "is_fully_amortized": rep_months_acc >= alloc_m,
+                })
 
             ev_copy["asset_name"] = fa.get("item_name", "")
             ev_copy["target_scope"] = sc
@@ -391,7 +483,7 @@ def compute_fixed_assets_schedule(
             allocated = round(raw_sum, 0)
             is_active_period = has_active
             cutoff_m_int = min(end_ym_int, y_end)
-            if str(fa.get("season")) == str(target_year):
+            if str(fa.get("season")) == str(target_year) and not fa.get("source_issue_id"):
                 cash_outflow_fa += orig_cost
         else:
             cutoff_m_int = min(end_ym_int, max_active_year * 12 + 11)
@@ -422,6 +514,10 @@ def compute_fixed_assets_schedule(
         fa["monthly_depreciation_vnd"] = round(max(0.0, orig_qty - damaged_qty_total) * monthly_dep_per_unit, 0)
         fa["depreciation_start_year"] = start_yr
         fa["depreciation_end_year"] = end_yr
+        fa["depreciation_start_ym"] = start_ym_str
+        fa["depreciation_end_ym"] = end_ym_str
+        fa["useful_life_months"] = total_months
+        fa["source_issue_id"] = fa.get("source_issue_id") or ""
         fa["allocated_season_vnd"] = allocated
         fa["accumulated_depreciation_vnd"] = round(accum_total, 0)
         fa["remaining_value_vnd"] = remaining_active_val
@@ -447,6 +543,9 @@ def compute_fixed_assets_schedule(
         "total_depreciation_vnd": round(total_depreciation_vnd, 0),
         "total_damage_loss_vnd": round(total_damage_loss_vnd, 0),
         "total_repair_cost_vnd": round(total_repair_cost_vnd, 0),
+        "total_repair_orig_vnd": round(total_repair_orig, 0),
+        "total_repair_remaining_vnd": round(total_repair_remaining, 0),
+        "repair_items": sorted(repair_amortization_schedule, key=lambda r: str(r.get("repair_date") or ""), reverse=True),
         "total_disposal_gain_vnd": round(disposal_gain_total, 0),
         "total_original_cost_vnd": round(total_orig_cost, 0),
         "total_remaining_value_vnd": round(total_remaining, 0),

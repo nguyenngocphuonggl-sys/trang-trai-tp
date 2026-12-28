@@ -4,6 +4,17 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.13.0] - 2026-12-28 (`2027_01`)
+### Phân Loại Tài Sản Dùng Lâu Khi Xuất Kho, Báo Hỏng 2 Hướng & Khấu Hao Sửa Chữa MMTB
+- **Kho vật tư ([accounting_engine.py](accounting_engine.py), [app.py](app.py), [index.html](static/index.html), [app.js](static/js/app.js)):**
+  - Phân loại vật tư **`Vật tư tiêu hao`** (`CONSUMABLE`) và **`Tài sản dùng lâu`** (`LONG_TERM_ASSET`) ở cả Phiếu mua & Phiếu xuất. Chưa xuất thì vẫn nằm trong tồn kho, chưa khấu hao.
+  - Khi xuất **`Tài sản dùng lâu`**: hiện ô **`Thời gian khấu hao (tháng)`** (`12 / 24 / 36 / 60` hoặc tự nhập); tự tạo tài sản bên **`Tài sản & khấu hao`** bắt đầu trích ngay từ tháng xuất (`nguyên giá ÷ số tháng`); **không cộng cả giá trị xuất vào chi phí** (chỉ tính phần khấu hao, tránh tính trùng). Xóa mềm phiếu xuất tự xóa mềm tài sản liên kết.
+- **Báo hỏng hợp nhất 2 hướng (`Sửa để dùng tiếp` / `Thanh lý`):** Mỗi tài sản đang dùng có nút **`Báo hỏng`** (`ngày hỏng`, `số lượng`, `lý do`) → chọn **`Sửa để dùng tiếp`** (`ngày sửa`, `nội dung`, `số tiền`, `số tháng phân bổ` mặc định `1 tháng`) hoặc **`Thanh lý`** (`tiền thu hồi`, tính lỗ/TN khác và ngừng khấu hao phần đã thanh lý từ tháng sau).
+- **Mục riêng `"Khấu hao sửa chữa máy móc thiết bị"`:** Lưu lịch sử mọi lần hỏng & sửa; phân bổ chi phí sửa chữa riêng theo số tháng (VD: `600.000 ₫ ÷ 6 tháng = 100.000 ₫/tháng`), tài sản gốc vẫn khấu hao bình thường.
+- **Kiểm thử:** `tests/test_core.py` bổ sung `test_13_long_term_asset_issue_and_repair_amortization` xác minh chính xác **máy bơm `6.000.000 ₫` / `60 tháng` = `100.000 ₫/tháng`**, **sửa `600.000 ₫` / `6 tháng` = thêm `100.000 ₫/tháng` trong 6 tháng** (tổng `200.000 ₫/tháng` T3–T8, quay về `100.000 ₫/tháng` từ T9).
+
+---
+
 ## [v6.12.0] - 2026-12-28 (`2027_01`)
 ### Thiết Kế Lại Giao Diện Mục "Chi Phí" (5 Tab, Dự Trù 3 Bước, + Thêm Gọn & Tách 3 Khu Cà Phê)
 - **Đầu trang dùng chung gọn gàng ([index.html](static/index.html), [app.js](static/js/app.js), [styles.css](static/css/styles.css)):**

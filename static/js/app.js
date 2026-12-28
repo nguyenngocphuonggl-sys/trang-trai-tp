@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.12.0';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.13.0';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -433,7 +433,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.12.0' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.13.0' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -595,7 +595,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.12.0'}`;
+  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.13.0'}`;
   const pondBadge = document.getElementById('kpi-pond-area-badge');
   if (pondBadge && state.data?.pond_areas) {
     const pa = state.data.pond_areas;
@@ -1031,10 +1031,10 @@ function renderCostTab() {
   const ovBreakdown = document.getElementById('cost-overview-breakdown');
   if (ovBreakdown) {
     const bRows = [
-      ['Xuất dùng vật tư từ kho', 'Tính theo bình quân gia quyền', pnl.issued_material_cost_vnd || 0],
+      ['Xuất dùng vật tư tiêu hao', 'Tính theo bình quân gia quyền', pnl.issued_material_cost_vnd || 0],
       ['Khấu hao tài sản cố định', `${dep.count || 0} tài sản (còn lại ${fmtVnd(dep.total_remaining_value_vnd || 0)})`, dep.total_allocated_season_vnd || 0],
-      ['Lỗ báo hỏng tài sản', 'GTCL trừ tiền thu hồi', pnl.total_damage_loss_vnd || 0],
-      ['Sửa chữa tài sản', 'Ghi vào tháng sửa', pnl.total_repair_cost_vnd || 0],
+      ['Khấu hao sửa chữa MMTB', `${(dep.repair_items || []).length} lần sửa chữa`, dep.total_repair_cost_vnd || 0],
+      ['Lỗ báo hỏng / thanh lý TS', 'GTCL trừ tiền thu hồi', pnl.total_damage_loss_vnd || 0],
       ['Chi phí dùng ngay', 'Không qua kho, không khấu hao', pnl.direct_operating_expenses_vnd || 0],
       ['Nhật ký canh tác', 'Công chăm sóc theo từng khu', pnl.total_care_logs_cost_vnd || 0],
     ];
@@ -1089,49 +1089,92 @@ function renderCostTab() {
     }));
   }
 
-  // Render bảng Khấu Hao Vật Tư & Tài Sản Cố Định (gọn cột, bấm dòng xem chi tiết + Báo hỏng / Sửa)
+  // Render bảng Khấu Hao Vật Tư & Tài Sản Cố Định (nút "Báo hỏng" hợp nhất 2 hướng xử lý)
   const depPill = document.getElementById('depreciation-total-pill');
-  if (depPill) depPill.textContent = `Khấu hao vụ này: ${fmtVnd(dep.total_allocated_season_vnd || 0)}`;
+  if (depPill) depPill.textContent = `Khấu hao kỳ này: ${fmtVnd(dep.total_allocated_season_vnd || 0)}`;
   const depTbody = document.getElementById('depreciation-tbody');
   if (depTbody) {
     const depItems = (dep.items || []).filter(fa => state.expenseScopeFilter === 'ALL' || fa.target_scope === state.expenseScopeFilter);
-    depTbody.innerHTML = depItems.map(fa => `
+    depTbody.innerHTML = depItems.map(fa => {
+      const activeQty = Number(fa.active_quantity ?? fa.quantity ?? 1);
+      const origQty = Number(fa.orig_quantity ?? fa.quantity ?? 1);
+      const monthsTotal = Number(fa.useful_life_months || (Number(fa.useful_life_years || 1) * 12));
+      const statusBadge = activeQty <= 0 ? ' • Đã thanh lý' : ' • Đang dùng';
+      const monthlyTxt = fmtVnd(fa.monthly_depreciation_vnd || 0);
+      return `
       <tr class="cost-row-clickable" data-dep-row="${escapeHtml(fa.id)}">
-        <td><strong>${escapeHtml(fa.item_name)}</strong><span class="cell-sub-clean">${fa.useful_life_years} năm${fa.damaged_quantity > 0 ? ` • Hỏng: ${fmtNum(fa.damaged_quantity)}` : ''}</span></td>
-        <td class="col-hide-sm">${fmtNum(fa.active_quantity ?? fa.quantity ?? 1)} / ${fmtNum(fa.orig_quantity ?? fa.quantity ?? 1)}</td>
+        <td><strong>${escapeHtml(fa.item_name)}</strong><span class="cell-sub-clean">${monthsTotal} tháng (${monthlyTxt}/tháng)${statusBadge}</span></td>
+        <td class="col-hide-sm">${fmtNum(activeQty)} / ${fmtNum(origQty)}</td>
         <td class="num-col col-hide-sm">${fmtVnd(fa.allocated_season_vnd)}</td>
         <td class="num-col"><strong>${fmtVnd(fa.remaining_value_vnd)}</strong></td>
         <td class="num-col" style="white-space:nowrap;">
-          <button type="button" class="btn btn-secondary btn-sm" data-ae-damage="${escapeHtml(fa.id)}">Báo hỏng</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-ae-repair="${escapeHtml(fa.id)}">Sửa</button>
+          ${activeQty > 0 ? `<button type="button" class="btn btn-secondary btn-sm" data-ae-damage="${escapeHtml(fa.id)}">Báo hỏng</button>` : `<span style="color:var(--text-dim);">Đã dừng</span>`}
         </td>
       </tr>
-    `).join('') || `<tr><td colspan="5" style="text-align:center;color:var(--text-dim);padding:18px;">Chưa có tài sản cố định nào. Chọn <strong>"+ Thêm" → "Chi phí / Tài sản"</strong> và đánh dấu khấu hao.</td></tr>`;
+    `;
+    }).join('') || `<tr><td colspan="5" style="text-align:center;color:var(--text-dim);padding:18px;">Chưa có tài sản cố định nào. Xuất kho <strong>"Tài sản dùng lâu"</strong> hoặc chọn <strong>"+ Thêm" → "Chi phí / Tài sản"</strong>.</td></tr>`;
 
-    depTbody.querySelectorAll('[data-ae-damage]').forEach(btn => btn.addEventListener('click', (ev) => { ev.stopPropagation(); openAssetEventModal(btn.dataset.aeDamage, 'DAMAGE'); }));
-    depTbody.querySelectorAll('[data-ae-repair]').forEach(btn => btn.addEventListener('click', (ev) => { ev.stopPropagation(); openAssetEventModal(btn.dataset.aeRepair, 'REPAIR'); }));
+    depTbody.querySelectorAll('[data-ae-damage]').forEach(btn => btn.addEventListener('click', (ev) => { ev.stopPropagation(); openAssetEventModal(btn.dataset.aeDamage, 'REPAIR'); }));
     depTbody.querySelectorAll('[data-dep-row]').forEach(tr => tr.addEventListener('click', () => {
       const fa = depItems.find(x => x.id === tr.dataset.depRow);
       if (!fa) return;
+      const activeQty = Number(fa.active_quantity ?? fa.quantity ?? 1);
+      const monthsTotal = Number(fa.useful_life_months || (Number(fa.useful_life_years || 1) * 12));
+      const periodStr = fa.depreciation_start_ym && fa.depreciation_end_ym
+        ? `${fa.depreciation_start_ym} → ${fa.depreciation_end_ym}`
+        : `${fa.depreciation_start_year}–${fa.depreciation_end_year}`;
+      const dmgBtn = activeQty > 0 ? `<button type="button" class="btn btn-primary" id="cd-dmg">Báo hỏng</button>` : '';
       openCostDrawer(fa.item_name, [
-        ['Ngày mua', fa.expense_date],
+        ['Trạng thái', activeQty > 0 ? 'Đang dùng' : 'Đã thanh lý hết'],
+        ['Ngày đưa vào dùng', fa.expense_date],
         ['Phạm vi', getCatLabel(fa.target_scope, 'REVENUE').replace(/<[^>]+>/g, '')],
-        ['SL đang dùng / gốc', `${fmtNum(fa.active_quantity ?? fa.quantity ?? 1)} / ${fmtNum(fa.orig_quantity ?? fa.quantity ?? 1)}`],
-        ['Thời gian dùng', `${fa.useful_life_years} năm (${fa.depreciation_start_year}–${fa.depreciation_end_year})`],
+        ['SL đang dùng / gốc', `${fmtNum(activeQty)} / ${fmtNum(fa.orig_quantity ?? fa.quantity ?? 1)}`],
+        ['Thời gian khấu hao', `${monthsTotal} tháng (${periodStr})`],
         ['Nguyên giá', fmtVnd(fa.total_amount_vnd)],
-        ['Khấu hao / năm', fmtVnd(fa.annual_depreciation_vnd)],
+        ['Khấu hao / tháng', fmtVnd(fa.monthly_depreciation_vnd || 0)],
         ['Phân bổ kỳ này', fmtVnd(fa.allocated_season_vnd)],
         ['Đã khấu hao', fmtVnd(fa.accumulated_depreciation_vnd)],
         ['Giá trị còn lại', fmtVnd(fa.remaining_value_vnd)],
-      ], '', `<button type="button" class="btn btn-secondary" id="cd-dmg">Báo hỏng</button><button type="button" class="btn btn-secondary" id="cd-rep">Sửa chữa</button><button type="button" class="btn btn-secondary" id="cd-edit-dep">Sửa TS</button><button type="button" class="btn btn-danger" id="cd-del-dep">Xóa</button>`);
-      document.getElementById('cd-dmg')?.addEventListener('click', () => { closeCostDrawer(); openAssetEventModal(fa.id, 'DAMAGE'); });
-      document.getElementById('cd-rep')?.addEventListener('click', () => { closeCostDrawer(); openAssetEventModal(fa.id, 'REPAIR'); });
+      ], fa.source_issue_id ? `Tự động tạo từ phiếu xuất ${fa.source_issue_id}. Không tính trùng chi phí.` : '', `${dmgBtn}<button type="button" class="btn btn-secondary" id="cd-edit-dep">Sửa TS</button><button type="button" class="btn btn-danger" id="cd-del-dep">Xóa</button>`);
+      document.getElementById('cd-dmg')?.addEventListener('click', () => { closeCostDrawer(); openAssetEventModal(fa.id, 'REPAIR'); });
       document.getElementById('cd-edit-dep')?.addEventListener('click', () => { closeCostDrawer(); openEditExpenseModal(fa.id); });
       document.getElementById('cd-del-dep')?.addEventListener('click', async () => {
         if (!confirm('Xóa tài sản cố định này và lịch khấu hao đi kèm?')) return;
         const res = await apiCall(`/api/expenses/${fa.id}`, 'DELETE');
         closeCostDrawer(); showToast(res.message); await loadBootstrapData();
       });
+    }));
+  }
+
+  // Render mục riêng: Khấu hao sửa chữa máy móc thiết bị (v6.13.0)
+  const repPill = document.getElementById('repair-amort-total-pill');
+  const repTbody = document.getElementById('repair-amort-tbody');
+  const repItems = (dep.repair_items || []).filter(r => state.expenseScopeFilter === 'ALL' || r.target_scope === state.expenseScopeFilter);
+  if (repPill) repPill.textContent = `Phân bổ kỳ này: ${fmtVnd(dep.total_repair_cost_vnd || 0)}`;
+  if (repTbody) {
+    repTbody.innerHTML = repItems.map((r, idx) => `
+      <tr class="cost-row-clickable" data-rep-idx="${idx}">
+        <td><strong>${escapeHtml(r.asset_name)}</strong><span class="cell-sub-clean">${escapeHtml(r.repair_content || r.reason || 'Sửa chữa')}</span></td>
+        <td class="col-hide-sm">${escapeHtml(r.repair_date)}<span class="cell-sub-clean">${r.allocation_months} tháng (${escapeHtml(r.start_ym)} → ${escapeHtml(r.end_ym)})</span></td>
+        <td class="num-col col-hide-sm">${fmtVnd(r.allocated_season_vnd)}<span class="cell-sub-clean">${fmtVnd(r.monthly_amortization_vnd)}/tháng</span></td>
+        <td class="num-col"><strong>${fmtVnd(r.remaining_value_vnd)}</strong></td>
+      </tr>
+    `).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:16px;">Chưa có khoản khấu hao sửa chữa máy móc thiết bị nào.</td></tr>`;
+    repTbody.querySelectorAll('[data-rep-idx]').forEach(tr => tr.addEventListener('click', () => {
+      const r = repItems[Number(tr.dataset.repIdx)];
+      if (!r) return;
+      openCostDrawer(`Khấu hao sửa chữa — ${r.asset_name}`, [
+        ['Tài sản được sửa', r.asset_name],
+        ['Ngày hỏng / Ngày sửa', `${r.damage_date} / ${r.repair_date}`],
+        ['Nội dung sửa chữa', r.repair_content || '—'],
+        ['Lý do hỏng', r.reason || '—'],
+        ['Tổng chi phí sửa', fmtVnd(r.repair_cost_vnd)],
+        ['Số tháng phân bổ', `${r.allocation_months} tháng (${r.start_ym} → ${r.end_ym})`],
+        ['Mức phân bổ / tháng', fmtVnd(r.monthly_amortization_vnd)],
+        ['Phân bổ kỳ này', fmtVnd(r.allocated_season_vnd)],
+        ['Đã phân bổ lũy kế', fmtVnd(r.accumulated_amortized_vnd)],
+        ['Còn lại', fmtVnd(r.remaining_value_vnd)],
+      ], 'Tài sản gốc vẫn tiếp tục khấu hao bình thường song song với khoản sửa chữa này.');
     }));
   }
 
@@ -1143,11 +1186,11 @@ function renderCostTab() {
       const isDmg = ev.event_type === 'DAMAGE';
       const impact = isDmg
         ? (ev.loss_vnd > 0 ? `<span class="loss-text-clean">Lỗ ${fmtVnd(ev.loss_vnd)}</span>` : (ev.gain_vnd > 0 ? `<span class="primary-text-clean">TN khác +${fmtVnd(ev.gain_vnd)}</span>` : 'Hòa vốn'))
-        : `Chi sửa ${fmtVnd(ev.repair_cost_vnd)}`;
+        : `Sửa ${fmtVnd(ev.repair_cost_vnd)} (${ev.allocation_months || 1} th)`;
       return `<tr class="cost-row-clickable" data-ae-row="${escapeHtml(ev.id)}">
         <td style="white-space:nowrap;">${escapeHtml(ev.event_date)}</td>
-        <td><strong>${escapeHtml(ev.asset_name || ev.asset_expense_id)}</strong><span class="cell-sub-clean">${escapeHtml(ev.reason || '')}</span></td>
-        <td class="col-hide-sm"><span class="badge ${isDmg ? 'PEST_ALERT' : 'NEEDS_CARE'}">${isDmg ? 'Báo hỏng' : 'Sửa chữa'}</span></td>
+        <td><strong>${escapeHtml(ev.asset_name || ev.asset_expense_id)}</strong><span class="cell-sub-clean">${escapeHtml(ev.repair_content || ev.reason || '')}</span></td>
+        <td class="col-hide-sm"><span class="badge ${isDmg ? 'PEST_ALERT' : 'NEEDS_CARE'}">${isDmg ? 'Thanh lý' : 'Sửa dùng tiếp'}</span></td>
         <td class="num-col">${impact}</td>
       </tr>`;
     }).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:16px;">Chưa có sự kiện báo hỏng hay sửa chữa nào.</td></tr>`;
@@ -1156,9 +1199,9 @@ function renderCostTab() {
       if (!ev) return;
       const isDmg = ev.event_type === 'DAMAGE';
       const pairs = isDmg
-        ? [['Ngày hỏng', ev.event_date], ['Tài sản', ev.asset_name || ev.asset_expense_id], ['Số lượng hỏng', fmtNum(ev.quantity_damaged)], ['GTCL tại ngày hỏng', fmtVnd(ev.book_value_at_event_vnd)], ['Tiền thu hồi', fmtVnd(ev.recovery_amount_vnd)], [ev.loss_vnd > 0 ? 'Lỗ ghi chi phí' : 'Thu nhập khác', fmtVnd(ev.loss_vnd || ev.gain_vnd || 0)], ['Lý do', ev.reason || '—']]
-        : [['Ngày sửa', ev.event_date], ['Tài sản', ev.asset_name || ev.asset_expense_id], ['Chi phí sửa chữa', fmtVnd(ev.repair_cost_vnd)], ['Lý do', ev.reason || '—']];
-      openCostDrawer(isDmg ? 'Chi tiết báo hỏng' : 'Chi tiết sửa chữa', pairs, isDmg ? 'Ngừng trích khấu hao phần hỏng từ tháng sau tháng báo hỏng.' : 'Tiền sửa ghi chi phí tháng sửa; tài sản vẫn khấu hao bình thường.', `<button type="button" class="btn btn-danger" id="cd-del-ae">Xóa</button>`);
+        ? [['Ngày hỏng', ev.event_date], ['Tài sản', ev.asset_name || ev.asset_expense_id], ['Số lượng thanh lý', fmtNum(ev.quantity_damaged)], ['GTCL tại ngày hỏng', fmtVnd(ev.book_value_at_event_vnd)], ['Tiền thu hồi', fmtVnd(ev.recovery_amount_vnd)], [ev.loss_vnd > 0 ? 'Lỗ ghi chi phí' : 'Thu nhập khác', fmtVnd(ev.loss_vnd || ev.gain_vnd || 0)], ['Lý do', ev.reason || '—']]
+        : [['Ngày hỏng / sửa', `${ev.event_date} / ${ev.repair_date || ev.event_date}`], ['Tài sản', ev.asset_name || ev.asset_expense_id], ['Nội dung sửa', ev.repair_content || '—'], ['Tổng tiền sửa', fmtVnd(ev.repair_cost_vnd)], ['Phân bổ', `${ev.allocation_months || 1} tháng (${fmtVnd(ev.monthly_amortization_vnd || ev.repair_cost_vnd)}/tháng)`], ['Lý do', ev.reason || '—']];
+      openCostDrawer(isDmg ? 'Chi tiết thanh lý tài sản' : 'Chi tiết sửa chữa dùng tiếp', pairs, isDmg ? 'Ngừng trích khấu hao phần đã thanh lý từ tháng sau.' : 'Đã chuyển sang mục Khấu hao sửa chữa máy móc thiết bị; tài sản gốc vẫn khấu hao như cũ.', `<button type="button" class="btn btn-danger" id="cd-del-ae">Xóa</button>`);
       document.getElementById('cd-del-ae')?.addEventListener('click', async () => {
         if (!confirm('Chuyển sự kiện này vào Thùng rác?')) return;
         const res = await apiCall(`/api/asset-events/${encodeURIComponent(ev.id)}`, 'DELETE');
@@ -2863,9 +2906,30 @@ function bindUiEvents() {
     const p = parseMoney(document.getElementById('pur-unit-price')?.value);
     setMoneyValue(document.getElementById('pur-total'), q * p);
   }));
-  ['iss-item-select', 'iss-qty'].forEach(id => {
-    document.getElementById(id)?.addEventListener('change', updateIssueStockPreview);
+  ['iss-item-select', 'iss-qty', 'iss-item-type', 'iss-useful-life-months'].forEach(id => {
+    document.getElementById(id)?.addEventListener('change', () => {
+      if (id === 'iss-item-select') {
+        const val = document.getElementById('iss-item-select').value || '';
+        const [name, unit] = val.split('||');
+        const found = (state.data?.inventory_ledger?.items_stock || []).find(it => it.item_name === name && it.unit === unit);
+        const tSel = document.getElementById('iss-item-type');
+        if (found && tSel) tSel.value = found.item_type || 'CONSUMABLE';
+      }
+      updateIssueStockPreview();
+    });
     document.getElementById(id)?.addEventListener('input', updateIssueStockPreview);
+  });
+  document.querySelectorAll('[data-iss-months]').forEach(btn => btn.addEventListener('click', () => {
+    const inp = document.getElementById('iss-useful-life-months');
+    if (inp) inp.value = btn.dataset.issMonths;
+    updateIssueStockPreview();
+  }));
+  document.querySelectorAll('#ae-action-toggle [data-ae-choice]').forEach(btn => btn.addEventListener('click', () => {
+    setAssetEventChoice(btn.dataset.aeChoice);
+  }));
+  ['ae-repair-cost', 'ae-alloc-months'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', updateRepairPreview);
+    document.getElementById(id)?.addEventListener('change', updateRepairPreview);
   });
   document.getElementById('form-purchase')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -2873,6 +2937,7 @@ function bindUiEvents() {
       purchase_date: document.getElementById('pur-date').value,
       category: document.getElementById('pur-category').value || 'OTHER',
       item_name: document.getElementById('pur-item-name').value.trim(),
+      item_type: document.getElementById('pur-item-type')?.value || 'CONSUMABLE',
       quantity: Number(document.getElementById('pur-qty').value || 0),
       unit: document.getElementById('pur-unit').value || 'kg',
       unit_price_vnd: parseMoney(document.getElementById('pur-unit-price').value),
@@ -2890,6 +2955,7 @@ function bindUiEvents() {
     const val = document.getElementById('iss-item-select').value || '';
     const [itemName, itemUnit] = val.split('||');
     const tgt = (document.getElementById('iss-target').value || 'GENERAL|').split('|');
+    const itemType = document.getElementById('iss-item-type')?.value || 'CONSUMABLE';
     const payload = {
       issue_date: document.getElementById('iss-date').value,
       item_name: itemName || '',
@@ -2897,6 +2963,8 @@ function bindUiEvents() {
       quantity: Number(document.getElementById('iss-qty').value || 0),
       target_type: tgt[0] || 'GENERAL',
       target_ref: tgt[1] || '',
+      item_type: itemType,
+      useful_life_months: itemType === 'LONG_TERM_ASSET' ? Number(document.getElementById('iss-useful-life-months')?.value || 0) : 0,
       note: document.getElementById('iss-note').value.trim(),
     };
     const res = await apiCall('/api/inventory/issues', 'POST', payload);
@@ -2914,6 +2982,9 @@ function bindUiEvents() {
       quantity_damaged: evType === 'DAMAGE' ? Number(document.getElementById('ae-qty').value || 0) : 0,
       recovery_amount_vnd: evType === 'DAMAGE' ? parseMoney(document.getElementById('ae-recovery').value) : 0,
       repair_cost_vnd: evType === 'REPAIR' ? parseMoney(document.getElementById('ae-repair-cost').value) : 0,
+      allocation_months: evType === 'REPAIR' ? Math.max(1, Number(document.getElementById('ae-alloc-months')?.value || 1)) : 1,
+      repair_content: evType === 'REPAIR' ? (document.getElementById('ae-repair-content')?.value || '').trim() : '',
+      repair_date: evType === 'REPAIR' ? (document.getElementById('ae-repair-date')?.value || document.getElementById('ae-date').value) : '',
       reason: document.getElementById('ae-reason').value.trim(),
     };
     const res = await apiCall(`/api/assets/${encodeURIComponent(assetId)}/events`, 'POST', payload);
@@ -3237,7 +3308,7 @@ function renderInventoryLedgerTab() {
     ledgerTbody.innerHTML = rows.map((r, idx) => `
       <tr class="cost-row-clickable" data-led-idx="${idx}">
         <td style="white-space:nowrap;"><strong>${escapeHtml(r.period)}</strong><span class="cell-sub-clean">Đầu: ${fmtNum(r.opening_qty)} ${escapeHtml(r.unit)}</span></td>
-        <td><strong>${escapeHtml(r.item_name)}</strong></td>
+        <td><strong>${escapeHtml(r.item_name)}</strong>${r.item_type === 'LONG_TERM_ASSET' ? `<span class="cell-sub-clean" style="color:var(--tp-accent);">Tài sản dùng lâu</span>` : ''}</td>
         <td class="num-col col-hide-sm">${fmtNum(r.purchased_qty)} ${escapeHtml(r.unit)}<span class="cell-sub-clean">${fmtVnd(r.purchased_val_vnd)}</span></td>
         <td class="num-col">${fmtNum(r.issued_qty)} ${escapeHtml(r.unit)}<span class="cell-sub-clean">${fmtVnd(r.issued_val_vnd)}</span></td>
         <td class="num-col"><strong>${fmtNum(r.closing_qty)} ${escapeHtml(r.unit)}</strong><span class="cell-sub-clean">${fmtVnd(r.closing_val_vnd)}</span></td>
@@ -3263,7 +3334,7 @@ function renderInventoryLedgerTab() {
     purTbody.innerHTML = purs.map(p => `
       <tr class="cost-row-clickable" data-pur-row="${escapeHtml(p.id)}">
         <td style="white-space:nowrap;">${escapeHtml(p.purchase_date)}</td>
-        <td><strong>${escapeHtml(p.item_name)}</strong></td>
+        <td><strong>${escapeHtml(p.item_name)}</strong>${p.item_type === 'LONG_TERM_ASSET' ? `<span class="cell-sub-clean" style="color:var(--tp-accent);">Tài sản dùng lâu</span>` : ''}</td>
         <td class="num-col col-hide-sm">${fmtNum(p.quantity)} ${escapeHtml(p.unit)} × ${fmtVnd(p.unit_price_vnd)}</td>
         <td class="num-col"><strong>${fmtVnd(p.total_amount_vnd)}</strong></td>
       </tr>
@@ -3293,9 +3364,9 @@ function renderInventoryLedgerTab() {
     issTbody.innerHTML = isss.map(i => `
       <tr class="cost-row-clickable" data-iss-row="${escapeHtml(i.id)}">
         <td style="white-space:nowrap;">${escapeHtml(i.issue_date)}</td>
-        <td><strong>${escapeHtml(i.item_name)}</strong><span class="cell-sub-clean">${escapeHtml(i.target_label || 'Dùng chung')}</span></td>
+        <td><strong>${escapeHtml(i.item_name)}</strong><span class="cell-sub-clean">${escapeHtml(i.target_label || 'Dùng chung')}${i.item_type === 'LONG_TERM_ASSET' ? ` • TS ${i.useful_life_months || 0} tháng` : ''}</span></td>
         <td class="num-col col-hide-sm">${fmtNum(i.quantity)} ${escapeHtml(i.unit)} × ${fmtVnd(i.unit_cost_vnd || 0)}</td>
-        <td class="num-col"><strong>${fmtVnd(i.total_cost_vnd || 0)}</strong></td>
+        <td class="num-col"><strong>${i.item_type === 'LONG_TERM_ASSET' ? `TSCĐ ${fmtVnd(i.total_cost_vnd || 0)}` : fmtVnd(i.total_cost_vnd || 0)}</strong></td>
       </tr>
     `).join('') || `<tr><td colspan="4" style="text-align:center;color:var(--text-dim);padding:16px;">Chưa có phiếu xuất sử dụng nào.</td></tr>`;
     issTbody.querySelectorAll('[data-iss-row]').forEach(tr => tr.addEventListener('click', () => {
@@ -3333,6 +3404,8 @@ function openPurchaseModal() {
   }
   document.getElementById('pur-date').value = todayIn2027();
   document.getElementById('pur-item-name').value = '';
+  const ptEl = document.getElementById('pur-item-type');
+  if (ptEl) ptEl.value = 'CONSUMABLE';
   document.getElementById('pur-qty').value = '100';
   setMoneyValue(document.getElementById('pur-unit-price'), 15000);
   setMoneyValue(document.getElementById('pur-total'), 1500000);
@@ -3343,6 +3416,11 @@ function openPurchaseModal() {
 function updateIssueStockPreview() {
   const box = document.getElementById('iss-stock-preview');
   const sel = document.getElementById('iss-item-select');
+  const tSel = document.getElementById('iss-item-type');
+  const depWrap = document.getElementById('iss-dep-months-wrap');
+  const lifeM = Math.max(0, Number(document.getElementById('iss-useful-life-months')?.value || 0));
+  const isAsset = (tSel?.value || 'CONSUMABLE') === 'LONG_TERM_ASSET';
+  if (depWrap) depWrap.style.display = isAsset ? '' : 'none';
   if (!box || !sel) return;
   const val = sel.value || '';
   const [name, unit] = val.split('||');
@@ -3354,16 +3432,25 @@ function updateIssueStockPreview() {
     return;
   }
   const est = Math.round(q * (found.avg_unit_price_vnd || 0));
-  const warn = q > found.stock_qty ? ` <strong style="color:#f87171;">⚠️ Vượt tồn kho!</strong>` : '';
-  box.innerHTML = `Tồn hiện tại: <strong>${fmtNum(found.stock_qty)} ${escapeHtml(found.unit)}</strong> • Giá BQ: <strong>${fmtVnd(found.avg_unit_price_vnd)}/${escapeHtml(found.unit)}</strong> • Chi phí dự kiến: <strong style="color:#fbbf24;">${fmtVnd(est)}</strong>${warn}`;
+  const warn = q > found.stock_qty ? ` <strong style="color:var(--tp-danger);">Vượt tồn kho!</strong>` : '';
+  if (isAsset) {
+    const mDep = lifeM > 0 ? Math.round(est / lifeM) : 0;
+    box.innerHTML = `Tồn: <strong>${fmtNum(found.stock_qty)} ${escapeHtml(found.unit)}</strong> • Nguyên giá xuất: <strong>${fmtVnd(est)}</strong> → Khấu hao <strong>${lifeM} tháng</strong> (${fmtVnd(mDep)}/tháng, không tính trùng vào chi phí)${warn}`;
+  } else {
+    box.innerHTML = `Tồn: <strong>${fmtNum(found.stock_qty)} ${escapeHtml(found.unit)}</strong> • Giá BQ: <strong>${fmtVnd(found.avg_unit_price_vnd)}/${escapeHtml(found.unit)}</strong> • Chi phí tính ngay: <strong>${fmtVnd(est)}</strong>${warn}`;
+  }
 }
 
 function openIssueModal() {
   const sel = document.getElementById('iss-item-select');
   const items = (state.data?.inventory_ledger?.items_stock || []).filter(it => it.stock_qty > 0);
   if (sel) {
-    sel.innerHTML = items.map(it => `<option value="${escapeHtml(it.item_name)}||${escapeHtml(it.unit)}">${escapeHtml(it.item_name)} (Tồn: ${fmtNum(it.stock_qty)} ${escapeHtml(it.unit)})</option>`).join('') || `<option value="">-- Kho đang trống --</option>`;
+    sel.innerHTML = items.map(it => `<option value="${escapeHtml(it.item_name)}||${escapeHtml(it.unit)}">${escapeHtml(it.item_name)}${it.item_type === 'LONG_TERM_ASSET' ? ' [TS dùng lâu]' : ''} (Tồn: ${fmtNum(it.stock_qty)} ${escapeHtml(it.unit)})</option>`).join('') || `<option value="">-- Kho đang trống --</option>`;
   }
+  const tSel = document.getElementById('iss-item-type');
+  if (tSel && items.length) tSel.value = items[0].item_type || 'CONSUMABLE';
+  const mInp = document.getElementById('iss-useful-life-months');
+  if (mInp) mInp.value = '60';
   const tgt = document.getElementById('iss-target');
   if (tgt) {
     const revCats = state.data?.revenue_categories || [];
@@ -3396,21 +3483,44 @@ function openIssueModal() {
   openModal('modal-issue');
 }
 
-function openAssetEventModal(assetId, eventType) {
+function setAssetEventChoice(choice) {
+  const eff = choice === 'DAMAGE' ? 'DAMAGE' : 'REPAIR';
+  document.getElementById('ae-type').value = eff;
+  document.querySelectorAll('#ae-action-toggle [data-ae-choice]').forEach(b => b.classList.toggle('active', b.dataset.aeChoice === eff));
+  document.getElementById('ae-damage-fields').style.display = eff === 'DAMAGE' ? '' : 'none';
+  document.getElementById('ae-repair-fields').style.display = eff === 'REPAIR' ? '' : 'none';
+  updateRepairPreview();
+}
+
+function updateRepairPreview() {
+  const box = document.getElementById('ae-repair-preview');
+  if (!box) return;
+  const cost = parseMoney(document.getElementById('ae-repair-cost')?.value);
+  const months = Math.max(1, Number(document.getElementById('ae-alloc-months')?.value || 1));
+  const perMonth = Math.round(cost / months);
+  box.innerHTML = cost > 0
+    ? `Phân bổ riêng vào mục <strong>Khấu hao sửa chữa máy móc thiết bị</strong>: <strong>${fmtVnd(perMonth)}/tháng</strong> trong <strong>${months} tháng</strong>. Tài sản gốc vẫn khấu hao như cũ.`
+    : 'Mặc định phân bổ 1 tháng. Sau khi sửa xong, tài sản trở lại trạng thái Đang dùng.';
+}
+
+function openAssetEventModal(assetId, eventType = 'REPAIR') {
   const fa = (state.data?.depreciation_summary?.items || []).find(x => x.id === assetId);
   if (!fa) return;
   document.getElementById('ae-asset-id').value = assetId;
-  document.getElementById('ae-type').value = eventType;
   document.getElementById('ae-date').value = todayIn2027();
+  const rd = document.getElementById('ae-repair-date');
+  if (rd) rd.value = todayIn2027();
   document.getElementById('ae-reason').value = '';
-  const isDmg = eventType === 'DAMAGE';
-  document.getElementById('modal-asset-event-title').textContent = isDmg ? '⚠️ Báo Hỏng Tài Sản Cố Định' : '🔧 Sửa Chữa TSCĐ (Dùng Tiếp)';
-  document.getElementById('ae-damage-fields').style.display = isDmg ? '' : 'none';
-  document.getElementById('ae-repair-fields').style.display = isDmg ? 'none' : '';
+  const rc = document.getElementById('ae-repair-content');
+  if (rc) rc.value = '';
+  const am = document.getElementById('ae-alloc-months');
+  if (am) am.value = '1';
+  document.getElementById('modal-asset-event-title').textContent = `Báo hỏng — ${fa.item_name}`;
   document.getElementById('ae-asset-info').textContent = `${fa.item_name} • Đang dùng: ${fmtNum(fa.active_quantity ?? fa.quantity ?? 1)} / ${fmtNum(fa.orig_quantity ?? fa.quantity ?? 1)} • GTCL: ${fmtVnd(fa.remaining_value_vnd)}`;
   document.getElementById('ae-qty').value = '1';
   setMoneyValue(document.getElementById('ae-recovery'), 0);
   setMoneyValue(document.getElementById('ae-repair-cost'), 0);
+  setAssetEventChoice(eventType === 'DAMAGE' ? 'DAMAGE' : 'REPAIR');
   openModal('modal-asset-event');
 }
 

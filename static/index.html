@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=6.12.0" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=6.13.0" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -76,7 +76,7 @@
 
       <div class="sidebar-footer">
         <button class="version-pill-btn" id="btn-sidebar-version" title="Xem lịch sử phiên bản & bản sao lưu">
-          <span>🔖 <strong id="sidebar-version-label">v6.12.0</strong></span>
+          <span>🔖 <strong id="sidebar-version-label">v6.13.0</strong></span>
           <span id="sidebar-version-sub" style="font-size:10.5px;opacity:0.8;">Bản mới nhất</span>
         </button>
       </div>
@@ -457,6 +457,31 @@
                   <tbody id="depreciation-tbody"></tbody>
                 </table>
               </div>
+            </div>
+
+            <!-- Mục riêng: Khấu hao sửa chữa máy móc thiết bị (v6.13.0) -->
+            <div class="panel-card cost-panel-clean" id="repair-amort-card" style="margin-bottom:16px;">
+              <div class="section-header" style="flex-wrap:wrap;gap:8px;">
+                <div>
+                  <h2>Khấu hao sửa chữa máy móc thiết bị</h2>
+                  <p class="cost-desc">Các khoản sửa chữa tài sản được phân bổ riêng, gắn với tài sản được sửa. Tài sản gốc vẫn khấu hao như cũ.</p>
+                </div>
+                <span id="repair-amort-total-pill" class="cost-pill-primary">Phân bổ kỳ này: 0 ₫</span>
+              </div>
+              <div class="data-table-wrap">
+                <table class="data-table cost-table-clean">
+                  <thead>
+                    <tr>
+                      <th>Tài sản &amp; nội dung sửa</th>
+                      <th class="col-hide-sm">Ngày / Kỳ</th>
+                      <th class="num-col col-hide-sm">Phân bổ kỳ</th>
+                      <th class="num-col">Còn lại (₫)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="repair-amort-tbody"></tbody>
+                </table>
+              </div>
+              <p class="cost-row-hint">Bấm vào dòng để xem tổng tiền sửa, mức phân bổ mỗi tháng và thời gian còn lại.</p>
             </div>
 
             <div class="panel-card cost-panel-clean" style="margin-bottom:16px;">
@@ -1649,10 +1674,19 @@
               <select id="pur-category" class="form-control"></select>
             </div>
           </div>
-          <div class="form-group">
-            <label>Tên vật tư *</label>
-            <input type="text" id="pur-item-name" class="form-control" list="inventory-items-datalist" placeholder="VD: Thức ăn cá, Phân bón NPK, Thuốc trừ sâu..." required />
-            <datalist id="inventory-items-datalist"></datalist>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Tên vật tư *</label>
+              <input type="text" id="pur-item-name" class="form-control" list="inventory-items-datalist" placeholder="VD: Phân NPK, Máy bơm nước, Ống tưới..." required />
+              <datalist id="inventory-items-datalist"></datalist>
+            </div>
+            <div class="form-group">
+              <label>Loại vật tư *</label>
+              <select id="pur-item-type" class="form-control">
+                <option value="CONSUMABLE">Vật tư tiêu hao (phân, thuốc...)</option>
+                <option value="LONG_TERM_ASSET">Tài sản dùng lâu (máy bơm, máy phát cỏ, ống...)</option>
+              </select>
+            </div>
           </div>
           <div class="form-row" style="grid-template-columns:1fr 1fr 1.2fr;">
             <div class="form-group">
@@ -1708,7 +1742,26 @@
               <select id="iss-item-select" class="form-control" required></select>
             </div>
           </div>
-          <div id="iss-stock-preview" style="font-size:12px;color:var(--emerald-400);background:rgba(16,185,129,0.08);border:1px solid var(--border-subtle);border-radius:8px;padding:7px 10px;"></div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Loại vật tư *</label>
+              <select id="iss-item-type" class="form-control">
+                <option value="CONSUMABLE">Vật tư tiêu hao (tính ngay vào chi phí)</option>
+                <option value="LONG_TERM_ASSET">Tài sản dùng lâu (tự tạo TSCĐ, trích khấu hao)</option>
+              </select>
+            </div>
+            <div class="form-group" id="iss-dep-months-wrap" style="display:none;">
+              <label>Thời gian khấu hao (tháng) *</label>
+              <input type="number" step="1" min="1" id="iss-useful-life-months" class="form-control" value="60" placeholder="VD: 12, 24, 36, 60" />
+              <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary btn-sm" data-iss-months="12">12 th</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-iss-months="24">24 th</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-iss-months="36">36 th</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-iss-months="60">60 th</button>
+              </div>
+            </div>
+          </div>
+          <div id="iss-stock-preview" style="font-size:14px;color:var(--tp-accent);background:var(--tp-accent-soft);border:1px solid var(--tp-accent-border);border-radius:8px;padding:9px 12px;"></div>
           <div class="form-row">
             <div class="form-group">
               <label>Số lượng xuất *</label>
@@ -1740,52 +1793,77 @@
     </div>
   </div>
 
-  <!-- 8e. Modal Báo Hỏng / Sửa Chữa Tài Sản Cố Định -->
+  <!-- 8e. Modal Báo Hỏng (Chọn: Sửa để dùng tiếp HOẶC Thanh lý) -->
   <div class="modal-backdrop" id="modal-asset-event">
-    <div class="modal-card" style="max-width:520px;">
+    <div class="modal-card" style="max-width:560px;">
       <div class="modal-header">
-        <h3 id="modal-asset-event-title">⚠️ Báo Hỏng / Sửa Chữa Tài Sản Cố Định</h3>
+        <h3 id="modal-asset-event-title">Báo hỏng tài sản</h3>
         <button class="drawer-close" data-close-modal="modal-asset-event">✕</button>
       </div>
       <form id="form-asset-event">
         <input type="hidden" id="ae-asset-id" value="" />
-        <input type="hidden" id="ae-type" value="DAMAGE" />
+        <input type="hidden" id="ae-type" value="REPAIR" />
         <div class="modal-body">
-          <div id="ae-asset-info" style="font-size:12.5px;font-weight:700;color:var(--emerald-400);padding:7px 10px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid var(--border-subtle);"></div>
-          <div class="form-group">
-            <label>Ngày xảy ra *</label>
-            <div class="date-picker-wrap">
-              <input type="date" id="ae-date" class="form-control" required />
-              <button type="button" class="date-picker-btn" data-open-picker="ae-date">📅</button>
+          <div id="ae-asset-info" style="font-size:14px;font-weight:700;color:var(--tp-accent);padding:9px 12px;border-radius:8px;background:var(--tp-accent-soft);border:1px solid var(--tp-accent-border);"></div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Ngày hỏng *</label>
+              <div class="date-picker-wrap">
+                <input type="date" id="ae-date" class="form-control" required />
+                <button type="button" class="date-picker-btn" data-open-picker="ae-date">📅</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Số lượng hỏng *</label>
+              <input type="number" step="0.01" min="0.01" id="ae-qty" class="form-control" value="1" required />
             </div>
           </div>
-          <div id="ae-damage-fields">
+          <div class="form-group">
+            <label>Lý do hỏng *</label>
+            <input type="text" id="ae-reason" class="form-control" placeholder="VD: Cháy mô tơ, rách phớt, bể do mưa bão..." required />
+          </div>
+
+          <div class="form-group">
+            <label>Chọn cách xử lý *</label>
+            <div class="cost-segmented" style="width:100%;" id="ae-action-toggle">
+              <button type="button" class="active" style="flex:1;" data-ae-choice="REPAIR">a) Sửa để dùng tiếp</button>
+              <button type="button" style="flex:1;" data-ae-choice="DAMAGE">b) Thanh lý</button>
+            </div>
+          </div>
+
+          <div id="ae-repair-fields">
             <div class="form-row">
               <div class="form-group">
-                <label>Số lượng hỏng *</label>
-                <input type="number" step="0.01" min="0.01" id="ae-qty" class="form-control" value="1" />
+                <label>Ngày sửa *</label>
+                <div class="date-picker-wrap">
+                  <input type="date" id="ae-repair-date" class="form-control" />
+                  <button type="button" class="date-picker-btn" data-open-picker="ae-repair-date">📅</button>
+                </div>
               </div>
               <div class="form-group">
-                <label>Tiền thanh lý / bồi thường (VNĐ)</label>
-                <input type="text" inputmode="numeric" data-money-input="1" id="ae-recovery" class="form-control" value="0" />
+                <label>Số tháng phân bổ *</label>
+                <input type="number" step="1" min="1" id="ae-alloc-months" class="form-control" value="1" />
               </div>
             </div>
-            <div style="font-size:11.5px;color:var(--text-dim);margin-top:4px;">
-              • GTCL = Nguyên giá − Khấu hao đã trích. Lỗ = GTCL − Tiền thu hồi (tính 1 lần vào chi phí tháng hỏng). Nếu thu hồi &gt; GTCL → ghi vào <strong>Thu nhập khác</strong>. Ngừng trích khấu hao phần hỏng từ <strong>tháng sau</strong>.
-            </div>
-          </div>
-          <div id="ae-repair-fields" style="display:none;">
             <div class="form-group">
-              <label>Chi phí sửa chữa (VNĐ) *</label>
+              <label>Nội dung sửa chữa *</label>
+              <input type="text" id="ae-repair-content" class="form-control" placeholder="VD: Quấn lại mô tơ, thay phớt bơm..." />
+            </div>
+            <div class="form-group">
+              <label>Số tiền sửa chữa (VNĐ) *</label>
               <input type="text" inputmode="numeric" data-money-input="1" id="ae-repair-cost" class="form-control" value="0" />
             </div>
-            <div style="font-size:11.5px;color:var(--text-dim);margin-top:4px;">
-              • Tiền sửa chữa ghi thẳng vào chi phí của tháng sửa. <strong>Tài sản vẫn tiếp tục khấu hao như cũ.</strong>
-            </div>
+            <div id="ae-repair-preview" style="font-size:14px;color:var(--text-dim);margin-top:4px;"></div>
           </div>
-          <div class="form-group">
-            <label>Lý do / Mô tả</label>
-            <input type="text" id="ae-reason" class="form-control" placeholder="VD: Bể do mưa bão, cháy mô tơ, thay phớt máy bơm..." required />
+
+          <div id="ae-damage-fields" style="display:none;">
+            <div class="form-group">
+              <label>Tiền thu hồi / bán thanh lý (VNĐ)</label>
+              <input type="text" inputmode="numeric" data-money-input="1" id="ae-recovery" class="form-control" value="0" />
+            </div>
+            <div id="ae-damage-preview" style="font-size:14px;color:var(--text-dim);margin-top:4px;">
+              Giá trị còn lại trừ tiền thu hồi tính vào chi phí tháng đó (nếu thu hồi &gt; GTCL thì ghi vào thu nhập khác). Ngừng trích khấu hao phần đã thanh lý từ tháng sau.
+            </div>
           </div>
         </div>
         <div class="modal-footer">
@@ -1996,6 +2074,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=6.12.0"></script>
+  <script type="module" src="/static/js/app.js?v=6.13.0"></script>
 </body>
 </html>
