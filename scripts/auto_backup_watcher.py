@@ -85,6 +85,9 @@ def get_cloud_fingerprint(url: str, token: str) -> str:
             ("SELECT COUNT(*) AS c FROM snapshots", ()),
             ("SELECT COUNT(*) AS c FROM custom_trees", ()),
             ("SELECT COUNT(*) AS c FROM categories", ()),
+            ("SELECT COUNT(*) AS c, COALESCE(MAX(updated_at), '') AS u FROM material_purchases", ()),
+            ("SELECT COUNT(*) AS c, COALESCE(MAX(updated_at), '') AS u FROM material_issues", ()),
+            ("SELECT COUNT(*) AS c FROM asset_events", ()),
         ])
         parts = []
         for r in results:

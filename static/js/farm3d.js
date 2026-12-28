@@ -597,11 +597,13 @@ export class Farm3DEngine {
 
     if (infra.pond_1) {
       const c = infra.pond_1.center;
-      this.createInfraLabel(`💧 Ao 1 (ngang) • ${infra.pond_1.water_level_percent}%`, new THREE.Vector3(c.x - 10.5, this.getTerrainHeight(c.x, c.z) + 3.2, c.z + 2.0));
+      const dim1 = infra.pond_1.area_m2 ? `${infra.pond_1.real_width_m}×${infra.pond_1.real_length_m}m = ${infra.pond_1.area_m2} m²` : `${infra.pond_1.water_level_percent}%`;
+      this.createInfraLabel(`💧 Ao 1 (${dim1})`, new THREE.Vector3(c.x - 10.5, this.getTerrainHeight(c.x, c.z) + 3.2, c.z + 2.0));
     }
     if (infra.pond_2) {
       const c = infra.pond_2.center;
-      this.createInfraLabel(`💧 Ao 2 (dọc) • ${infra.pond_2.water_level_percent}%`, new THREE.Vector3(c.x - 1.5, this.getTerrainHeight(c.x, c.z) + 5.6, c.z - 11.2));
+      const dim2 = infra.pond_2.area_m2 ? `${infra.pond_2.real_width_m}×${infra.pond_2.real_length_m}m = ${infra.pond_2.area_m2} m²` : `${infra.pond_2.water_level_percent}%`;
+      this.createInfraLabel(`💧 Ao 2 (${dim2})`, new THREE.Vector3(c.x - 1.5, this.getTerrainHeight(c.x, c.z) + 5.6, c.z - 11.2));
     }
     if (infra.warehouse) {
       const c = infra.warehouse.center;

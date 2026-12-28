@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=6.10.2" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=6.11.0" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -76,7 +76,7 @@
 
       <div class="sidebar-footer">
         <button class="version-pill-btn" id="btn-sidebar-version" title="Xem lịch sử phiên bản & bản sao lưu">
-          <span>🔖 <strong id="sidebar-version-label">v6.10.2</strong></span>
+          <span>🔖 <strong id="sidebar-version-label">v6.11.0</strong></span>
           <span id="sidebar-version-sub" style="font-size:10.5px;opacity:0.8;">Bản mới nhất</span>
         </button>
       </div>
@@ -161,6 +161,7 @@
             <div class="kpi-header"><span>Diện Tích &amp; Tổng Cây</span><span>🌳</span></div>
             <div class="kpi-value" id="kpi-area-trees">2.87 ha</div>
             <div class="kpi-sub" id="kpi-trees-sub">Đang tải số cây theo hàng...</div>
+            <div id="kpi-pond-area-badge" style="font-size:11px;color:#38bdf8;font-weight:700;margin-top:3px;">💧 Ao 1: 7×12m = 84 m² • Ao 2: 5×15m = 75 m² • Tổng: 159 m²</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-header"><span>Doanh Thu Mùa Vụ</span><span>💰</span></div>
@@ -309,7 +310,9 @@
               <p style="font-size:12.5px;color:var(--text-dim);">Tách bạch chi phí mua phân bón, thuốc, nhân công riêng cho <strong>Cà phê, Hồ tiêu, Sầu riêng</strong> hoặc <strong>dùng chung toàn trang trại</strong> (ống nước, điện bơm, thiết bị...).</p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-primary" id="btn-open-expense-modal">➕ Nhập chi phí mua vào</button>
+              <button class="btn btn-primary" id="btn-open-purchase-modal" title="Chỉ tăng tồn kho, CHƯA tính vào chi phí Lãi/Lỗ">📥 + Mua vào (Nhập kho)</button>
+              <button class="btn btn-amber" id="btn-open-issue-modal" title="Xuất vật tư dùng cho Ao/Hạng mục — tính vào chi phí theo bình quân gia quyền">📤 + Xuất sử dụng</button>
+              <button class="btn btn-secondary btn-sm" id="btn-open-expense-modal" title="Chi phí dùng ngay (nhân công, điện...) hoặc Tài sản cố định khấu hao">➕ CP dùng ngay / TSCĐ</button>
               <button class="btn btn-secondary btn-sm" id="btn-export-expenses-csv" title="Xuất Excel / CSV (UTF-8 tiếng Việt)">⬇ Excel/CSV</button>
               <button class="btn btn-secondary btn-sm" id="btn-tab-add-care">+ Ghi nhật ký</button>
               <button class="btn btn-secondary btn-sm" id="btn-add-supply">+ Thêm vật tư</button>
@@ -321,14 +324,89 @@
 
           <!-- Sub-tabs inside Chi phí -->
           <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
-            <button class="hud-btn active" data-cost-subtab="sub-expenses" id="subtab-btn-expenses">💰 Danh sách Chi phí mua vào</button>
+            <button class="hud-btn active" data-cost-subtab="sub-ledger" id="subtab-btn-ledger">📊 Mua vào • Xuất dùng • Tồn kho</button>
+            <button class="hud-btn" data-cost-subtab="sub-expenses" id="subtab-btn-expenses">💰 Chi phí trực tiếp &amp; Khấu hao TSCĐ</button>
             <button class="hud-btn" data-cost-subtab="sub-carelogs" id="subtab-btn-carelogs">📋 Nhật ký canh tác</button>
             <button class="hud-btn" data-cost-subtab="sub-supplies" id="subtab-btn-supplies">📦 Kho vật tư nông nghiệp <span class="nav-badge danger" id="badge-subtab-low-stock" style="display:none;margin-left:5px;"></span></button>
             <button class="hud-btn" data-cost-subtab="sub-estimate" id="subtab-btn-estimate">🧮 Dự trù vật tư</button>
           </div>
 
-          <!-- Sub-tab 1: Chi phí mua vào -->
-          <div id="sub-expenses">
+          <!-- Sub-tab 0: Mua vào / Xuất sử dụng / Sổ Nhập - Xuất - Tồn (v6.11.0) -->
+          <div id="sub-ledger">
+            <div class="panel-card" style="margin-bottom:14px;border-color:rgba(16,185,129,0.4);">
+              <div class="section-header" style="flex-wrap:wrap;gap:8px;">
+                <div>
+                  <h2>📊 Sổ Nhập – Xuất – Tồn (Bình Quân Gia Quyền)</h2>
+                  <p style="font-size:12px;color:var(--text-dim);">Mua vào chỉ tăng tồn kho. <strong>Chỉ phần Xuất sử dụng mới tính vào chi phí Lãi/Lỗ.</strong> Tồn cuối tự động chuyển sang tồn đầu tháng sau / năm sau.</p>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                  <button type="button" class="hud-btn active" id="btn-ledger-month">Theo tháng</button>
+                  <button type="button" class="hud-btn" id="btn-ledger-year">Theo năm</button>
+                  <span id="ledger-total-stock-pill" class="badge HEALTHY" style="font-size:12px;padding:5px 11px;">Tồn kho: 0 ₫</span>
+                </div>
+              </div>
+              <div class="data-table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Kỳ</th>
+                      <th>Vật tư</th>
+                      <th>ĐVT</th>
+                      <th>Tồn đầu (SL / GT)</th>
+                      <th>Mua vào (SL / GT)</th>
+                      <th>Xuất dùng (SL / GT)</th>
+                      <th>Tồn cuối (SL / GT)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ledger-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="grid-2" style="margin-bottom:14px;">
+              <div class="panel-card">
+                <div class="section-header" style="flex-wrap:wrap;gap:8px;">
+                  <h2>📥 Phiếu Mua Vào (Tăng Tồn Kho)</h2>
+                </div>
+                <div class="data-table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Ngày</th>
+                        <th>Vật tư</th>
+                        <th>SL × Đơn giá</th>
+                        <th>Thành tiền</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody id="purchases-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="panel-card">
+                <div class="section-header" style="flex-wrap:wrap;gap:8px;">
+                  <h2>📤 Phiếu Xuất Sử Dụng (Tính Chi Phí)</h2>
+                </div>
+                <div class="data-table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Ngày</th>
+                        <th>Vật tư • Dùng cho</th>
+                        <th>SL × ĐG BQ</th>
+                        <th>Chi phí</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody id="issues-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-tab 1: Chi phí trực tiếp & Khấu hao TSCĐ -->
+          <div id="sub-expenses" style="display:none;">
             <div class="panel-card" style="margin-bottom:14px;">
               <div class="section-header">
                 <h2>Bảng Chi Phí Mua Vào &amp; Đầu Tư (Vụ <span id="cost-season-label">2027</span>)</h2>
@@ -370,10 +448,11 @@
                     <tr>
                       <th>Tài sản / Vật tư cố định</th>
                       <th>Phạm vi</th>
+                      <th>SL (Dùng/Gốc)</th>
                       <th>Thời gian dùng</th>
                       <th>Nguyên giá (₫)</th>
                       <th>Khấu hao / năm</th>
-                      <th>Phân bổ vụ này</th>
+                      <th>Phân bổ kỳ này</th>
                       <th>Đã khấu hao</th>
                       <th>Giá trị còn lại</th>
                       <th></th>
@@ -381,6 +460,25 @@
                   </thead>
                   <tbody id="depreciation-tbody"></tbody>
                 </table>
+              </div>
+              <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);">
+                <div style="font-size:12.5px;font-weight:700;margin-bottom:6px;">📋 Lịch Sử Báo Hỏng &amp; Sửa Chữa TSCĐ</div>
+                <div class="data-table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Ngày</th>
+                        <th>Tài sản</th>
+                        <th>Loại</th>
+                        <th>Chi tiết (SL / Lý do)</th>
+                        <th>GTCL / Tiền thu hồi</th>
+                        <th>Lỗ / Chi phí / TN khác</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody id="asset-events-tbody"></tbody>
+                  </table>
+                </div>
               </div>
             </div>
           </div>
@@ -1561,6 +1659,179 @@
     </div>
   </div>
 
+  <!-- 8c. Modal Phiếu Mua Vào (Nhập Kho — Chưa Tính Chi Phí) -->
+  <div class="modal-backdrop" id="modal-purchase">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-purchase-title">📥 Phiếu Mua Vào (Nhập Kho Vật Tư)</h3>
+        <button class="drawer-close" data-close-modal="modal-purchase">✕</button>
+      </div>
+      <form id="form-purchase">
+        <input type="hidden" id="edit-purchase-id" value="" />
+        <div class="modal-body">
+          <div style="font-size:12px;color:#38bdf8;background:rgba(56,189,248,0.09);border:1px solid rgba(56,189,248,0.3);border-radius:8px;padding:7px 10px;">
+            ℹ️ Phiếu mua vào <strong>chỉ làm tăng tồn kho</strong>, <strong>CHƯA tính vào chi phí</strong> khi tính Lãi/Lỗ. Khi nào dùng mới lập <strong>Phiếu xuất sử dụng</strong>.
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Ngày mua *</label>
+              <div class="date-picker-wrap">
+                <input type="date" id="pur-date" class="form-control" required />
+                <button type="button" class="date-picker-btn" data-open-picker="pur-date">📅</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Danh mục</label>
+              <select id="pur-category" class="form-control"></select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Tên vật tư *</label>
+            <input type="text" id="pur-item-name" class="form-control" list="inventory-items-datalist" placeholder="VD: Thức ăn cá, Phân bón NPK, Thuốc trừ sâu..." required />
+            <datalist id="inventory-items-datalist"></datalist>
+          </div>
+          <div class="form-row" style="grid-template-columns:1fr 1fr 1.2fr;">
+            <div class="form-group">
+              <label>Số lượng *</label>
+              <input type="number" step="0.01" min="0.01" id="pur-qty" class="form-control" value="100" required />
+            </div>
+            <div class="form-group">
+              <label>Đơn vị tính *</label>
+              <select id="pur-unit" class="form-control"></select>
+            </div>
+            <div class="form-group">
+              <label>Đơn giá (VNĐ) *</label>
+              <input type="text" inputmode="numeric" data-money-input="1" id="pur-unit-price" class="form-control" value="15.000" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Thành tiền (VNĐ — tự tính)</label>
+            <input type="text" inputmode="numeric" data-money-input="1" id="pur-total" class="form-control" value="1.500.000" />
+          </div>
+          <div class="form-group">
+            <label>Ghi chú / Nhà cung cấp</label>
+            <input type="text" id="pur-note" class="form-control" placeholder="Tùy chọn..." />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-purchase">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-purchase">Lưu Phiếu Nhập Kho</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 8d. Modal Phiếu Xuất Sử Dụng (Tính Chi Phí Bình Quân Gia Quyền) -->
+  <div class="modal-backdrop" id="modal-issue">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-issue-title">📤 Phiếu Xuất Sử Dụng (Tính Chi Phí)</h3>
+        <button class="drawer-close" data-close-modal="modal-issue">✕</button>
+      </div>
+      <form id="form-issue">
+        <input type="hidden" id="edit-issue-id" value="" />
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Ngày xuất *</label>
+              <div class="date-picker-wrap">
+                <input type="date" id="iss-date" class="form-control" required />
+                <button type="button" class="date-picker-btn" data-open-picker="iss-date">📅</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Chọn vật tư trong kho *</label>
+              <select id="iss-item-select" class="form-control" required></select>
+            </div>
+          </div>
+          <div id="iss-stock-preview" style="font-size:12px;color:var(--emerald-400);background:rgba(16,185,129,0.08);border:1px solid var(--border-subtle);border-radius:8px;padding:7px 10px;"></div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Số lượng xuất *</label>
+              <input type="number" step="0.01" min="0.01" id="iss-qty" class="form-control" value="1" required />
+            </div>
+            <div class="form-group">
+              <label>Dùng cho Ao / Hạng mục *</label>
+              <select id="iss-target" class="form-control" required>
+                <option value="POND_1|">💧 Ao 1 (7×12m = 84 m²)</option>
+                <option value="POND_2|">💧 Ao 2 (5×15m = 75 m²)</option>
+                <option value="CROP|COFFEE">☕ Cà phê</option>
+                <option value="CROP|PEPPER">🌶️ Hồ tiêu</option>
+                <option value="CROP|DURIAN">🌳 Sầu riêng</option>
+                <option value="CROP|FRUIT_OTHER">🍊 Cam / Ổi / Khác</option>
+                <option value="GENERAL|">🌐 Hạng mục chung toàn trang trại</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Ghi chú</label>
+            <input type="text" id="iss-note" class="form-control" placeholder="VD: Cho cá ăn đợt sáng, bón phân đợt 1..." />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-issue">Hủy</button>
+          <button type="submit" class="btn btn-amber" id="btn-submit-issue">Lưu Phiếu Xuất Dùng</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 8e. Modal Báo Hỏng / Sửa Chữa Tài Sản Cố Định -->
+  <div class="modal-backdrop" id="modal-asset-event">
+    <div class="modal-card" style="max-width:520px;">
+      <div class="modal-header">
+        <h3 id="modal-asset-event-title">⚠️ Báo Hỏng / Sửa Chữa Tài Sản Cố Định</h3>
+        <button class="drawer-close" data-close-modal="modal-asset-event">✕</button>
+      </div>
+      <form id="form-asset-event">
+        <input type="hidden" id="ae-asset-id" value="" />
+        <input type="hidden" id="ae-type" value="DAMAGE" />
+        <div class="modal-body">
+          <div id="ae-asset-info" style="font-size:12.5px;font-weight:700;color:var(--emerald-400);padding:7px 10px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid var(--border-subtle);"></div>
+          <div class="form-group">
+            <label>Ngày xảy ra *</label>
+            <div class="date-picker-wrap">
+              <input type="date" id="ae-date" class="form-control" required />
+              <button type="button" class="date-picker-btn" data-open-picker="ae-date">📅</button>
+            </div>
+          </div>
+          <div id="ae-damage-fields">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Số lượng hỏng *</label>
+                <input type="number" step="0.01" min="0.01" id="ae-qty" class="form-control" value="1" />
+              </div>
+              <div class="form-group">
+                <label>Tiền thanh lý / bồi thường (VNĐ)</label>
+                <input type="text" inputmode="numeric" data-money-input="1" id="ae-recovery" class="form-control" value="0" />
+              </div>
+            </div>
+            <div style="font-size:11.5px;color:var(--text-dim);margin-top:4px;">
+              • GTCL = Nguyên giá − Khấu hao đã trích. Lỗ = GTCL − Tiền thu hồi (tính 1 lần vào chi phí tháng hỏng). Nếu thu hồi &gt; GTCL → ghi vào <strong>Thu nhập khác</strong>. Ngừng trích khấu hao phần hỏng từ <strong>tháng sau</strong>.
+            </div>
+          </div>
+          <div id="ae-repair-fields" style="display:none;">
+            <div class="form-group">
+              <label>Chi phí sửa chữa (VNĐ) *</label>
+              <input type="text" inputmode="numeric" data-money-input="1" id="ae-repair-cost" class="form-control" value="0" />
+            </div>
+            <div style="font-size:11.5px;color:var(--text-dim);margin-top:4px;">
+              • Tiền sửa chữa ghi thẳng vào chi phí của tháng sửa. <strong>Tài sản vẫn tiếp tục khấu hao như cũ.</strong>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Lý do / Mô tả</label>
+            <input type="text" id="ae-reason" class="form-control" placeholder="VD: Bể do mưa bão, cháy mô tơ, thay phớt máy bơm..." required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="modal-asset-event">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-asset-event">Lưu Ghi Nhận</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 8. Modal Backup -->
   <div class="modal-backdrop" id="modal-backup">
     <div class="modal-card">
@@ -1721,6 +1992,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=6.10.2"></script>
+  <script type="module" src="/static/js/app.js?v=6.11.0"></script>
 </body>
 </html>

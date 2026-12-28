@@ -4,6 +4,21 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.11.0] - 2026-12-28 (`2027_01`)
+### Diện Tích Ao Thực Tế (159 m²), Tách Mua Vào ↔ Xuất Sử Dụng (Bình Quân Gia Quyền) & Báo Hỏng / Sửa Chữa TSCĐ
+- **Diện tích ao thực tế ([seed_data.py](seed_data.py), [farm3d.js](static/js/farm3d.js), [index.html](static/index.html)):** **`Ao 1`: `7 m × 12 m = 84 m²`**, **`Ao 2`: `5 m × 15 m = 75 m²`**, **Tổng: `159 m²`** (hiển thị trên nhãn 3D/2.5D, thẻ KPI 1 và danh sách chọn Ao khi xuất vật tư).
+- **Tách Mua vào ↔ Xuất sử dụng ([accounting_engine.py](accounting_engine.py), [app.py](app.py), [app.js](static/js/app.js)):**
+  - 2 bảng mới `material_purchases` (chỉ tăng tồn kho, chưa tính chi phí) & `material_issues` (tính chi phí theo **đơn giá bình quân gia quyền**, chặn xuất vượt tồn tại ngày xuất `HTTP 400`).
+  - Sổ **Nhập – Xuất – Tồn** theo **tháng** & **năm** cho từng vật tư (`Tồn đầu | Mua vào | Xuất dùng | Tồn cuối` — cả Số lượng & Giá trị), tự động chuyển tồn cuối sang tồn đầu tháng sau/năm sau.
+  - Chuyển đổi **Phương án B** không phá dữ liệu: **giữ nguyên `2` bản ghi `expenses` cũ** (`migrated_to_inventory = 1`, không tính trùng), đưa `thuốc trừ sâu` (`100 chai = 20.000.000 ₫`) & `phân bón` (`1.000 kg = 10.000.000 ₫`) vào tồn kho (`30.000.000 ₫`).
+- **Khấu hao TSCĐ: Báo hỏng & Sửa chữa dùng tiếp ([accounting_engine.py](accounting_engine.py), [app.py](app.py)):**
+  - Bảng mới `asset_events` (`DAMAGE` / `REPAIR`), cột `SL (Dùng/Gốc)` và bảng **Lịch Sử Báo Hỏng & Sửa Chữa TSCĐ**.
+  - **Báo hỏng:** GTCL = Nguyên giá − Khấu hao đã trích; nếu `Thu hồi < GTCL` → Lỗ 1 lần vào chi phí tháng hỏng; nếu `Thu hồi > GTCL` → ghi vào **`Thu nhập khác`**; **ngừng trích khấu hao phần hỏng từ tháng sau**, phần còn lại tiếp tục khấu hao bình thường.
+  - **Sửa chữa dùng tiếp:** ghi tiền sửa vào chi phí tháng sửa, vẫn khấu hao như cũ.
+- **Kiểm thử:** `tests/test_core.py` đạt **`12/12 PASS` (`3,98s`)** — gồm kiểm chứng chính xác ví dụ **`100 kg × 15.000 ₫/kg → xuất 60 kg → CP 900.000 ₫, tồn 40 kg (600.000 ₫) chuyển sang T2 & 2028`**; `self_audit.py` đạt **`100,0/100`**.
+
+---
+
 ## [v6.10.2] - 2026-12-25 (`2027_01`)
 ### Đóng Toàn Bộ Hạng Mục Kỹ Thuật Sau Kiểm Tra Trước Phát Hành (Pre-Release Gate)
 - **Quét lỗ hổng thư viện (`R-01`):** Chạy **`pip-audit -r requirements.txt`** → **`No known vulnerabilities found`**.

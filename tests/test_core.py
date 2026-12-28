@@ -262,6 +262,160 @@ class TestFarmSecurityAndIntegrity(unittest.TestCase):
         # Cleanup
         self.client.delete(f"/api/expenses/{eid}")
 
+    def test_10_pond_areas_and_inventory_example_100_60_40(self):
+        self._login("202768", {"X-Forwarded-For": "203.0.113.100"})
+        # 1. Diện tích ao: Ao 1 = 84 m2, Ao 2 = 75 m2, tổng = 159 m2
+        bs0 = self.client.get("/api/bootstrap?season=2027&month=ALL").json()
+        pa = bs0["pond_areas"]
+        self.assertEqual(pa["pond_1"]["area_m2"], 84.0)
+        self.assertEqual(pa["pond_2"]["area_m2"], 75.0)
+        self.assertEqual(pa["total_m2"], 159.0)
+
+        # 2. VÍ DỤ BẮT BUỘC: Mua 100 kg thức ăn × 15.000 đ/kg -> chưa tính chi phí
+        p1 = self.client.post("/api/inventory/purchases", json={
+            "purchase_date": "2027-01-05", "item_name": "Thức ăn cá", "unit": "kg",
+            "quantity": 100, "unit_price_vnd": 15000, "category": "OTHER",
+        })
+        self.assertEqual(p1.status_code, 200)
+        self.assertEqual(p1.json()["total_amount_vnd"], 1500000.0)
+        bs_after_buy = self.client.get("/api/bootstrap?season=2027&month=2027-01").json()
+        self.assertEqual(bs_after_buy["pnl_summary"]["issued_material_cost_vnd"], 0.0)
+        self.assertEqual(bs_after_buy["pnl_summary"]["ending_inventory_value_vnd"], 1500000.0)
+
+        # 3. Xuất dùng 60 kg cho Ao 1 -> chi phí = 900.000 đ, tồn = 40 kg (600.000 đ)
+        i1 = self.client.post("/api/inventory/issues", json={
+            "issue_date": "2027-01-20", "item_name": "Thức ăn cá", "unit": "kg",
+            "quantity": 60, "target_type": "POND_1",
+        })
+        self.assertEqual(i1.status_code, 200)
+        self.assertEqual(i1.json()["total_cost_vnd"], 900000.0)
+        self.assertEqual(i1.json()["qty_after"], 40.0)
+        self.assertEqual(i1.json()["val_after_vnd"], 600000.0)
+
+        # 4. Kiểm tra P&L tháng 2027-01 -> chi phí 900.000 đ, tồn cuối 600.000 đ
+        bs_jan = self.client.get("/api/bootstrap?season=2027&month=2027-01").json()
+        self.assertEqual(bs_jan["pnl_summary"]["issued_material_cost_vnd"], 900000.0)
+        self.assertEqual(bs_jan["pnl_summary"]["total_all_cost_vnd"], 900000.0)
+
+        # 5. Chặn xuất vượt tồn tại ngày xuất (50 > 40) & chặn xóa phiếu mua đã xuất dùng
+        over = self.client.post("/api/inventory/issues", json={
+            "issue_date": "2027-01-25", "item_name": "Thức ăn cá", "unit": "kg",
+            "quantity": 50, "target_type": "POND_1",
+        })
+        self.assertEqual(over.status_code, 400)
+        self.assertEqual(self.client.delete(f"/api/inventory/purchases/{p1.json()['id']}").status_code, 400)
+
+        # 6. Tự động chuyển 40 kg (600.000 đ) sang tồn đầu tháng sau (2027-02) và năm sau (2028)
+        p2 = self.client.post("/api/inventory/purchases", json={
+            "purchase_date": "2028-02-01", "item_name": "Thức ăn cá", "unit": "kg",
+            "quantity": 60, "unit_price_vnd": 25000, "category": "OTHER",
+        })
+        self.assertEqual(p2.status_code, 200)
+        led_m = self.client.get("/api/inventory/ledger?period=MONTH&season=2027").json()["rows"]
+        jan = next(r for r in led_m if r["period"] == "2027-01" and r["item_name"] == "Thức ăn cá")
+        feb = next(r for r in led_m if r["period"] == "2027-02" and r["item_name"] == "Thức ăn cá")
+        self.assertEqual((jan["closing_qty"], jan["closing_val_vnd"]), (40.0, 600000.0))
+        self.assertEqual((feb["opening_qty"], feb["opening_val_vnd"]), (40.0, 600000.0))
+        led_y = self.client.get("/api/inventory/ledger?period=YEAR&season=2028").json()["rows"]
+        y28 = next(r for r in led_y if r["period"] == "2028" and r["item_name"] == "Thức ăn cá")
+        self.assertEqual((y28["opening_qty"], y28["opening_val_vnd"]), (40.0, 600000.0))
+
+        # 7. Bình quân gia quyền: 40 kg @ 15k + 60 kg @ 25k = 100 kg / 2.100.000 đ -> 21.000 đ/kg
+        i2 = self.client.post("/api/inventory/issues", json={
+            "issue_date": "2028-02-10", "item_name": "Thức ăn cá", "unit": "kg",
+            "quantity": 20, "target_type": "POND_2",
+        })
+        self.assertEqual(i2.status_code, 200)
+        self.assertEqual(i2.json()["total_cost_vnd"], 420000.0)
+
+        # Dọn dữ liệu thử
+        self.client.delete(f"/api/inventory/issues/{i2.json()['id']}")
+        self.client.delete(f"/api/inventory/purchases/{p2.json()['id']}")
+        self.client.delete(f"/api/inventory/issues/{i1.json()['id']}")
+        self.client.delete(f"/api/inventory/purchases/{p1.json()['id']}")
+
+    def test_11_fixed_asset_partial_damage_gain_loss_and_repair(self):
+        self._login("202768", {"X-Forwarded-For": "203.0.113.110"})
+        fa = self.client.post("/api/expenses", json={
+            "season": "2027", "expense_date": "2027-01-01", "target_scope": "WHOLE_FARM",
+            "category": "EQUIPMENT", "item_name": "Máy bơm nước", "quantity": 5, "unit": "cái",
+            "unit_price_vnd": 5000000, "is_fixed_asset": True, "useful_life_years": 5,
+            "depreciation_start_year": 2027,
+        })
+        self.assertEqual(fa.status_code, 200)
+        aid = fa.json()["id"]
+
+        # Báo hỏng 2/5 máy tháng 2027-06 (đã trích 6 tháng = 1.000.000 đ -> GTCL = 9.000.000 đ), thu hồi 3.000.000 đ -> Lỗ 6.000.000 đ
+        d1 = self.client.post(f"/api/assets/{aid}/events", json={
+            "event_type": "DAMAGE", "event_date": "2027-06-15", "quantity_damaged": 2,
+            "recovery_amount_vnd": 3000000, "reason": "Cháy mô tơ do ngập nước",
+        })
+        self.assertEqual(d1.status_code, 200)
+        self.assertEqual(d1.json()["event"]["book_value_at_event_vnd"], 9000000.0)
+        self.assertEqual(d1.json()["event"]["loss_vnd"], 6000000.0)
+
+        # Tháng 2027-06 vẫn trích khấu hao đủ 5 máy (416.667 đ) + lỗ hỏng 6tr
+        bs_jun = self.client.get("/api/bootstrap?season=2027&month=2027-06").json()["pnl_summary"]
+        self.assertEqual(bs_jun["depreciation_cost_vnd"], 416667.0)
+        self.assertEqual(bs_jun["asset_damage_loss_vnd"], 6000000.0)
+
+        # Tháng 2027-07 ngừng trích phần hỏng (chỉ còn 3 máy -> 250.000 đ)
+        bs_jul_before = self.client.get("/api/bootstrap?season=2027&month=2027-07").json()["pnl_summary"]
+        self.assertEqual(bs_jul_before["depreciation_cost_vnd"], 250000.0)
+
+        # Báo hỏng thêm 1 máy tháng 2027-07 với bồi thường 6.000.000 đ (> GTCL 4.416.667 đ) -> Thu nhập khác 1.583.333 đ
+        d2 = self.client.post(f"/api/assets/{aid}/events", json={
+            "event_type": "DAMAGE", "event_date": "2027-07-10", "quantity_damaged": 1,
+            "recovery_amount_vnd": 6000000, "reason": "Bồi thường bảo hiểm",
+        })
+        self.assertEqual(d2.status_code, 200)
+        self.assertEqual(d2.json()["event"]["gain_vnd"], 1583333.0)
+        bs_jul_after = self.client.get("/api/bootstrap?season=2027&month=2027-07").json()["pnl_summary"]
+        self.assertEqual(bs_jul_after["other_income_vnd"], 1583333.0)
+
+        # Sửa chữa dùng tiếp tháng 2027-08: 1.200.000 đ -> ghi chi phí tháng sửa, 2 máy còn lại vẫn khấu hao 166.667 đ
+        rep = self.client.post(f"/api/assets/{aid}/events", json={
+            "event_type": "REPAIR", "event_date": "2027-08-05",
+            "repair_cost_vnd": 1200000, "reason": "Thay phớt & bạc đạn",
+        })
+        self.assertEqual(rep.status_code, 200)
+        bs_aug = self.client.get("/api/bootstrap?season=2027&month=2027-08").json()["pnl_summary"]
+        self.assertEqual(bs_aug["asset_repair_cost_vnd"], 1200000.0)
+        self.assertEqual(bs_aug["depreciation_cost_vnd"], 166667.0)
+
+        # Chặn báo hỏng vượt số lượng còn lại (3 > 2)
+        bad = self.client.post(f"/api/assets/{aid}/events", json={
+            "event_type": "DAMAGE", "event_date": "2027-09-01", "quantity_damaged": 3, "reason": "Vượt SL",
+        })
+        self.assertEqual(bad.status_code, 400)
+
+        # Dọn dữ liệu thử
+        self.client.delete(f"/api/asset-events/{rep.json()['id']}")
+        self.client.delete(f"/api/asset-events/{d2.json()['id']}")
+        self.client.delete(f"/api/asset-events/{d1.json()['id']}")
+        self.client.delete(f"/api/expenses/{aid}")
+
+    def test_12_option_b_migration_no_delete_no_double_count(self):
+        with farm_app.get_db() as conn:
+            conn.execute(
+                "INSERT INTO expenses (id, season, expense_date, target_scope, category, item_name, quantity, unit, unit_price_vnd, price_unit, total_amount_vnd, is_fixed_asset, migrated_to_inventory) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)",
+                ("EXP-OLD-MIG", "2027", "2027-12-24", "COFFEE", "FERTILIZER", "Phân bón cũ", 1000.0, "kg", 10000.0, "kg", 10000000.0),
+            )
+            conn.execute("DELETE FROM meta WHERE key = 'inventory_v611_migrated'")
+        farm_app.init_database()
+        with farm_app.get_db() as conn:
+            old_row = conn.execute("SELECT migrated_to_inventory, deleted_at FROM expenses WHERE id = 'EXP-OLD-MIG'").fetchone()
+            self.assertIsNotNone(old_row)
+            self.assertIsNone(old_row["deleted_at"])
+            self.assertEqual(old_row["migrated_to_inventory"], 1)
+            pur_row = conn.execute("SELECT quantity, total_amount_vnd FROM material_purchases WHERE source_expense_id = 'EXP-OLD-MIG'").fetchone()
+            self.assertIsNotNone(pur_row)
+            self.assertEqual(pur_row["quantity"], 1000.0)
+            self.assertEqual(pur_row["total_amount_vnd"], 10000000.0)
+            # Cleanup
+            conn.execute("DELETE FROM material_purchases WHERE source_expense_id = 'EXP-OLD-MIG'")
+            conn.execute("DELETE FROM expenses WHERE id = 'EXP-OLD-MIG'")
+
 
 if __name__ == "__main__":
     unittest.main()

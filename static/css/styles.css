@@ -2670,6 +2670,9 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   .data-table th {
     white-space: nowrap;
   }
+  .grid-2 > * {
+    min-width: 0;
+  }
   .data-table .btn-sm,
   .section-header .btn {
     min-height: 38px;

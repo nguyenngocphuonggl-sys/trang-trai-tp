@@ -10,7 +10,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app.py seed_data.py turso_db.py AGENTS.md CHANGELOG.md README.md ./
+COPY app.py seed_data.py turso_db.py accounting_engine.py AGENTS.md CHANGELOG.md README.md ./
 COPY static ./static
 COPY snapshots ./snapshots
 
