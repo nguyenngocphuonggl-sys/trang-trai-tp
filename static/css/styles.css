@@ -5396,3 +5396,124 @@ html[data-theme="light"] .cost-drawer-header h4 {
     align-items: flex-start !important;
   }
 }
+
+/* ============================================================================
+   MENU TRÁI PASTEL ĐA SẮC THEO MẪU PC LÂM ĐỒNG (v6.19.1)
+   Mỗi tab một màu nền & viền nhẹ nhàng riêng biệt; mục đang chọn giữ nền
+   pastel dịu + viền xanh dương đậm 2.5px nổi bật (#2563eb), chữ đậm #0f172a!
+   ============================================================================ */
+html[data-theme="light"] .sidebar .nav-menu {
+  gap: 7px !important;
+}
+html[data-theme="light"] .sidebar .nav-btn {
+  border-radius: 10px !important;
+  padding: 9px 12px !important;
+  color: #0f172a !important;
+  font-weight: 700 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease !important;
+}
+html[data-theme="light"] .sidebar .nav-btn:hover {
+  transform: translateX(2px);
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.14) !important;
+  filter: brightness(0.98);
+}
+
+/* 1. Mô Hình 3D & Tổng Quan — Xanh trời nhạt */
+html[data-theme="light"] #nav-overview {
+  background: #eff6ff !important;
+  border: 1.5px solid #bfdbfe !important;
+}
+html[data-theme="light"] #nav-overview .nav-badge {
+  background: #dbeafe !important;
+  color: #1e40af !important;
+}
+
+/* 2. Khu Cà & Hàng Cây — Xanh ngọc bạc hà nhạt */
+html[data-theme="light"] #nav-plots {
+  background: #ecfdf5 !important;
+  border: 1.5px solid #a7f3d0 !important;
+}
+html[data-theme="light"] #nav-plots .nav-badge {
+  background: #d1fae5 !important;
+  color: #065f46 !important;
+}
+
+/* 3. Chi phí — Vàng kem nhạt */
+html[data-theme="light"] #nav-care {
+  background: #fefce8 !important;
+  border: 1.5px solid #fde68a !important;
+}
+html[data-theme="light"] #nav-care .nav-badge {
+  background: #fef08a !important;
+  color: #854d0e !important;
+}
+
+/* 4. Thu Hoạch & Lãi/Lỗ — Tím lavender nhạt */
+html[data-theme="light"] #nav-harvest {
+  background: #eef2ff !important;
+  border: 1.5px solid #c7d2fe !important;
+}
+html[data-theme="light"] #nav-harvest .nav-badge {
+  background: #e0e7ff !important;
+  color: #3730a3 !important;
+}
+
+/* 5. Cảnh Báo Sâu Bệnh — Hồng phấn nhạt */
+html[data-theme="light"] #nav-pests {
+  background: #fff1f2 !important;
+  border: 1.5px solid #fecdd3 !important;
+}
+html[data-theme="light"] #nav-pests .nav-badge {
+  background: #ffe4e6 !important;
+  color: #9f1239 !important;
+}
+
+/* 6. Danh mục — Cam đào nhạt */
+html[data-theme="light"] #nav-categories {
+  background: #fff7ed !important;
+  border: 1.5px solid #fed7aa !important;
+}
+html[data-theme="light"] #nav-categories .nav-badge {
+  background: #ffedd5 !important;
+  color: #9a3412 !important;
+}
+
+/* 7. Hướng dẫn sử dụng — Xanh cyan dịu */
+html[data-theme="light"] #nav-guide {
+  background: #f0fdfa !important;
+  border: 1.5px solid #99f6e4 !important;
+}
+html[data-theme="light"] #nav-guide .nav-badge {
+  background: #ccfbf1 !important;
+  color: #115e59 !important;
+}
+
+/* Trạng thái ĐANG CHỌN: giữ nguyên nền pastel từng tab + viền xanh dương đậm 2.5px giống hệt mẫu! */
+html[data-theme="light"] .sidebar .nav-btn.active {
+  border: 2.5px solid #2563eb !important;
+  color: #0f172a !important;
+  font-weight: 800 !important;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22) !important;
+}
+html[data-theme="light"] #nav-overview.active { background: #eff6ff !important; }
+html[data-theme="light"] #nav-plots.active { background: #ecfdf5 !important; }
+html[data-theme="light"] #nav-care.active { background: #fefce8 !important; }
+html[data-theme="light"] #nav-harvest.active { background: #eef2ff !important; }
+html[data-theme="light"] #nav-pests.active { background: #fff1f2 !important; }
+html[data-theme="light"] #nav-categories.active { background: #fff7ed !important; }
+html[data-theme="light"] #nav-guide.active { background: #f0fdfa !important; }
+html[data-theme="light"] .sidebar .nav-btn.active .nav-badge {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+
+/* Chế độ tối: giữ nền trầm + viền màu nhẹ riêng từng tab */
+html[data-theme="dark"] #nav-overview { background: rgba(37, 99, 235, 0.14); border: 1px solid rgba(96, 165, 250, 0.32); }
+html[data-theme="dark"] #nav-plots { background: rgba(16, 185, 129, 0.13); border: 1px solid rgba(52, 211, 153, 0.30); }
+html[data-theme="dark"] #nav-care { background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(250, 204, 21, 0.28); }
+html[data-theme="dark"] #nav-harvest { background: rgba(99, 102, 241, 0.14); border: 1px solid rgba(129, 140, 248, 0.30); }
+html[data-theme="dark"] #nav-pests { background: rgba(244, 63, 94, 0.13); border: 1px solid rgba(251, 113, 133, 0.30); }
+html[data-theme="dark"] #nav-categories { background: rgba(249, 115, 22, 0.13); border: 1px solid rgba(251, 146, 60, 0.30); }
+html[data-theme="dark"] #nav-guide { background: rgba(20, 184, 166, 0.13); border: 1px solid rgba(45, 212, 191, 0.30); }
+html[data-theme="dark"] .sidebar .nav-btn.active { border: 2px solid #60a5fa !important; box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.25); }

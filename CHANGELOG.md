@@ -4,6 +4,14 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.19.1] - 2026-12-29 (`2027_01`)
+### Màu Nền Pastel Đa Sắc Cho Các Tab Menu Trái Theo Mẫu PC Lâm Đồng
+- **Cập nhật 7 nút menu trái ([styles.css](static/css/styles.css)):** mỗi tab có một khung nền & viền pastel nhẹ nhàng riêng biệt khớp mẫu PC Lâm Đồng (`#eff6ff` Xanh trời · `#ecfdf5` Bạc hà · `#fefce8` Vàng kem · `#eef2ff` Tím lavender · `#fff1f2` Hồng phấn · `#fff7ed` Cam đào · `#f0fdfa` Xanh cyan).
+- **Trạng thái đang chọn:** giữ nguyên màu nền pastel từng tab kèm **viền xanh dương đậm `2.5px solid #2563eb`** và chữ `#0f172a` sắc nét (hỗ trợ hài hòa cả Chế độ Tối).
+- Tăng phiên bản **`v6.19.1`** & cache-bust `?v=6.19.1`.
+
+---
+
 ## [v6.19.0] - 2026-12-29 (`2027_01`)
 ### Hợp Nhất Triệt Để `Đi Dạo 5D` Bằng Engine `FarmStreetView` Duy Nhất (Bỏ Mã WebGL Cũ Chạy Đè)
 - **Nguyên nhân gốc rễ đã xác minh:**
