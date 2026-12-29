@@ -1,0 +1,1920 @@
+// =========================================================================
+// OVERVIEW 3D/5D ENHANCEMENT MODULE — TRANG TRẠI T&P v6.18.0
+// - 1) Thu gọn 5 thẻ KPI thành 1 hàng (<= 66px) bấm xem chi tiết + Ẩn/Hiện KPI
+// - 2) Mở rộng khung bản đồ 3D gốc (>= 75% màn hình) + nút Toàn màn hình + Vừa khung
+// - 3) Thêm "💧 Thiết kế tưới" vẽ thẳng lên farm3d.scene (WebGL) VÀ canvas 2.5D fallback
+// - 4) Thêm "🔄 Quay 180°" + chọn "Cây số" ngay trong thanh #walk-5d-panel gốc
+// =========================================================================
+
+import * as THREE from 'three';
+import { FarmStreetView } from './streetview_2d.js?v=6.18.0';
+
+const UNIT_PRICES = {
+  PIPE_MAIN: { PVC: 22000, HDPE: 28000, PE: 16000 },
+  PIPE_BRANCH: { PVC: 9000, HDPE: 12000, PE: 3500 },
+  EMITTER: 12000,
+  VALVE: 65000,
+  PUMP: 6000000,
+};
+const LS_KEY = 'tp_farm_irr_overlay_plans_v1';
+const fmtVnd = (n) => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0)) + ' ₫';
+const fmtNum = (n) => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0));
+
+const DEFAULT_PLAN = {
+  id: 'PA-1',
+  name: 'PA1: Mẫu Ao 1 → Vườn cà lớn',
+  pumps: [{ id: 'P-1', x: -16.5, z: -8.0 }],
+  valves: [{ id: 'V-1', x: -22.5, z: -6.0 }, { id: 'V-2', x: -23.0, z: 14.0 }],
+  pipes: [
+    { id: 'PP-1', kind: 'MAIN', mat: 'PVC', dia: 49, pts: [[-16.5, -8.0], [-22.5, -6.0], [-23.0, 14.0]] },
+    { id: 'PP-2', kind: 'BRANCH', mat: 'PE', dia: 16, pts: [[-22.5, -6.0], [-48.0, -6.0], [-76.0, -6.0]] },
+    { id: 'PP-3', kind: 'BRANCH', mat: 'PE', dia: 16, pts: [[-23.0, 14.0], [-48.0, 14.0], [-76.0, 14.0]] },
+  ],
+  emitters: [
+    { id: 'EM-1', x: -34.0, z: -6.0, radius: 6.0, spacing: 9 },
+    { id: 'EM-2', x: -50.0, z: -6.0, radius: 6.0, spacing: 9 },
+    { id: 'EM-3', x: -66.0, z: -6.0, radius: 6.0, spacing: 9 },
+    { id: 'EM-4', x: -34.0, z: 14.0, radius: 6.0, spacing: 9 },
+    { id: 'EM-5', x: -50.0, z: 14.0, radius: 6.0, spacing: 9 },
+    { id: 'EM-6', x: -66.0, z: 14.0, radius: 6.0, spacing: 9 },
+  ],
+};
+
+function loadPlans() {
+  try {
+    const a = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+    if (Array.isArray(a) && a.length) return a;
+  } catch {}
+  return [structuredClone(DEFAULT_PLAN)];
+}
+
+const ov = {
+  irrOpen: false,
+  tool: 'SELECT',
+  showSpray: true,
+  showDry: true,
+  kpiHidden: false,
+  plans: loadPlans(),
+  activePlanId: 'PA-1',
+  plan: null,
+  undoStack: [],
+  selected: null,
+  draftPipe: null,
+  dragging: null,
+  irrGroup3D: null,
+  dryMesh3D: null,
+  drySet: new Set(),
+};
+ov.plan = structuredClone(ov.plans[0]);
+ov.activePlanId = ov.plan.id;
+
+const pushUndo = () => {
+  ov.undoStack.push(structuredClone(ov.plan));
+  if (ov.undoStack.length > 20) ov.undoStack.shift();
+  const btn = document.getElementById('irr-undo');
+  if (btn) btn.disabled = !ov.undoStack.length;
+};
+
+function getAppState() { return window.__tpFarmState || null; }
+function getData() { return getAppState()?.data || getEngine()?.rawFarmData || null; }
+function getEngine() { return getAppState()?.farm3d || null; }
+function getAllCoffeePoints() {
+  const f3d = getEngine();
+  if (!f3d || !f3d.plotCropPoints) return [];
+  const out = [];
+  f3d.plotCropPoints.forEach((pts, plotId) => {
+    (pts || []).forEach(([x, z], idx) => out.push({ id: `${plotId}-${idx}`, plotId, idx, x, z }));
+  });
+  return out;
+}
+
+function showDemoToast(msg) {
+  const c = document.getElementById('toast-container');
+  if (!c) return;
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  c.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+// ==================== 1. ĐỒNG BỘ HÀNG 5 THẺ KPI THU NHỎ (<= 66px) ====================
+function injectCompactKpis() {
+  const tab = document.getElementById('tab-overview');
+  if (!tab || document.getElementById('ov-compact-kpis')) return;
+
+  const strip = document.createElement('div');
+  strip.id = 'ov-compact-kpis';
+  strip.innerHTML = `
+    <button type="button" class="ov-kchip c-rev" data-ov-kpi="rev">
+      <span class="ov-kchip-lbl">Doanh thu <span class="ov-kchip-more">Xem ›</span></span>
+      <span class="ov-kchip-val" id="ov-kv-rev">—</span>
+    </button>
+    <button type="button" class="ov-kchip c-cost" data-ov-kpi="cost">
+      <span class="ov-kchip-lbl">Chi phí <span class="ov-kchip-more">Xem ›</span></span>
+      <span class="ov-kchip-val" id="ov-kv-cost">—</span>
+    </button>
+    <button type="button" class="ov-kchip c-pnl" data-ov-kpi="pnl">
+      <span class="ov-kchip-lbl">Lãi / Lỗ <span class="ov-kchip-more">Xem ›</span></span>
+      <span class="ov-kchip-val" id="ov-kv-pnl">—</span>
+    </button>
+    <button type="button" class="ov-kchip c-area" data-ov-kpi="area">
+      <span class="ov-kchip-lbl">Diện tích, cây &amp; ao <span class="ov-kchip-more">Xem ›</span></span>
+      <span class="ov-kchip-val" id="ov-kv-area">—</span>
+    </button>
+    <button type="button" class="ov-kchip c-alert" data-ov-kpi="alert" id="ov-kc-alert">
+      <span class="ov-kchip-lbl">Cảnh báo <span class="ov-kchip-more">Xem ›</span></span>
+      <span class="ov-kchip-val" id="ov-kv-alert">—</span>
+    </button>
+  `;
+  tab.insertBefore(strip, tab.firstChild);
+
+  // Modal chi tiết KPI
+  const modal = document.createElement('div');
+  modal.id = 'modal-ov-kpi-detail';
+  modal.className = 'modal-backdrop';
+  modal.innerHTML = `
+    <div class="modal-card" style="max-width:560px;">
+      <div class="modal-header">
+        <h3 id="ov-modal-title">Chi tiết</h3>
+        <button type="button" class="drawer-close" id="ov-modal-close">✕</button>
+      </div>
+      <div class="modal-body" id="ov-modal-body" style="font-size:14px;"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="ov-modal-ok">Đóng</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  ['ov-modal-close', 'ov-modal-ok'].forEach(id => {
+    document.getElementById(id).addEventListener('click', () => modal.classList.remove('open'));
+  });
+  modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('open'); });
+
+  strip.querySelectorAll('[data-ov-kpi]').forEach(btn => {
+    btn.addEventListener('click', () => openKpiDetail(btn.dataset.ovKpi));
+  });
+}
+
+function syncCompactKpis() {
+  const bs = getData();
+  if (!bs?.kpis) return;
+  const k = bs.kpis;
+  const rev = k.season_revenue_vnd || 0;
+  const cost = k.season_cost_vnd || 0;
+  const pnl = k.season_profit_vnd != null ? k.season_profit_vnd : (rev - cost);
+  const alerts = (k.open_pest_alerts || 0) + (k.low_stock_supplies || 0);
+
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('ov-kv-rev', fmtVnd(rev));
+  set('ov-kv-cost', fmtVnd(cost));
+  set('ov-kv-pnl', (pnl >= 0 ? '+' : '') + fmtVnd(pnl));
+  set('ov-kv-area', `${Number(k.cultivated_area_ha || 2.87).toFixed(2)} ha • ${fmtNum(k.total_trees || 2788)} cây • Ao ${Math.round(k.total_pond_area_m2 || 159)} m²`);
+  set('ov-kv-alert', alerts > 0 ? `${alerts} cảnh báo` : '0 cảnh báo');
+  const ac = document.getElementById('ov-kc-alert');
+  if (ac) ac.classList.toggle('has-warn', alerts > 0);
+}
+
+function openKpiDetail(kind) {
+  const bs = getData();
+  const k = bs?.kpis || {};
+  const pa = bs?.pond_areas || {};
+  const modal = document.getElementById('modal-ov-kpi-detail');
+  const title = document.getElementById('ov-modal-title');
+  const body = document.getElementById('ov-modal-body');
+
+  if (kind === 'rev') {
+    const rows = (bs?.harvests || []).map(h =>
+      `<tr><td>${h.harvest_date || ''}</td><td>${h.crop_label || h.crop_type || ''}</td><td style="text-align:right;font-weight:700;">${fmtVnd(h.total_revenue_vnd)}</td></tr>`
+    ).join('') || '<tr><td colspan="3">Chưa có phiếu thu hoạch</td></tr>';
+    title.textContent = 'Chi tiết Doanh thu mùa vụ';
+    body.innerHTML = `<p style="margin:0 0 8px;">Tổng doanh thu: <strong>${fmtVnd(k.season_revenue_vnd)}</strong> (Cà phê tươi: ${k.coffee_fresh_tons || 0} tấn).</p>
+      <table class="data-table"><thead><tr><th>Ngày</th><th>Loại</th><th class="num-col">Thành tiền</th></tr></thead><tbody>${rows}</tbody></table>`;
+  } else if (kind === 'cost') {
+    title.textContent = 'Chi tiết Chi phí tính lãi/lỗ';
+    body.innerHTML = `<div class="irr-kv" style="font-size:14px;gap:6px;">
+      <span>Chi phí tính lãi/lỗ mùa vụ</span><span class="v">${fmtVnd(k.season_cost_vnd)}</span>
+      <span>Tồn kho vật tư cuối kỳ (chưa tính CP)</span><span class="v">${fmtVnd(k.ending_inventory_value_vnd)}</span>
+    </div>`;
+  } else if (kind === 'pnl') {
+    const rev = k.season_revenue_vnd || 0, cost = k.season_cost_vnd || 0, pnl = rev - cost;
+    title.textContent = 'Chi tiết Lãi / Lỗ ròng';
+    body.innerHTML = `<div class="irr-kv" style="font-size:14.5px;gap:6px;">
+      <span>Doanh thu</span><span class="v" style="color:#065f46;">${fmtVnd(rev)}</span>
+      <span>Chi phí tính lãi/lỗ</span><span class="v" style="color:#9a3412;">${fmtVnd(cost)}</span>
+      <span>Lãi / Lỗ ròng</span><span class="v">${pnl >= 0 ? '+' : ''}${fmtVnd(pnl)}</span>
+      <span>Biên lãi ròng</span><span class="v">${rev ? ((pnl / rev) * 100).toFixed(1) : '0'}%</span>
+    </div>`;
+  } else if (kind === 'area') {
+    const p1 = pa.pond_1 || { width_m: 7, length_m: 12, area_m2: 84 };
+    const p2 = pa.pond_2 || { width_m: 5, length_m: 15, area_m2: 75 };
+    const rows = (bs?.plots || []).map(p =>
+      `<tr><td><strong>${p.code}</strong></td><td style="text-align:right;">${Number(p.area_ha || 0).toFixed(2)} ha</td><td style="text-align:right;">${p.row_count}</td><td style="text-align:right;font-weight:700;">${fmtNum(p.tree_count)}</td></tr>`
+    ).join('');
+    title.textContent = 'Diện tích, cây trồng & 2 Ao tưới';
+    body.innerHTML = `
+      <p style="margin:0 0 8px;">Tổng diện tích: <strong>${Number(k.cultivated_area_ha || 2.87).toFixed(2)} ha</strong> • Tổng cây: <strong>${fmtNum(k.total_trees || 2788)} cây</strong> (${fmtNum(k.main_trees || 2760)} cà phê, ${k.total_pepper || 3} tiêu, ${k.total_durian || 2} sầu riêng, ${k.total_areca || 21} cau).</p>
+      <table class="data-table"><thead><tr><th>Khu</th><th class="num-col">Diện tích</th><th class="num-col">Hàng</th><th class="num-col">Cà phê</th></tr></thead><tbody>${rows}</tbody></table>
+      <div style="background:#e0f2fe;border:1.5px solid #0284c7;border-radius:10px;padding:10px 12px;margin-top:10px;color:#0c4a6e;">
+        <strong>Diện tích 2 ao chứa nước:</strong><br/>
+        • Ao 1 (Ao nằm ngang): <strong>${p1.width_m} m × ${p1.length_m} m = ${p1.area_m2} m²</strong><br/>
+        • Ao 2 (Ao nằm dọc): <strong>${p2.width_m} m × ${p2.length_m} m = ${p2.area_m2} m²</strong><br/>
+        • <strong>Tổng diện tích mặt ao: ${pa.total_m2 || 159} m²</strong>
+      </div>`;
+  } else {
+    title.textContent = 'Cảnh báo vận hành';
+    body.innerHTML = `<div class="irr-kv" style="font-size:14px;gap:6px;">
+      <span>Sâu bệnh đang mở</span><span class="v">${k.open_pest_alerts || 0}</span>
+      <span>Vật tư sắp hết tồn kho</span><span class="v">${k.low_stock_supplies || 0}</span>
+    </div><p style="margin:10px 0 0;color:#374151;">Tất cả chỉ số hiện ổn định.</p>`;
+  }
+  modal.classList.add('open');
+}
+
+// ==================== 2. BỔ SUNG NÚT VÀO ĐÚNG .hud-toolbar GỐC ====================
+function injectToolbarAndPanels() {
+  const tb = document.querySelector('#tab-overview .hud-toolbar');
+  if (!tb || document.getElementById('btn-ov-irr')) return;
+
+  const wrap = document.querySelector('#tab-overview .stage-3d-wrapper');
+  let topRight = document.getElementById('ov-hud-top-right');
+  if (!topRight && wrap) {
+    topRight = document.createElement('div');
+    topRight.id = 'ov-hud-top-right';
+    topRight.className = 'ov-hud-top-right';
+    wrap.appendChild(topRight);
+  }
+  const mkBtn = (id, text, title, parent = tb) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'hud-btn';
+    b.id = id;
+    b.textContent = text;
+    b.title = title || text;
+    parent.appendChild(b);
+    return b;
+  };
+  const btnIrr = mkBtn('btn-ov-irr', '💧 Tưới', 'Thiết kế máy bơm, van, ống chính/nhánh, béc tưới', topRight || tb);
+  const btnHouse = mkBtn('btn-ov-house-cutaway', '🏠 Nội thất', 'Chuyển đổi giữa mái tôn đỏ cam bên ngoài và sơ đồ nội thất bên trong Nhà ở', topRight || tb);
+  const btnKpi = mkBtn('btn-ov-kpi-toggle', 'Ẩn KPI', 'Ẩn / hiện hàng 5 thẻ tổng hợp', topRight || tb);
+  const btnFs = mkBtn('btn-ov-fullscreen', '⛶ Full', 'Mở rộng bản đồ 3D toàn màn hình', topRight || tb);
+
+  btnHouse.addEventListener('click', () => {
+    const f3d = getEngine();
+    if (!f3d) return;
+    const next = !f3d.houseCutaway;
+    if (typeof f3d.setHouseCutaway === 'function') f3d.setHouseCutaway(next);
+    else f3d.houseCutaway = next;
+    btnHouse.classList.toggle('active', next);
+    btnHouse.textContent = next ? '🏠 Hiện mái' : '🏠 Nội thất';
+    if (!f3d.webglReady && f3d.fbCamera) {
+      f3d.fbCamera.targetPanX = -6.8;
+      f3d.fbCamera.targetPanZ = 49.5;
+      f3d.fbCamera.targetZoom = next ? 2.55 : 2.1;
+    }
+    showDemoToast(next ? 'Đang xem sơ đồ nội thất Nhà ở!' : 'Đã đóng mái tôn đỏ cam Nhà ở');
+  });
+
+  btnKpi.addEventListener('click', () => {
+    ov.kpiHidden = !ov.kpiHidden;
+    document.body.classList.toggle('ov-kpi-hidden', ov.kpiHidden);
+    btnKpi.textContent = ov.kpiHidden ? 'Hiện KPI' : 'Ẩn KPI';
+    window.dispatchEvent(new Event('resize'));
+  });
+
+  btnFs.addEventListener('click', async () => {
+    const wrap = document.querySelector('#tab-overview .stage-3d-wrapper');
+    if (!wrap) return;
+    if (!wrap.classList.contains('is-ov-fullscreen')) {
+      wrap.classList.add('is-ov-fullscreen');
+      btnFs.textContent = '✕ Thu nhỏ';
+      try { if (wrap.requestFullscreen) await wrap.requestFullscreen(); } catch {}
+    } else {
+      wrap.classList.remove('is-ov-fullscreen');
+      btnFs.textContent = '⛶ Full';
+      try { if (document.fullscreenElement) await document.exitFullscreen(); } catch {}
+    }
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 80);
+  });
+
+  const panel = document.createElement('aside');
+  panel.id = 'irr-demo-panel';
+  panel.innerHTML = `
+    <div class="irr-hd">
+      <h4>💧 Thiết kế hệ thống tưới</h4>
+      <button type="button" class="irr-btn" id="irr-close" style="min-height:26px;padding:0 7px;">✕</button>
+    </div>
+    <div class="irr-bd">
+      <div class="irr-sec">
+        <div class="irr-sec-t">1. Công cụ đặt / vẽ</div>
+        <div class="irr-grid" id="irr-tool-grid">
+          <button type="button" class="irr-btn active" data-tool="SELECT">Chọn / Kéo</button>
+          <button type="button" class="irr-btn" data-tool="PUMP">+ Máy bơm</button>
+          <button type="button" class="irr-btn" data-tool="VALVE">+ Van khóa</button>
+          <button type="button" class="irr-btn" data-tool="MAIN_PIPE">Ống chính</button>
+          <button type="button" class="irr-btn" data-tool="BRANCH_PIPE">Ống nhánh</button>
+          <button type="button" class="irr-btn" data-tool="EMITTER">+ Béc tưới</button>
+          <button type="button" class="irr-btn" data-tool="DELETE" style="color:#991b1b;border-color:#991b1b;">Xóa</button>
+          <button type="button" class="irr-btn" id="irr-undo" disabled>Hoàn tác</button>
+        </div>
+        <div id="irr-pipe-hint" style="display:none;background:#fef3c7;color:#111827;border-radius:6px;padding:5px 7px;font-size:12px;">
+          Bấm các điểm trên bản đồ rồi bấm:
+          <div style="display:flex;gap:4px;margin-top:4px;">
+            <button type="button" class="irr-btn primary" id="irr-finish-pipe" style="flex:1;">Hoàn tất</button>
+            <button type="button" class="irr-btn danger" id="irr-cancel-pipe">Hủy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="irr-sec">
+        <div class="irr-sec-t">2. Tự động đặt béc theo hàng</div>
+        <div class="irr-fld-row">
+          <div class="irr-fld">
+            <label>Khu</label>
+            <select id="irr-auto-plot">
+              <option value="LOT-CF-GIA">CF-GIA</option>
+              <option value="LOT-CF-TRUNG">CF-TRUNG</option>
+              <option value="LOT-CF-NHO">CF-NHO</option>
+            </select>
+          </div>
+          <div class="irr-fld">
+            <label>Bước béc (m)</label>
+            <input type="number" id="irr-auto-step" value="9" min="3" max="24" />
+          </div>
+        </div>
+        <div class="irr-fld-row">
+          <div class="irr-fld">
+            <label>Bán kính phun (m)</label>
+            <input type="number" id="irr-auto-rad" value="5.5" min="1.5" max="15" step="0.5" />
+          </div>
+          <div class="irr-fld" style="display:flex;align-items:flex-end;">
+            <button type="button" class="irr-btn primary" id="irr-auto-go" style="width:100%;">Rải tự động</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;font-size:12px;margin-top:2px;flex-wrap:wrap;">
+          <label style="cursor:pointer;"><input type="checkbox" id="irr-chk-branch" checked /> Tự vẽ ống nhánh dọc hàng</label>
+          <label style="cursor:pointer;"><input type="checkbox" id="irr-chk-spray" checked /> Vùng phun</label>
+          <label style="cursor:pointer;"><input type="checkbox" id="irr-chk-dry" checked /> Cây chưa tưới</label>
+        </div>
+      </div>
+
+      <div class="irr-sec" id="irr-prop-sec">
+        <div class="irr-sec-t">3. Sửa đối tượng đang chọn</div>
+        <div id="irr-prop-empty" style="font-size:11.5px;color:#475569;">Bấm bơm / van / béc để kéo thả. Bấm ống để sửa loại ống, đường kính hoặc kéo chấm vàng uốn ống.</div>
+        <div id="irr-prop-form" style="display:none;flex-direction:column;gap:5px;">
+          <div id="irr-prop-badge" style="font-weight:800;color:#1d4ed8;font-size:12px;"></div>
+          <div class="irr-fld-row" id="irr-prop-pipe-row">
+            <div class="irr-fld">
+              <label>Loại ống</label>
+              <select id="irr-prop-mat"><option value="PVC">PVC</option><option value="HDPE">HDPE</option><option value="PE">PE mềm</option></select>
+            </div>
+            <div class="irr-fld">
+              <label>Đường kính</label>
+              <select id="irr-prop-dia"><option value="60">Ø60</option><option value="49">Ø49</option><option value="34">Ø34</option><option value="27">Ø27</option><option value="20">Ø20</option><option value="16">Ø16</option></select>
+            </div>
+          </div>
+          <div class="irr-fld-row" id="irr-prop-em-row">
+            <div class="irr-fld"><label>Bán kính phun (m)</label><input type="number" id="irr-prop-rad" min="1" max="15" step="0.5" /></div>
+            <div class="irr-fld"><label>Bước béc (m)</label><input type="number" id="irr-prop-spc" min="2" max="24" step="1" /></div>
+          </div>
+          <button type="button" class="irr-btn danger" id="irr-prop-del">Xóa đối tượng này</button>
+        </div>
+      </div>
+
+      <div class="irr-sec">
+        <div class="irr-sec-t">4. Tổng hợp &amp; chi phí dự kiến</div>
+        <div class="irr-kv">
+          <span>Ống chính:</span><span class="v" id="irr-st-main">0 m</span>
+          <span>Ống nhánh:</span><span class="v" id="irr-st-branch">0 m</span>
+          <span>Máy bơm / Van:</span><span class="v" id="irr-st-pv">0 / 0</span>
+          <span>Số béc:</span><span class="v" id="irr-st-em">0</span>
+          <span>Cây đã tưới:</span><span class="v" id="irr-st-cov" style="color:#065f46;">0</span>
+          <span>Chưa tưới:</span><span class="v" id="irr-st-dry" style="color:#9a3412;">0</span>
+          <span>Dự kiến:</span><span class="v" id="irr-st-cost" style="color:#9a3412;">0 ₫</span>
+        </div>
+        <button type="button" class="irr-btn primary" id="irr-btn-est" style="width:100%;">Xem bảng Dự trù (không ghi thật)</button>
+      </div>
+
+      <div class="irr-sec">
+        <div class="irr-sec-t">5. Lưu nhiều phương án</div>
+        <div style="display:flex;gap:4px;">
+          <input type="text" id="irr-plan-name" placeholder="Tên phương án..." style="flex:1;height:29px;padding:0 6px;border-radius:6px;border:1px solid #64748b;" />
+          <button type="button" class="irr-btn primary" id="irr-plan-save">Lưu</button>
+        </div>
+        <div id="irr-plans-list" style="display:flex;flex-direction:column;gap:4px;"></div>
+      </div>
+    </div>
+  `;
+  wrap.appendChild(panel);
+
+  btnIrr.addEventListener('click', () => {
+    ov.irrOpen = !ov.irrOpen;
+    btnIrr.classList.toggle('active', ov.irrOpen);
+    panel.classList.toggle('open', ov.irrOpen);
+    rebuildIrrigation();
+  });
+  document.getElementById('irr-close').addEventListener('click', () => {
+    ov.irrOpen = false;
+    btnIrr.classList.remove('active');
+    panel.classList.remove('open');
+  });
+  panel.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => {
+    ov.tool = b.dataset.tool; ov.draftPipe = null;
+    document.getElementById('irr-pipe-hint').style.display = 'none';
+    panel.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('active', x === b));
+  }));
+  document.getElementById('irr-undo').addEventListener('click', () => {
+    if (!ov.undoStack.length) return;
+    ov.plan = ov.undoStack.pop();
+    document.getElementById('irr-undo').disabled = !ov.undoStack.length;
+    rebuildIrrigation(); showDemoToast('Đã hoàn tác!');
+  });
+  document.getElementById('irr-finish-pipe').addEventListener('click', () => {
+    if (ov.draftPipe && ov.draftPipe.pts.length >= 2) {
+      pushUndo();
+      ov.plan.pipes.push({
+        id: `PP-${Date.now() % 10000}`, kind: ov.draftPipe.kind,
+        mat: ov.draftPipe.kind === 'MAIN' ? 'PVC' : 'PE',
+        dia: ov.draftPipe.kind === 'MAIN' ? 49 : 16,
+        pts: ov.draftPipe.pts,
+      });
+      showDemoToast('Đã thêm đường ống!');
+    }
+    ov.draftPipe = null; document.getElementById('irr-pipe-hint').style.display = 'none';
+    rebuildIrrigation();
+  });
+  document.getElementById('irr-cancel-pipe').addEventListener('click', () => {
+    ov.draftPipe = null; document.getElementById('irr-pipe-hint').style.display = 'none'; rebuildIrrigation();
+  });
+  document.getElementById('irr-chk-spray').addEventListener('change', (e) => { ov.showSpray = e.target.checked; rebuildIrrigation(); });
+  document.getElementById('irr-chk-dry').addEventListener('change', (e) => { ov.showDry = e.target.checked; rebuildIrrigation(); });
+  document.getElementById('irr-auto-go').addEventListener('click', () => {
+    const pid = document.getElementById('irr-auto-plot').value;
+    const step = Math.max(3, Number(document.getElementById('irr-auto-step').value || 9));
+    const rad = Math.max(1.5, Number(document.getElementById('irr-auto-rad').value || 5.5));
+    const addBranch = !!document.getElementById('irr-chk-branch')?.checked;
+    const pts = getAllCoffeePoints().filter(t => t.plotId === pid);
+    if (!pts.length) { showDemoToast('Đang tải dữ liệu cây, vui lòng thử lại!'); return; }
+    pushUndo();
+    const plot = getData()?.plots?.find(p => p.id === pid);
+    const isH = (plot?.row_orientation || 'HORIZONTAL') === 'HORIZONTAL';
+    const byLine = {};
+    const placed = [];
+    pts.forEach(tr => {
+      if (placed.every(p => Math.hypot(tr.x - p.x, tr.z - p.z) >= step)) {
+        placed.push(tr);
+        ov.plan.emitters.push({ id: `EM-${Date.now() % 10000}-${placed.length}`, x: tr.x, z: tr.z, radius: rad, spacing: step });
+        const bucket = Math.round((isH ? tr.z : tr.x) / 4.2);
+        (byLine[bucket] = byLine[bucket] || []).push(tr);
+      }
+    });
+    let branches = 0;
+    if (addBranch) {
+      Object.values(byLine).forEach(arr => {
+        if (arr.length < 2) return;
+        arr.sort((a, b) => (isH ? a.x - b.x : a.z - b.z));
+        ov.plan.pipes.push({ id: `BR-${Date.now() % 10000}-${branches++}`, kind: 'BRANCH', mat: 'PE', dia: 16, pts: [[arr[0].x, arr[0].z], [arr[arr.length - 1].x, arr[arr.length - 1].z]] });
+      });
+    }
+    rebuildIrrigation();
+    showDemoToast(`Đã rải ${placed.length} béc${branches ? ` & ${branches} ống nhánh` : ''} cho ${pid}!`);
+  });
+  document.getElementById('irr-prop-del').addEventListener('click', () => {
+    if (!ov.selected) return;
+    pushUndo(); deleteIrrItem(ov.selected.type, ov.selected.id);
+  });
+  ['irr-prop-mat', 'irr-prop-dia'].forEach(id => document.getElementById(id).addEventListener('change', () => {
+    const pp = ov.plan.pipes.find(x => x.id === ov.selected?.id); if (!pp) return;
+    pushUndo();
+    pp.mat = document.getElementById('irr-prop-mat').value;
+    pp.dia = Number(document.getElementById('irr-prop-dia').value);
+    rebuildIrrigation();
+  }));
+  ['irr-prop-rad', 'irr-prop-spc'].forEach(id => document.getElementById(id).addEventListener('input', () => {
+    const em = ov.plan.emitters.find(x => x.id === ov.selected?.id); if (!em) return;
+    em.radius = Math.max(1, Number(document.getElementById('irr-prop-rad').value || 5));
+    em.spacing = Math.max(2, Number(document.getElementById('irr-prop-spc').value || 9));
+    rebuildIrrigation();
+  }));
+  document.getElementById('irr-btn-est').addEventListener('click', () => {
+    const st = computeStats();
+    const modal = document.getElementById('modal-ov-kpi-detail');
+    document.getElementById('ov-modal-title').textContent = 'Dự trù vật tư tưới (xem trước — không ghi thật)';
+    document.getElementById('ov-modal-body').innerHTML = `
+      <p style="margin:0 0 8px;"><strong>Không tự ghi vào chi phí thực tế.</strong> Độ phủ: <strong>${fmtNum(st.covered)} / ${fmtNum(st.total)}</strong> cây.</p>
+      <table class="data-table">
+        <thead><tr><th>Hạng mục</th><th class="num-col">SL</th><th class="num-col">Thành tiền</th></tr></thead>
+        <tbody>
+          <tr><td>Ống chính</td><td style="text-align:right;">${fmtNum(st.mainM)} m</td><td style="text-align:right;">${fmtVnd(st.mainCost)}</td></tr>
+          <tr><td>Ống nhánh</td><td style="text-align:right;">${fmtNum(st.branchM)} m</td><td style="text-align:right;">${fmtVnd(st.branchCost)}</td></tr>
+          <tr><td>Béc tưới (12.000 ₫/cái)</td><td style="text-align:right;">${fmtNum(ov.plan.emitters.length)}</td><td style="text-align:right;">${fmtVnd(ov.plan.emitters.length * 12000)}</td></tr>
+          <tr><td>Van khóa (65.000 ₫/cái)</td><td style="text-align:right;">${ov.plan.valves.length}</td><td style="text-align:right;">${fmtVnd(ov.plan.valves.length * 65000)}</td></tr>
+          <tr><td>Máy bơm (6.000.000 ₫)</td><td style="text-align:right;">${ov.plan.pumps.length}</td><td style="text-align:right;">${fmtVnd(ov.plan.pumps.length * 6000000)}</td></tr>
+          <tr style="font-weight:800;background:#f3f4f6;"><td colspan="2">Tổng dự kiến</td><td style="text-align:right;">${fmtVnd(st.cost)}</td></tr>
+        </tbody>
+      </table>`;
+    modal.classList.add('open');
+  });
+  document.getElementById('irr-plan-save').addEventListener('click', () => {
+    const nm = (document.getElementById('irr-plan-name').value || '').trim() || `Phương án ${ov.plans.length + 1}`;
+    const c = structuredClone(ov.plan); c.id = `PA-${Date.now()}`; c.name = nm;
+    ov.plans.push(c); ov.activePlanId = c.id;
+    localStorage.setItem(LS_KEY, JSON.stringify(ov.plans));
+    document.getElementById('irr-plan-name').value = '';
+    renderPlans(); showDemoToast(`Đã lưu "${nm}"!`);
+  });
+
+  renderPlans();
+}
+
+function renderPlans() {
+  const box = document.getElementById('irr-plans-list');
+  if (!box) return;
+  box.innerHTML = ov.plans.map(pl => `
+    <div class="irr-plan-item ${pl.id === ov.activePlanId ? 'active' : ''}">
+      <span style="flex:1;cursor:pointer;" data-load-p="${pl.id}">${pl.name}</span>
+      <button type="button" class="irr-btn danger" data-del-p="${pl.id}" style="min-height:22px;padding:0 6px;font-size:11px;">✕</button>
+    </div>`).join('');
+  box.querySelectorAll('[data-load-p]').forEach(el => el.addEventListener('click', () => {
+    const f = ov.plans.find(x => x.id === el.dataset.loadP); if (!f) return;
+    ov.activePlanId = f.id; ov.plan = structuredClone(f); rebuildIrrigation(); renderPlans(); showDemoToast(`Đã nạp: ${f.name}`);
+  }));
+  box.querySelectorAll('[data-del-p]').forEach(b => b.addEventListener('click', () => {
+    if (ov.plans.length <= 1) return;
+    ov.plans = ov.plans.filter(x => x.id !== b.dataset.delP);
+    localStorage.setItem(LS_KEY, JSON.stringify(ov.plans));
+    if (ov.activePlanId === b.dataset.delP) { ov.activePlanId = ov.plans[0].id; ov.plan = structuredClone(ov.plans[0]); }
+    rebuildIrrigation(); renderPlans();
+  }));
+}
+
+function deleteIrrItem(type, id) {
+  if (type === 'PUMP') ov.plan.pumps = ov.plan.pumps.filter(x => x.id !== id);
+  if (type === 'VALVE') ov.plan.valves = ov.plan.valves.filter(x => x.id !== id);
+  if (type === 'PIPE' || type === 'PIPE_NODE') ov.plan.pipes = ov.plan.pipes.filter(x => x.id !== id);
+  if (type === 'EMITTER') ov.plan.emitters = ov.plan.emitters.filter(x => x.id !== id);
+  ov.selected = null; renderIrrProps(); rebuildIrrigation();
+  showDemoToast('Đã xóa đối tượng tưới');
+}
+
+function renderIrrProps() {
+  const emp = document.getElementById('irr-prop-empty');
+  const frm = document.getElementById('irr-prop-form');
+  if (!emp || !frm) return;
+  if (!ov.selected) { emp.style.display = ''; frm.style.display = 'none'; return; }
+  emp.style.display = 'none'; frm.style.display = 'flex';
+  const names = { PUMP: 'Máy bơm', VALVE: 'Van khóa', PIPE: 'Đường ống', EMITTER: 'Béc tưới' };
+  document.getElementById('irr-prop-badge').textContent = `${names[ov.selected.type] || ''} • ${ov.selected.id}`;
+  document.getElementById('irr-prop-pipe-row').style.display = ov.selected.type === 'PIPE' ? '' : 'none';
+  document.getElementById('irr-prop-em-row').style.display = ov.selected.type === 'EMITTER' ? '' : 'none';
+  if (ov.selected.type === 'PIPE') {
+    const pp = ov.plan.pipes.find(x => x.id === ov.selected.id);
+    if (pp) { document.getElementById('irr-prop-mat').value = pp.mat; document.getElementById('irr-prop-dia').value = String(pp.dia); }
+  } else if (ov.selected.type === 'EMITTER') {
+    const em = ov.plan.emitters.find(x => x.id === ov.selected.id);
+    if (em) { document.getElementById('irr-prop-rad').value = em.radius; document.getElementById('irr-prop-spc').value = em.spacing || 9; }
+  }
+}
+
+function showTreeCard(title, rows) {
+  let card = document.getElementById('ov-tree-card');
+  if (!card) {
+    const wrap = document.querySelector('#tab-overview .stage-3d-wrapper');
+    card = document.createElement('div'); card.id = 'ov-tree-card';
+    card.innerHTML = `<div class="ov-tc-hd"><span id="ov-tc-title"></span><button type="button" class="irr-btn" id="ov-tc-close" style="min-height:24px;padding:0 6px;">✕</button></div><div class="ov-tc-bd"><div class="irr-kv" id="ov-tc-body"></div></div>`;
+    wrap.appendChild(card);
+    document.getElementById('ov-tc-close').addEventListener('click', () => card.classList.remove('open'));
+  }
+  document.getElementById('ov-tc-title').textContent = title;
+  document.getElementById('ov-tc-body').innerHTML = rows;
+  card.classList.add('open');
+}
+
+// ==================== 3. BỔ SUNG QUAY 180° & ĐI TỚI TỪNG CÂY TRONG #walk-5d-panel GỐC ====================
+function enhanceWalk5DPanel() {
+  const dpad = document.querySelector('#walk-5d-panel .walk-dpad');
+  const picker = document.querySelector('#walk-5d-panel .walk-row-picker');
+  if (dpad && !document.getElementById('btn-ov-flip-180')) {
+    const flip = document.createElement('button');
+    flip.type = 'button';
+    flip.id = 'btn-ov-flip-180';
+    flip.className = 'walk-move-btn';
+    flip.style.cssText = 'background:rgba(245,158,11,0.3);border-color:#f59e0b;';
+    flip.textContent = '🔄 Quay 180°';
+    flip.addEventListener('click', () => {
+      const f3d = getEngine();
+      if (!f3d) return;
+      f3d.walkTargetYaw = (f3d.walkTargetYaw || f3d.walkYaw || 0) + Math.PI;
+      showDemoToast('Đã quay đầu 180°!');
+    });
+    dpad.appendChild(flip);
+  }
+  if (picker && !document.getElementById('nav5d-tree-go')) {
+    const sel = document.createElement('select');
+    sel.id = 'nav5d-tree'; sel.className = 'walk-select'; sel.title = 'Chọn số cây';
+    const syncTreeCount = () => {
+      const plotId = document.getElementById('nav5d-plot')?.value;
+      const rowNo = Number(document.getElementById('nav5d-row')?.value || 1);
+      const plot = getData()?.plots?.find(p => p.id === plotId);
+      const rd = plot?.plot_rows?.find(r => r.row_number === rowNo);
+      const maxTrees = Math.max(1, Number(rd?.coffee_count || 35));
+      const prev = Number(sel.value || 1);
+      sel.innerHTML = Array.from({ length: maxTrees }, (_, i) => `<option value="${i + 1}">Cây ${i + 1}/${maxTrees}</option>`).join('');
+      sel.value = String(Math.min(prev, maxTrees));
+    };
+    syncTreeCount();
+    document.getElementById('nav5d-plot')?.addEventListener('change', () => setTimeout(syncTreeCount, 60));
+    document.getElementById('nav5d-row')?.addEventListener('change', syncTreeCount);
+    document.getElementById('nav5d-row-prev')?.addEventListener('click', () => setTimeout(syncTreeCount, 60));
+    document.getElementById('nav5d-row-next')?.addEventListener('click', () => setTimeout(syncTreeCount, 60));
+
+    const go = document.createElement('button');
+    go.type = 'button'; go.id = 'nav5d-tree-go'; go.className = 'walk-chip';
+    go.style.background = 'rgba(16,185,129,0.28)'; go.textContent = 'Tới cây';
+    go.addEventListener('click', () => {
+      const f3d = getEngine(); if (!f3d) return;
+      const plotId = document.getElementById('nav5d-plot')?.value;
+      const rowNo = Number(document.getElementById('nav5d-row')?.value || 1);
+      const treeNo = Number(sel.value || 1);
+      const plot = getData()?.plots?.find(p => p.id === plotId);
+      const seg = plot ? f3d.getRowSegmentInPlot(plot, rowNo) : null;
+      if (!seg) { showDemoToast('Chưa tìm thấy hàng cây này!'); return; }
+      const rd = plot?.plot_rows?.find(r => r.row_number === rowNo);
+      const maxTrees = Math.max(1, Number(rd?.coffee_count || 35));
+      const f = maxTrees === 1 ? 0.5 : Math.max(0, Math.min(1, (treeNo - 1) / (maxTrees - 1)));
+      const [sx, sz] = seg.startXZ, [ex, ez] = seg.endXZ;
+      const x = sx + (ex - sx) * f;
+      const z = sz + (ez - sz) * f;
+      const yaw = Math.atan2(-(ex - sx), -(ez - sz));
+      f3d.walkMode = true; f3d.viewMode = 'WALK';
+      if (f3d.controls) f3d.controls.enabled = false;
+      f3d.moveWalkCameraSmooth(x, z, yaw, -0.04, `${plot.code} • H${rowNo} • Cây ${treeNo}/${maxTrees}`);
+      const elev = Math.round(684 + f3d.getTerrainHeight(x, z));
+      const covered = ov.plan.emitters.some(em => Math.hypot(x - em.x, z - em.z) <= Number(em.radius || 5.5));
+      showTreeCard(`Cà phê • ${plot.code} H${rowNo} #${treeNo}`, `
+        <span>Vị trí</span><span class="v">${plot.code} • Hàng ${rowNo}</span>
+        <span>Cây số</span><span class="v">${treeNo} / ${maxTrees}</span>
+        <span>Tuổi cây</span><span class="v">${plot.age_years || (2027 - (plot.planted_year || 2018))} năm</span>
+        <span>Cao độ</span><span class="v">${elev} m</span>
+        <span>Tưới tiêu</span><span class="v" style="color:${covered ? '#065f46' : '#9a3412'};">${covered ? 'Đã phủ béc' : 'Chưa tưới'}</span>
+        <span>Sâu bệnh</span><span class="v">${(plot.open_pests_count || 0) > 0 ? 'Cần kiểm tra' : 'Bình thường'}</span>
+      `);
+      showDemoToast(`Đã đi tới ${plot.code} • Hàng ${rowNo} • Cây ${treeNo}`);
+    });
+    picker.append(sel, go);
+  }
+}
+
+// ==================== 4. TÍNH TOÁN & VẼ TƯỚI LÊN CẢ WEBGL 3D GỐC VÀ 2.5D FALLBACK GỐC ====================
+function computeStats() {
+  let mainM = 0, branchM = 0, mainCost = 0, branchCost = 0;
+  ov.plan.pipes.forEach(pp => {
+    let len = 0;
+    for (let i = 1; i < pp.pts.length; i++) len += Math.hypot(pp.pts[i][0] - pp.pts[i - 1][0], pp.pts[i][1] - pp.pts[i - 1][1]);
+    if (pp.kind === 'MAIN') { mainM += len; mainCost += len * (UNIT_PRICES.PIPE_MAIN[pp.mat] || 22000); }
+    else { branchM += len; branchCost += len * (UNIT_PRICES.PIPE_BRANCH[pp.mat] || 3500); }
+  });
+  const coffee = getAllCoffeePoints();
+  const dry = new Set(); let cov = 0;
+  coffee.forEach(tr => {
+    if (ov.plan.emitters.some(em => Math.hypot(tr.x - em.x, tr.z - em.z) <= Number(em.radius || 5))) cov++;
+    else dry.add(tr.id);
+  });
+  const cost = Math.round(mainCost + branchCost + ov.plan.emitters.length * 12000 + ov.plan.valves.length * 65000 + ov.plan.pumps.length * 6000000);
+  return { mainM, branchM, mainCost: Math.round(mainCost), branchCost: Math.round(branchCost), covered: cov, total: coffee.length, dry, cost };
+}
+
+function rebuildIrrigation() {
+  const st = computeStats();
+  ov.drySet = st.dry;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('irr-st-main', `${fmtNum(st.mainM)} m`);
+  set('irr-st-branch', `${fmtNum(st.branchM)} m`);
+  set('irr-st-pv', `${ov.plan.pumps.length} / ${ov.plan.valves.length}`);
+  set('irr-st-em', fmtNum(ov.plan.emitters.length));
+  set('irr-st-cov', `${fmtNum(st.covered)} / ${fmtNum(st.total)}`);
+  set('irr-st-dry', `${fmtNum(st.dry.size)} cây`);
+  set('irr-st-cost', fmtVnd(st.cost));
+
+  const f3d = getEngine();
+  if (!f3d?.scene || !f3d.webglAvailable) return;
+  if (!ov.irrGroup3D) { ov.irrGroup3D = new THREE.Group(); f3d.scene.add(ov.irrGroup3D); }
+  while (ov.irrGroup3D.children.length) ov.irrGroup3D.remove(ov.irrGroup3D.children[0]);
+  if (!ov.irrOpen) return;
+
+  const hAt = (x, z) => f3d.getTerrainHeight(x, z);
+  ov.plan.pipes.forEach(pp => {
+    if (pp.pts.length < 2) return;
+    const isSel = ov.selected?.type === 'PIPE' && ov.selected?.id === pp.id;
+    const pts = pp.pts.map(([x, z]) => new THREE.Vector3(x, hAt(x, z) + 1.05, z));
+    const r = pp.kind === 'MAIN' ? Math.max(0.32, (pp.dia || 49) / 110) : Math.max(0.18, (pp.dia || 16) / 100);
+    const m = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(8, pts.length * 5), r, 6, false),
+      new THREE.MeshBasicMaterial({ color: isSel ? 0xfbbf24 : (pp.kind === 'MAIN' ? 0x0284c7 : 0x06b6d4) })
+    );
+    m.userData = { irrType: 'PIPE', irrId: pp.id };
+    ov.irrGroup3D.add(m);
+    if (isSel) {
+      pp.pts.forEach(([x, z], idx) => {
+        const nd = new THREE.Mesh(new THREE.SphereGeometry(1.15, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        nd.position.set(x, hAt(x, z) + 1.5, z);
+        nd.userData = { irrType: 'PIPE_NODE', irrId: pp.id, nodeIdx: idx };
+        ov.irrGroup3D.add(nd);
+      });
+    }
+  });
+  ov.plan.pumps.forEach(pm => {
+    const sel = ov.selected?.type === 'PUMP' && ov.selected?.id === pm.id;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.2, 2.4), new THREE.MeshStandardMaterial({ color: sel ? 0xfbbf24 : 0x1d4ed8 }));
+    m.position.set(pm.x, hAt(pm.x, pm.z) + 1.3, pm.z); m.userData = { irrType: 'PUMP', irrId: pm.id }; ov.irrGroup3D.add(m);
+  });
+  ov.plan.valves.forEach(vl => {
+    const sel = ov.selected?.type === 'VALVE' && ov.selected?.id === vl.id;
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(1.3), new THREE.MeshStandardMaterial({ color: sel ? 0xfbbf24 : 0xf97316 }));
+    m.position.set(vl.x, hAt(vl.x, vl.z) + 1.4, vl.z); m.userData = { irrType: 'VALVE', irrId: vl.id }; ov.irrGroup3D.add(m);
+  });
+  ov.plan.emitters.forEach(em => {
+    const sel = ov.selected?.type === 'EMITTER' && ov.selected?.id === em.id;
+    const gy = hAt(em.x, em.z);
+    const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 1.7, 7), new THREE.MeshBasicMaterial({ color: sel ? 0xfbbf24 : 0x0ea5e9 }));
+    hd.position.set(em.x, gy + 0.9, em.z); hd.userData = { irrType: 'EMITTER', irrId: em.id }; ov.irrGroup3D.add(hd);
+    if (ov.showSpray) {
+      const rg = new THREE.Mesh(
+        new THREE.CircleGeometry(Number(em.radius || 5.5), 20),
+        new THREE.MeshBasicMaterial({ color: sel ? 0xfbbf24 : 0x38bdf8, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+      );
+      rg.rotation.x = -Math.PI / 2; rg.position.set(em.x, gy + 0.65, em.z); ov.irrGroup3D.add(rg);
+    }
+  });
+  // Vòng cam đánh dấu cây chưa được tưới (InstancedMesh mượt)
+  if (ov.showDry && st.dry.size) {
+    const dryPts = getAllCoffeePoints().filter(tr => st.dry.has(tr.id));
+    if (dryPts.length) {
+      const rgGeo = new THREE.RingGeometry(1.25, 1.6, 10); rgGeo.rotateX(-Math.PI / 2);
+      const dm = new THREE.InstancedMesh(rgGeo, new THREE.MeshBasicMaterial({ color: 0xea580c, transparent: true, opacity: 0.78, side: THREE.DoubleSide }), dryPts.length);
+      const dummy = new THREE.Object3D();
+      dryPts.forEach((tr, i) => { dummy.position.set(tr.x, hAt(tr.x, tr.z) + 0.55, tr.z); dummy.updateMatrix(); dm.setMatrixAt(i, dummy.matrix); });
+      dm.instanceMatrix.needsUpdate = true;
+      ov.irrGroup3D.add(dm);
+    }
+  }
+}
+
+function attachEngineHooks() {
+  const f3d = getEngine();
+  if (!f3d || f3d._ovHooked) return;
+  f3d._ovHooked = true;
+  if (!f3d.webglReady && !document.getElementById('ov-nowebgl-notice')) {
+    const wrap = document.querySelector('#tab-overview .stage-3d-wrapper');
+    if (wrap) {
+      const note = document.createElement('div');
+      note.id = 'ov-nowebgl-notice';
+      note.style.cssText = 'position:absolute;bottom:14px;left:120px;z-index:38;background:rgba(254,243,199,0.96);color:#78350f;border:1.5px solid #d97706;border-radius:9px;padding:5px 12px;font-size:12px;font-weight:700;display:flex;align-items:center;gap:8px;max-width:min(600px, calc(100% - 480px));box-shadow:0 4px 12px rgba(0,0,0,0.22);';
+      note.innerHTML = '<span>ℹ️ Cửa sổ này đang khóa 3D WebGL (nên hiển thị 2.5D). Mở <strong>http://127.0.0.1:8686/</strong> bằng <strong>Google Chrome</strong> để xem đầy đủ mô hình 3D.</span><button type="button" style="border:none;background:transparent;font-weight:900;cursor:pointer;color:#78350f;" onclick="this.parentElement.remove()">✕</button>';
+      wrap.appendChild(note);
+    }
+  }
+  f3d.onFallbackAfterDraw = (ctx, w, h) => {
+    // Vẽ đầy đủ cả 3 nhánh đường (nhánh phụ mờ, nhánh đang đi vàng đậm) + 2 Ngã 3 + người đi bộ 5D
+    if (hike.active && (hike.route.length || hike.branchRoutes?.MAIN?.length)) {
+      const pr = (x, z) => f3d.projectFallbackPoint(x, f3d.getTerrainHeight(x, z) + 1.15, z, w, h);
+      ctx.save();
+      ROAD_BRANCHES.forEach(br => {
+        const isAct = br.id === hike.activeBranchId;
+        ctx.beginPath();
+        br.pts.forEach(([x, z], i) => { const p = pr(x, z); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+        ctx.strokeStyle = isAct ? 'rgba(255,176,0,0.95)' : 'rgba(255,235,170,0.55)';
+        ctx.lineWidth = isAct ? 3.8 : 2.2;
+        if (isAct) ctx.setLineDash([7, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      });
+      ROAD_JUNCTIONS.forEach(jc => {
+        const p = pr(jc.x, jc.z);
+        ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = '#d97706'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      });
+      HIKE_CHECKPOINTS.forEach(cp => {
+        const p = pr(cp.x, cp.z);
+        ctx.fillStyle = hike.visited.has(cp.id) ? '#10b981' : '#38bdf8';
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4.4, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4; ctx.stroke();
+      });
+      if (f3d.walkPos) {
+        const wp = pr(f3d.walkPos.x, f3d.walkPos.z);
+        const yaw = f3d.walkYaw || 0;
+        const look = pr(f3d.walkPos.x - Math.sin(yaw) * 14, f3d.walkPos.z - Math.cos(yaw) * 14);
+        const ang = Math.atan2(look.y - wp.y, look.x - wp.x);
+        ctx.fillStyle = 'rgba(255,176,0,0.34)';
+        ctx.beginPath(); ctx.moveTo(wp.x, wp.y); ctx.arc(wp.x, wp.y, 26, ang - 0.52, ang + 0.52); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(255,140,0,0.38)';
+        ctx.beginPath(); ctx.arc(wp.x, wp.y, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ff6b00'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(wp.x, wp.y, 6.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (!ov.irrOpen) return;
+    const pr = (x, z) => f3d.projectFallbackPoint(x, f3d.getTerrainHeight(x, z) + 0.85, z, w, h);
+    ov.plan.pipes.forEach(pp => {
+      ctx.beginPath();
+      pp.pts.forEach(([x, z], i) => { const p = pr(x, z); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+      ctx.strokeStyle = pp.kind === 'MAIN' ? '#0284c7' : '#06b6d4';
+      ctx.lineWidth = pp.kind === 'MAIN' ? 4 : 2.2; ctx.stroke();
+    });
+    ov.plan.emitters.forEach(em => {
+      const p = pr(em.x, em.z);
+      if (ov.showSpray) {
+        const edge = pr(em.x + Number(em.radius || 5), em.z);
+        const r = Math.max(8, Math.hypot(edge.x - p.x, edge.y - p.y));
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(56,189,248,0.26)'; ctx.fill();
+      }
+      ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill();
+    });
+    ov.plan.pumps.forEach(pm => { const p = pr(pm.x, pm.z); ctx.fillStyle = '#1d4ed8'; ctx.fillRect(p.x - 5, p.y - 5, 10, 10); });
+    ov.plan.valves.forEach(vl => { const p = pr(vl.x, vl.z); ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill(); });
+    if (ov.showDry && ov.drySet.size) {
+      ctx.strokeStyle = 'rgba(234,88,12,0.72)'; ctx.lineWidth = 1.1;
+      getAllCoffeePoints().forEach(tr => {
+        if (!ov.drySet.has(tr.id)) return;
+        const p = pr(tr.x, tr.z);
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4.2, 0, Math.PI * 2); ctx.stroke();
+      });
+    }
+  };
+
+  // Kéo thả bơm / van / béc / đỉnh ống & đặt mới trên bản đồ 3D WebGL
+  const dom = f3d.container;
+  if (dom && f3d.webglAvailable) {
+    const ray = new THREE.Raycaster();
+    const ptr = new THREE.Vector2();
+    const hitPlane = (clientX, clientY) => {
+      const rect = dom.getBoundingClientRect();
+      ptr.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      ptr.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      ray.setFromCamera(ptr, f3d.camera);
+      const pt = new THREE.Vector3();
+      return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -10), pt) ? pt : null;
+    };
+    const pickIrr = (clientX, clientY) => {
+      if (!ov.irrGroup3D) return null;
+      const rect = dom.getBoundingClientRect();
+      ptr.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      ptr.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      ray.setFromCamera(ptr, f3d.camera);
+      const hits = ray.intersectObjects(ov.irrGroup3D.children, false).filter(h => h.object.userData?.irrType);
+      return hits.length ? hits[0].object.userData : null;
+    };
+
+    dom.addEventListener('pointerdown', (e) => {
+      if (!ov.irrOpen || ov.tool !== 'SELECT' || !f3d.camera) return;
+      if (e.target.closest('#irr-demo-panel, .hud-toolbar, .ov-hud-top-right, #walk-5d-panel')) return;
+      const ud = pickIrr(e.clientX, e.clientY);
+      if (ud) {
+        if (ud.irrType === 'PIPE_NODE') {
+          ov.dragging = { ...ud, moved: false };
+          if (f3d.controls) f3d.controls.enabled = false;
+        } else {
+          ov.selected = { type: ud.irrType, id: ud.irrId };
+          if (['PUMP', 'VALVE', 'EMITTER'].includes(ud.irrType)) {
+            ov.dragging = { ...ov.selected, moved: false };
+            if (f3d.controls) f3d.controls.enabled = false;
+          }
+          renderIrrProps(); rebuildIrrigation();
+        }
+      }
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!ov.dragging || !f3d.camera) return;
+      const pt = hitPlane(e.clientX, e.clientY); if (!pt) return;
+      if (!ov.dragging.moved) { pushUndo(); ov.dragging.moved = true; }
+      const nx = Math.round(pt.x * 10) / 10, nz = Math.round(pt.z * 10) / 10;
+      if (ov.dragging.irrType === 'PIPE_NODE') {
+        const pp = ov.plan.pipes.find(x => x.id === ov.dragging.irrId);
+        if (pp) pp.pts[ov.dragging.nodeIdx] = [nx, nz];
+      } else {
+        const coll = ov.dragging.type === 'PUMP' ? ov.plan.pumps : (ov.dragging.type === 'VALVE' ? ov.plan.valves : ov.plan.emitters);
+        const obj = coll.find(x => x.id === ov.dragging.id);
+        if (obj) { obj.x = nx; obj.z = nz; }
+      }
+      rebuildIrrigation();
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (ov.dragging) {
+        const mv = ov.dragging.moved; ov.dragging = null;
+        if (f3d.controls && !f3d.walkMode) f3d.controls.enabled = true;
+        if (mv) showDemoToast('Đã di chuyển (Ctrl+Z để hoàn tác)');
+        return;
+      }
+      if (!ov.irrOpen || ov.tool === 'SELECT' || !f3d.camera) return;
+      if (e.target.closest('#irr-demo-panel, .hud-toolbar, .ov-hud-top-right, #walk-5d-panel')) return;
+      if (ov.tool === 'DELETE') {
+        const ud = pickIrr(e.clientX, e.clientY);
+        if (ud) { pushUndo(); deleteIrrItem(ud.irrType, ud.irrId); }
+        return;
+      }
+      const pt = hitPlane(e.clientX, e.clientY); if (!pt) return;
+      const x = Math.round(pt.x * 10) / 10, z = Math.round(pt.z * 10) / 10;
+      if (ov.tool === 'PUMP') { pushUndo(); ov.plan.pumps.push({ id: `P-${Date.now() % 10000}`, x, z }); rebuildIrrigation(); showDemoToast('Đã đặt máy bơm'); }
+      else if (ov.tool === 'VALVE') { pushUndo(); ov.plan.valves.push({ id: `V-${Date.now() % 10000}`, x, z }); rebuildIrrigation(); showDemoToast('Đã đặt van khóa'); }
+      else if (ov.tool === 'EMITTER') {
+        pushUndo();
+        const rad = Number(document.getElementById('irr-auto-rad')?.value || 5.5);
+        ov.plan.emitters.push({ id: `EM-${Date.now() % 10000}`, x, z, radius: rad, spacing: 9 });
+        rebuildIrrigation(); showDemoToast('Đã đặt béc tưới');
+      } else if (ov.tool === 'MAIN_PIPE' || ov.tool === 'BRANCH_PIPE') {
+        if (!ov.draftPipe) ov.draftPipe = { kind: ov.tool === 'MAIN_PIPE' ? 'MAIN' : 'BRANCH', pts: [] };
+        ov.draftPipe.pts.push([x, z]);
+        document.getElementById('irr-pipe-hint').style.display = '';
+        showDemoToast(`Đã chấm điểm thứ ${ov.draftPipe.pts.length} — bấm Hoàn tất khi xong`);
+      }
+    });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (ov.irrOpen && e.ctrlKey && e.key.toLowerCase() === 'z') {
+      e.preventDefault(); document.getElementById('irr-undo')?.click();
+    }
+  });
+}
+
+function updateActiveTabClass() {
+  const isOv = !!document.getElementById('tab-overview')?.classList.contains('active');
+  document.body.classList.toggle('ov-demo-active', isOv);
+}
+
+// ==================== 5. BIỂU ĐỒ MẶT CẮT HÌNH CUNG KHI BẤM "MẶT CẮT DỐC" ====================
+function buildSlopeArcSvg(f3d, axis = 'NS') {
+  const W = 310, H = 96, padL = 30, padR = 12, padT = 14, padB = 22;
+  const samples = [];
+  for (let i = 0; i <= 30; i++) {
+    const t = i / 30;
+    const x = axis === 'NS' ? -2 : -92 + t * 184;
+    const z = axis === 'NS' ? 104 - t * 214 : -34;
+    const h = f3d.getTerrainHeight(x, z);
+    samples.push({ t, h, el: Math.round(684 + h) });
+  }
+  const minH = 2, maxH = 29;
+  const sx = (t) => padL + t * (W - padL - padR);
+  const sy = (h) => H - padB - ((h - minH) / (maxH - minH)) * (H - padT - padB);
+  const lineD = samples.map((p, i) => `${i === 0 ? 'M' : 'L'}${sx(p.t).toFixed(1)},${sy(p.h).toFixed(1)}`).join(' ');
+  const fillD = `${lineD} L${sx(1).toFixed(1)},${(H - padB).toFixed(1)} L${sx(0).toFixed(1)},${(H - padB).toFixed(1)} Z`;
+  const peak = samples.reduce((a, b) => (b.h > a.h ? b : a), samples[0]);
+  const sStart = samples[0], sEnd = samples[samples.length - 1];
+  const sHouse = samples.find(p => Math.abs(p.t - 0.25) < 0.03) || sStart;
+  const labels = axis === 'NS'
+    ? [[0.06, `Cổng ${sStart.el}m`], [0.33, `Nhà ${sHouse.el}m`], [peak.t, `Đỉnh ${peak.el}m`], [0.94, `Bắc ${sEnd.el}m`]]
+    : [[0.06, `Tây ${sStart.el}m`], [peak.t, `Đỉnh ${peak.el}m`], [0.94, `Đông ${sEnd.el}m`]];
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" style="display:block;">
+    <path d="${fillD}" fill="rgba(22,163,74,0.22)" />
+    <path d="${lineD}" fill="none" stroke="#065f46" stroke-width="2.5" />
+    <circle cx="${sx(peak.t).toFixed(1)}" cy="${sy(peak.h).toFixed(1)}" r="3.5" fill="#dc2626" />
+    <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#94a3b8" stroke-width="1" />
+    <text x="4" y="${padT + 4}" font-size="10" font-weight="700" fill="#475569">710m</text>
+    <text x="4" y="${H - padB}" font-size="10" font-weight="700" fill="#475569">686m</text>
+    ${labels.map(([t, txt]) => `<text x="${sx(t).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1e293b">${txt}</text>`).join('')}
+  </svg>`;
+}
+
+function bindSlopeProfileCard() {
+  const btnSlope = document.getElementById('btn-view-slope');
+  if (!btnSlope || btnSlope._ovSlopeBound) return;
+  btnSlope._ovSlopeBound = true;
+  const wrap = document.querySelector('#tab-overview .stage-3d-wrapper');
+  let card = document.getElementById('ov-slope-card');
+  if (!card && wrap) {
+    card = document.createElement('div');
+    card.id = 'ov-slope-card';
+    card.style.cssText = 'position:absolute;bottom:14px;right:14px;width:336px;max-width:calc(100% - 28px);background:rgba(255,255,255,0.96);color:#111827;border:2px solid #065f46;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,0.28);z-index:39;display:none;overflow:hidden;';
+    card.innerHTML = `<div style="background:#dcfce7;border-bottom:1.5px solid #065f46;padding:6px 10px;display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:12.5px;">
+      <span>⛰️ Mặt cắt ngọn đồi nhỏ hình cung</span>
+      <button type="button" id="ov-slope-close" style="border:none;background:transparent;font-weight:900;cursor:pointer;font-size:13px;">✕</button>
+    </div>
+    <div style="padding:7px 10px;display:flex;flex-direction:column;gap:5px;font-size:11.5px;font-weight:700;">
+      <div style="color:#065f46;">Mặt cắt Nam → Bắc (Cổng → Ao → Đỉnh → Bắc)</div>
+      <div id="ov-slope-svg-ns"></div>
+      <div style="color:#065f46;">Mặt cắt Tây → Đông (qua sườn đồi)</div>
+      <div id="ov-slope-svg-we"></div>
+    </div>`;
+    wrap.appendChild(card);
+    document.getElementById('ov-slope-close').addEventListener('click', () => { card.style.display = 'none'; });
+  }
+  btnSlope.addEventListener('click', () => {
+    const f3d = getEngine();
+    if (!f3d || !card) return;
+    document.getElementById('ov-slope-svg-ns').innerHTML = buildSlopeArcSvg(f3d, 'NS');
+    document.getElementById('ov-slope-svg-we').innerHTML = buildSlopeArcSvg(f3d, 'WE');
+    card.style.display = 'block';
+  });
+  ['btn-view-iso', 'btn-view-top', 'btn-view-walk', 'btn-view-rows'].forEach(id => {
+    document.getElementById(id)?.addEventListener('click', () => { if (card) card.style.display = 'none'; });
+  });
+}
+
+// ==================== 6. ĐI DẠO 5D & MẠNG ĐƯỜNG RẼ NHÁNH (PEWAI + STREET VIEW) ====================
+// Khớp 100% tọa độ internal_paths trong bootstrap.json
+const ROAD_BRANCHES = [
+  {
+    id: 'MAIN',
+    name: 'Trục chính (Ngoài cổng → Cổng sắt → Nhà ở → Nhà kho → Ngã 3 Ao 1 → Cà trung)',
+    shortName: 'Trục chính',
+    pts: [[-26, 108], [-26, 96], [-26, 54], [-24, 16], [-22, -6], [-22, -40], [-22, -74]],
+  },
+  {
+    id: 'CROSS_PONDS',
+    name: 'Đường ngang (Ngã 3 Ao 1 → Ao 1 & Ao 2 → Ranh Đông)',
+    shortName: 'Ao 1 & Ao 2',
+    pts: [[-22, -6], [-7.5, -6.5], [10, -7], [24, -8], [42, -9], [86, -11]],
+  },
+  {
+    id: 'EAST_NORTH',
+    name: 'Đường Đông (Ngã 3 Ao 2 → Cạnh phải Ao 2 → Đỉnh Đông)',
+    shortName: 'Đường Đông',
+    pts: [[24, -8], [24, -40], [18, -74]],
+  },
+];
+
+const ROAD_JUNCTIONS = [
+  {
+    id: 'J1',
+    name: 'Ngã 3 Ao 1',
+    signText: 'Ngã 3: ▲ Cà trung · ➡ Ao 1 & 2',
+    x: -22,
+    z: -6,
+    radius: 12,
+    exits: [
+      { id: 'J1_NORTH', label: 'Lên Vườn cà trung', short: 'Lên cà trung', branch: 'MAIN', targetX: -22, targetZ: -25, dir: 1, yawVec: [0, -1] },
+      { id: 'J1_EAST', label: 'Qua Ao 1 & Ao 2', short: 'Ao 1 & Ao 2', branch: 'CROSS_PONDS', targetX: -4, targetZ: -6.5, dir: 1, yawVec: [1, -0.04] },
+      { id: 'J1_SOUTH', label: 'Về Nhà kho / Cổng sắt', short: 'Về Nhà kho', branch: 'MAIN', targetX: -24, targetZ: 14, dir: -1, yawVec: [-0.09, 1] },
+    ],
+  },
+  {
+    id: 'J2',
+    name: 'Ngã 3 Ao 2',
+    signText: 'Ngã 3: ▲ Cạnh Ao 2 · ➡ Phía Đông',
+    x: 24,
+    z: -8,
+    radius: 12,
+    exits: [
+      { id: 'J2_NORTH', label: 'Lên cạnh phải Ao 2', short: 'Cạnh Ao 2', branch: 'EAST_NORTH', targetX: 24, targetZ: -26, dir: 1, yawVec: [0, -1] },
+      { id: 'J2_EAST', label: 'Đi tiếp phía Đông', short: 'Phía Đông', branch: 'CROSS_PONDS', targetX: 43, targetZ: -9, dir: 1, yawVec: [1, -0.05] },
+      { id: 'J2_WEST', label: 'Quay lại Ao 1', short: 'Lại Ao 1', branch: 'CROSS_PONDS', targetX: 5, targetZ: -7, dir: -1, yawVec: [-1, 0.05] },
+    ],
+  },
+];
+
+const HIKE_CHECKPOINTS = [
+  { id: 'GATE', name: 'Ngoài cổng sắt vào vườn', x: -26, z: 108, branch: 'MAIN', dir: 1, note: 'Bên ngoài cổng sắt lối vào chính' },
+  { id: 'HOUSE', name: 'Nhà ở & Giếng nước', x: -26, z: 54, branch: 'MAIN', dir: 1, note: 'Khu sinh hoạt trung tâm' },
+  { id: 'WH', name: 'Chuồng gà & Nhà kho', x: -24, z: 16, branch: 'MAIN', dir: 1, note: 'Sân kho chứa vật tư' },
+  { id: 'J1', name: 'Ngã 3 Ao 1', x: -22, z: -6, branch: 'MAIN', dir: 1, note: 'Rẽ phải qua Ao 1 & Ao 2 hoặc đi thẳng lên cà trung' },
+  { id: 'SUMMIT', name: 'Đỉnh Vườn cà trung', x: -22, z: -56, branch: 'MAIN', dir: 1, note: 'Đỉnh ngọn đồi nhỏ hình cung ~710 m' },
+  { id: 'J2', name: 'Ngã 3 Ao 2', x: 24, z: -8, branch: 'CROSS_PONDS', dir: 1, note: 'Rẽ trái lên cạnh Ao 2 hoặc đi tiếp phía Đông' },
+  { id: 'EAST_TOP', name: 'Đỉnh Đông Vườn cà trung', x: 18, z: -74, branch: 'EAST_NORTH', dir: 1, note: 'Nhánh Đông giáp Ao 2 & Vườn cà trung' },
+];
+
+const hike = {
+  active: false,
+  activeBranchId: 'MAIN',
+  branchRoutes: {},
+  progress: 0, // 0..1 trên nhánh hiện tại
+  flying: false,
+  dir: 1, // +1 tiến, -1 lùi
+  speed: 1,
+  mood: 'NOON', // MORNING | NOON | SUNSET
+  visited: new Set(['GATE']),
+  raf: null,
+  lastT: 0,
+  route: [],
+  totalDist: 0,
+  nearbyJunction: null,
+};
+
+function shortestAngleDelta(target, current) {
+  let d = target - current;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+function buildSingleBranchRoute(br) {
+  const f3d = getEngine();
+  if (!f3d) return [];
+  const pts = [];
+  let dist = 0, climb = 0;
+  for (let i = 0; i < br.pts.length - 1; i++) {
+    const [ax, az] = br.pts[i];
+    const [bx, bz] = br.pts[i + 1];
+    const segLen = Math.hypot(bx - ax, bz - az) || 1;
+    const steps = Math.max(4, Math.ceil(segLen / 2.6));
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      const x = ax + (bx - ax) * t;
+      const z = az + (bz - az) * t;
+      const el = Math.round(684 + f3d.getTerrainHeight(x, z));
+      if (pts.length) {
+        const prev = pts[pts.length - 1];
+        dist += Math.hypot(x - prev.x, z - prev.z);
+        if (el > prev.el) climb += (el - prev.el);
+      }
+      pts.push({ x, z, el, dist, climb, cp: null, name: br.shortName, branchId: br.id });
+    }
+  }
+  const [lx, lz] = br.pts[br.pts.length - 1];
+  const lel = Math.round(684 + f3d.getTerrainHeight(lx, lz));
+  if (pts.length) {
+    const prev = pts[pts.length - 1];
+    dist += Math.hypot(lx - prev.x, lz - prev.z);
+    if (lel > prev.el) climb += (lel - prev.el);
+  }
+  pts.push({ x: lx, z: lz, el: lel, dist, climb, cp: null, name: br.shortName, branchId: br.id });
+  // Gán mỗi mốc Checkpoint đúng 1 điểm GẦN NHẤT duy nhất trên nhánh (không bao giờ lặp chữ!)
+  HIKE_CHECKPOINTS.forEach(c => {
+    const onBranch = c.branch === br.id || c.id === 'J1' || c.id === 'J2';
+    if (!onBranch) return;
+    let bestI = -1, bestD = 4.2;
+    pts.forEach((p, idx) => {
+      const dd = Math.hypot(p.x - c.x, p.z - c.z);
+      if (dd < bestD) { bestD = dd; bestI = idx; }
+    });
+    if (bestI >= 0) {
+      pts[bestI].cp = c;
+      pts[bestI].name = c.name;
+    }
+  });
+  return pts;
+}
+
+function buildHikeRoute() {
+  hike.branchRoutes = {};
+  ROAD_BRANCHES.forEach(br => { hike.branchRoutes[br.id] = buildSingleBranchRoute(br); });
+  if (!hike.branchRoutes[hike.activeBranchId]) hike.activeBranchId = 'MAIN';
+  hike.route = hike.branchRoutes[hike.activeBranchId] || [];
+  hike.totalDist = hike.route.length ? (hike.route[hike.route.length - 1].dist || 1) : 1;
+  return hike.route;
+}
+
+function findNearbyJunction(x, z) {
+  if (hike.rowMode) return null;
+  let best = null, bestD = Infinity;
+  for (const jc of ROAD_JUNCTIONS) {
+    const d = Math.hypot(x - jc.x, z - jc.z);
+    if (d <= jc.radius && d < bestD) { bestD = d; best = jc; }
+  }
+  return best;
+}
+
+function computeJunctionNav(jc, walkYaw) {
+  if (!jc) return [];
+  const raw = jc.exits.map(ex => {
+    const exitYaw = Math.atan2(-ex.yawVec[0], -ex.yawVec[1]);
+    const dAng = shortestAngleDelta(exitYaw, walkYaw || 0);
+    let slot = 'BACK', verb = 'Quay lại', icon = '⬇', isTurn = false;
+    if (Math.abs(dAng) < 0.78) {
+      slot = 'FWD'; verb = 'Đi thẳng'; icon = '⬆'; isTurn = false;
+    } else if (dAng >= 0.78 && dAng <= 2.36) {
+      slot = 'LEFT'; verb = 'Rẽ trái'; icon = '⬅'; isTurn = true;
+    } else if (dAng <= -0.78 && dAng >= -2.36) {
+      slot = 'RIGHT'; verb = 'Rẽ phải'; icon = '➡'; isTurn = true;
+    }
+    return {
+      exit: ex,
+      slot,
+      isTurn,
+      short: `${verb}: ${ex.short}`,
+      btnLabel: `${icon} ${verb}: ${ex.label}`,
+      action: { type: 'TURN_BRANCH', branch: ex.branch, targetX: ex.targetX, targetZ: ex.targetZ, dir: ex.dir, yaw: exitYaw, label: ex.label },
+    };
+  });
+  // Đảm bảo không 2 nhánh bị chồng chung 1 ô mũi tên
+  const used = new Set();
+  const order = ['FWD', 'RIGHT', 'LEFT', 'BACK'];
+  raw.forEach(item => {
+    if (used.has(item.slot)) {
+      const alt = order.find(s => !used.has(s));
+      if (alt) item.slot = alt;
+    }
+    used.add(item.slot);
+  });
+  return raw;
+}
+
+function syncBranchPills() {
+  document.querySelectorAll('[data-hk-branch]').forEach(b => {
+    b.classList.toggle('active', b.dataset.hkBranch === hike.activeBranchId && !hike.rowMode);
+  });
+}
+
+function updateJunctionBar() {
+  const f3d = getEngine();
+  const bar = document.getElementById('hk-junction-bar');
+  if (!f3d || !bar) return;
+  const cx = f3d.walkPos?.x ?? -26;
+  const cz = f3d.walkPos?.z ?? 96;
+  const jc = findNearbyJunction(cx, cz);
+  hike.nearbyJunction = jc;
+  if (!hike.active || !jc) {
+    bar.classList.remove('open');
+    return;
+  }
+  const nav = computeJunctionNav(jc, f3d.walkYaw || 0);
+  bar.innerHTML = `<span class="hk-junc-title">🔀 ${jc.name}:</span>` + nav.map((n, i) =>
+    `<button type="button" class="hk-junc-btn ${n.slot === 'BACK' ? 'is-back' : (n.isTurn ? 'is-turn' : '')}" data-junc-idx="${i}">${n.btnLabel}</button>`
+  ).join('');
+  bar.querySelectorAll('[data-junc-idx]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const opt = nav[Number(btn.dataset.juncIdx)];
+      if (opt) executeBranchAction(opt.action);
+    });
+  });
+  bar.classList.add('open');
+}
+
+function switchBranch(branchId, targetX, targetZ, dir = 1, customYaw = null) {
+  const f3d = getEngine(); if (!f3d) return;
+  if (!hike.branchRoutes[branchId]) buildHikeRoute();
+  hike.rowMode = null;
+  hike.flying = false;
+  hike.activeBranchId = branchId;
+  hike.dir = dir >= 0 ? 1 : -1;
+  hike.route = hike.branchRoutes[branchId] || [];
+  if (!hike.route.length) return;
+  hike.totalDist = hike.route[hike.route.length - 1].dist || 1;
+
+  const fb = document.getElementById('hk-fly-btn');
+  if (fb) fb.textContent = '▶ Bay ngắm';
+  const brBtn = document.getElementById('hk-back-road');
+  if (brBtn) brBtn.style.display = 'none';
+  const rh = document.getElementById('hk-row-hint');
+  if (rh) rh.textContent = 'Kéo biểu đồ độ cao để tua • Đến Ngã 3 có mũi tên rẽ nhánh';
+  document.getElementById('ov-tree-card')?.classList.remove('open');
+
+  let bestI = 0, bestD = Infinity;
+  if (typeof targetX === 'number' && typeof targetZ === 'number') {
+    hike.route.forEach((p, i) => {
+      const d = Math.hypot(p.x - targetX, p.z - targetZ);
+      if (d < bestD) { bestD = d; bestI = i; }
+    });
+  }
+  hike.progress = bestI / Math.max(1, hike.route.length - 1);
+  const cur = hike.route[bestI];
+  if (cur.cp) hike.visited.add(cur.cp.id);
+  const lookI = Math.max(0, Math.min(hike.route.length - 1, bestI + (hike.dir >= 0 ? 2 : -2)));
+  const look = hike.route[lookI] || cur;
+  const yaw = (typeof customYaw === 'number')
+    ? customYaw
+    : ((look.x === cur.x && look.z === cur.z) ? (f3d.walkYaw || 0) : Math.atan2(-(look.x - cur.x), -(look.z - cur.z)));
+
+  f3d.walkAnim = null;
+  f3d.walkMode = true; f3d.viewMode = 'WALK';
+  if (f3d.walkWaypointsGroup) f3d.walkWaypointsGroup.visible = true;
+  if (f3d.controls) f3d.controls.enabled = false;
+  if (f3d.walkPos && typeof f3d.walkPos.set === 'function') {
+    f3d.walkPos.set(cur.x, f3d.getTerrainHeight(cur.x, cur.z) + 2.2, cur.z);
+  }
+  f3d.walkYaw = yaw;
+  f3d.walkPitch = -0.03;
+  if (!f3d.webglReady && f3d.fbCamera) {
+    f3d.fbCamera.targetPanX = cur.x; f3d.fbCamera.targetPanZ = cur.z;
+    f3d.fbCamera.targetZoom = Math.max(1.55, f3d.fbCamera.targetZoom || 1.55);
+    f3d.fbCamera.targetPitch = 0.72;
+  }
+
+  const stampBtn = document.getElementById('hk-stamp-btn');
+  if (stampBtn) stampBtn.textContent = `📍 Điểm ${hike.visited.size}/${HIKE_CHECKPOINTS.length}`;
+  const bMeta = ROAD_BRANCHES.find(b => b.id === branchId);
+  const tel = document.getElementById('ov-hike-telemetry');
+  if (tel) tel.textContent = `🔀 ${bMeta?.shortName || branchId} · ${Math.round(cur.dist)} m · Cao ${cur.el} m · ${cur.name}`;
+  syncBranchPills();
+  updateJunctionBar();
+  drawHikeProfile();
+  if (hike.sv) hike.sv.render();
+}
+
+// Tính chiều tiến/lùi theo đúng HƯỚNG MẮT ĐANG NHÌN (walkYaw) để quay 180° xong bấm Tiến luôn đi đúng về phía trước / ra cổng!
+function getLookSignAlongBranch(f3d) {
+  if (!f3d || !hike.route.length) return hike.dir >= 0 ? 1 : -1;
+  const idx = Math.max(0, Math.min(hike.route.length - 1, Math.round(hike.progress * (hike.route.length - 1))));
+  const a = hike.route[Math.max(0, idx - 1)];
+  const b = hike.route[Math.min(hike.route.length - 1, idx + 1)];
+  const tx = b.x - a.x, tz = b.z - a.z;
+  const fx = -Math.sin(f3d.walkYaw || 0), fz = -Math.cos(f3d.walkYaw || 0);
+  return (fx * tx + fz * tz) >= 0 ? 1 : -1;
+}
+
+function walkToGroundPoint(wx, wz) {
+  const f3d = getEngine(); if (!f3d) return;
+  hike.flying = false;
+  const fb = document.getElementById('hk-fly-btn');
+  if (fb) fb.textContent = '▶ Bay ngắm';
+  const curX = f3d.walkPos?.x ?? wx, curZ = f3d.walkPos?.z ?? wz;
+  const eyeH = hike.rowMode ? 1.65 : 2.2;
+  f3d.walkAnim = null;
+  f3d.walkMode = true; f3d.viewMode = 'WALK';
+  if (f3d.walkPos && typeof f3d.walkPos.set === 'function') {
+    f3d.walkPos.set(wx, f3d.getTerrainHeight(wx, wz) + eyeH, wz);
+  }
+  // Giữ hướng nhìn tự nhiên, chỉ cập nhật progress về điểm gần nhất trên tuyến đang đi
+  if (hike.route.length) {
+    let bestI = 0, bestD = Infinity;
+    hike.route.forEach((p, i) => { const d = Math.hypot(p.x - wx, p.z - wz); if (d < bestD) { bestD = d; bestI = i; } });
+    hike.progress = bestI / Math.max(1, hike.route.length - 1);
+  }
+  const el = Math.round(684 + f3d.getTerrainHeight(wx, wz));
+  const bMeta = ROAD_BRANCHES.find(b => b.id === hike.activeBranchId);
+  const tel = document.getElementById('ov-hike-telemetry');
+  if (tel && !hike.rowMode) tel.textContent = `${bMeta?.shortName || 'Tự do'} · Đi tới (${Math.round(wx)}, ${Math.round(wz)}) · Cao ${el} m`;
+  if (!f3d.webglReady && f3d.fbCamera) { f3d.fbCamera.targetPanX = wx; f3d.fbCamera.targetPanZ = wz; }
+  void curX; void curZ;
+  updateJunctionBar();
+  drawHikeProfile();
+  if (hike.sv) hike.sv.render();
+}
+
+function executeBranchAction(action) {
+  const f3d = getEngine(); if (!f3d) return;
+  if (action && typeof action === 'object') {
+    if (action.type === 'TURN_BRANCH') {
+      switchBranch(action.branch, action.targetX, action.targetZ, action.dir, action.yaw);
+      showDemoToast(`Đã rẽ: ${action.label}`);
+      return;
+    }
+    if (action.type === 'YAW') {
+      f3d.walkYaw = (f3d.walkYaw || 0) + (action.delta || 0);
+      updateJunctionBar();
+      if (hike.sv) hike.sv.render();
+      return;
+    }
+  }
+  const dir = action >= 0 ? 1 : -1;
+  hike.flying = false;
+  const fb = document.getElementById('hk-fly-btn');
+  if (fb) fb.textContent = '▶ Bay ngắm';
+  if (hike.rowMode && typeof window.__ovGoToRowTree === 'function') {
+    window.__ovGoToRowTree(hike.rowMode.plotId, hike.rowMode.rowNo, hike.rowMode.treeNo + dir);
+  } else {
+    // Đi đúng chiều mắt đang nhìn! Nếu ở ngoài biên tuyến, vẫn cho đi tự do thẳng theo hướng nhìn (ra khỏi cổng!)
+    const sign = getLookSignAlongBranch(f3d);
+    const nxt = hike.progress + dir * sign * 0.045;
+    if (nxt < 0 || nxt > 1) {
+      stepWalkerFree(dir, 0, 0.36);
+    } else {
+      moveToHikeProgress(nxt, false, true);
+    }
+  }
+}
+
+function drawHikeProfile() {
+  const cv = document.getElementById('ov-hike-canvas');
+  if (!cv || !hike.route.length) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = cv.clientWidth || 800, h = cv.clientHeight || 72;
+  if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const padL = 38, padR = 16, padT = 14, padB = 18;
+  const els = hike.route.map(p => p.el);
+  const minE = Math.min(...els) - 2, maxE = Math.max(...els) + 3;
+  const sx = (f) => padL + f * (w - padL - padR);
+  const sy = (e) => h - padB - ((e - minE) / Math.max(1, maxE - minE)) * (h - padT - padB);
+
+  // Lưới ngang nhẹ
+  ctx.strokeStyle = 'rgba(255,255,255,0.09)'; ctx.lineWidth = 1;
+  [minE + 2, Math.round((minE + maxE) * 0.5), maxE - 3].forEach(ev => {
+    const yy = sy(ev);
+    ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
+    ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 9.5px "Segoe UI", sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(`${ev}m`, padL - 5, yy + 3);
+  });
+
+  // Tô gradient vàng cam dưới đường độ cao (phong cách Pewai)
+  const grad = ctx.createLinearGradient(0, padT, 0, h - padB);
+  grad.addColorStop(0, 'rgba(255, 176, 0, 0.48)');
+  grad.addColorStop(1, 'rgba(255, 176, 0, 0.03)');
+  ctx.beginPath();
+  hike.route.forEach((p, i) => {
+    const x = sx(i / (hike.route.length - 1)), y = sy(p.el);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.lineTo(sx(1), h - padB); ctx.lineTo(sx(0), h - padB); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+
+  // Đường cong độ cao vàng cam
+  ctx.beginPath();
+  hike.route.forEach((p, i) => {
+    const x = sx(i / (hike.route.length - 1)), y = sy(p.el);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = '#ffb000'; ctx.lineWidth = 2.4; ctx.stroke();
+
+  // Các chấm mốc Checkpoint xanh dương / xanh lá (đã đi qua)
+  hike.route.forEach((p, i) => {
+    if (!p.cp) return;
+    const x = sx(i / (hike.route.length - 1)), y = sy(p.el);
+    const done = hike.visited.has(p.cp.id);
+    ctx.fillStyle = done ? '#10b981' : '#38bdf8';
+    ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 9.5px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+    const shortLbl = p.cp.id === 'GATE' ? 'Cổng' : (p.cp.id === 'HOUSE' ? 'Nhà ở' : (p.cp.id === 'WH' ? 'Kho' : (p.cp.id === 'J1' ? 'Ngã 3 Ao 1' : (p.cp.id === 'SUMMIT' ? 'Đỉnh' : (p.cp.id === 'J2' ? 'Ngã 3 Ao 2' : 'Đỉnh Đông')))));
+    ctx.fillText(shortLbl, x, h - 5);
+  });
+
+  // Thanh gióng dọc trắng + chấm cam phát sáng tại vị trí hiện tại
+  const idx = Math.max(0, Math.min(hike.route.length - 1, Math.round(hike.progress * (hike.route.length - 1))));
+  const cur = hike.route[idx];
+  const cx = sx(idx / (hike.route.length - 1)), cy = sy(cur.el);
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.3;
+  ctx.beginPath(); ctx.moveTo(cx, padT - 2); ctx.lineTo(cx, h - padB); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,176,0,0.35)'; ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ff8c00'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(cx, cy, 4.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+}
+
+function moveToHikeProgress(f, snap = true, preserveYaw = false) {
+  const f3d = getEngine(); if (!f3d || !hike.route.length) return;
+  hike.progress = Math.max(0, Math.min(1, f));
+  const idx = Math.round(hike.progress * (hike.route.length - 1));
+  const cur = hike.route[idx];
+  const lookIdx = Math.max(0, Math.min(hike.route.length - 1, idx + (hike.dir >= 0 ? 2 : -2)));
+  const look = hike.route[lookIdx] || cur;
+  const yaw = preserveYaw
+    ? (f3d.walkYaw || 0)
+    : ((look.x === cur.x && look.z === cur.z)
+      ? (f3d.walkYaw || 0)
+      : Math.atan2(-(look.x - cur.x), -(look.z - cur.z)));
+
+  if (cur.cp) hike.visited.add(cur.cp.id);
+  const stampBtn = document.getElementById('hk-stamp-btn');
+  if (stampBtn) stampBtn.textContent = `📍 Điểm ${hike.visited.size}/${HIKE_CHECKPOINTS.length}`;
+
+  const bMeta = ROAD_BRANCHES.find(b => b.id === hike.activeBranchId);
+  const tel = document.getElementById('ov-hike-telemetry');
+  if (tel) {
+    tel.textContent = `${bMeta?.shortName || 'Trục chính'} · ${Math.round(cur.dist)} m · Cao ${cur.el} m · +${Math.round(cur.climb)} m leo · ${cur.name}`;
+  }
+
+  f3d.walkMode = true; f3d.viewMode = 'WALK';
+  if (f3d.walkWaypointsGroup) f3d.walkWaypointsGroup.visible = true;
+  if (f3d.controls) f3d.controls.enabled = false;
+  const gy = f3d.getTerrainHeight(cur.x, cur.z);
+
+  if (snap && f3d.webglReady) {
+    f3d.moveWalkCameraSmooth(cur.x, cur.z, yaw, -0.04, cur.name);
+  } else {
+    f3d.walkAnim = null;
+    if (f3d.walkPos && typeof f3d.walkPos.set === 'function') {
+      f3d.walkPos.set(cur.x, gy + 2.2, cur.z);
+    }
+    if (!preserveYaw) {
+      f3d.walkYaw = yaw;
+      f3d.walkPitch = -0.02;
+    }
+    if (!f3d.webglReady && f3d.fbCamera) {
+      f3d.fbCamera.targetPanX = cur.x;
+      f3d.fbCamera.targetPanZ = cur.z;
+      f3d.fbCamera.targetZoom = Math.max(1.55, f3d.fbCamera.targetZoom || 1.55);
+      f3d.fbCamera.targetPitch = 0.72;
+    }
+  }
+  syncBranchPills();
+  updateJunctionBar();
+  drawHikeProfile();
+}
+
+function stepWalkerFree(fwd, turn, dt) {
+  const f3d = getEngine();
+  if (!f3d || !f3d.walkPos || typeof f3d.walkPos.set !== 'function') return;
+  if (turn !== 0) {
+    // Quay trái (turn < 0 -> walkYaw tăng), quay phải (turn > 0 -> walkYaw giảm)
+    f3d.walkYaw = (f3d.walkYaw || 0) - turn * 1.9 * dt;
+  }
+  let nx = f3d.walkPos.x, nz = f3d.walkPos.z;
+  if (fwd !== 0) {
+    const speed = 18 * hike.speed * dt;
+    const fx = -Math.sin(f3d.walkYaw || 0);
+    const fz = -Math.cos(f3d.walkYaw || 0);
+    nx = Math.max(-100, Math.min(98, nx + fx * fwd * speed));
+    nz = Math.max(-114, Math.min(114, nz + fz * fwd * speed));
+  }
+  f3d.walkAnim = null;
+  f3d.walkMode = true; f3d.viewMode = 'WALK';
+  const eyeH = hike.rowMode ? 1.65 : 2.2;
+  f3d.walkPos.set(nx, f3d.getTerrainHeight(nx, nz) + eyeH, nz);
+  if (!f3d.webglReady && f3d.fbCamera) {
+    f3d.fbCamera.targetPanX = nx;
+    f3d.fbCamera.targetPanZ = nz;
+    f3d.fbCamera.targetZoom = Math.max(1.55, f3d.fbCamera.targetZoom || 1.55);
+  }
+  const el = Math.round(684 + f3d.getTerrainHeight(nx, nz));
+  const tel = document.getElementById('ov-hike-telemetry');
+  const bMeta = ROAD_BRANCHES.find(b => b.id === hike.activeBranchId);
+  if (tel && !hike.rowMode) {
+    tel.textContent = `${bMeta?.shortName || 'Tự do'} · X:${Math.round(nx)} Z:${Math.round(nz)} · Cao ${el} m`;
+  }
+  if (hike.route.length) {
+    let bestI = 0, bestD = Infinity;
+    hike.route.forEach((p, i) => { const d = Math.hypot(p.x - nx, p.z - nz); if (d < bestD) { bestD = d; bestI = i; } });
+    hike.progress = bestI / Math.max(1, hike.route.length - 1);
+    drawHikeProfile();
+  }
+  updateJunctionBar();
+}
+
+function tickHike(now) {
+  if (!hike.active) return;
+  if (!hike.lastT) hike.lastT = now;
+  const dt = Math.min(0.05, (now - hike.lastT) / 1000);
+  hike.lastT = now;
+
+  // Di chuyển tự do: ▲/▼ hoặc W/S tiến lùi; ↺/↻ hoặc A/D/Q/E/←/→ quay trái phải!
+  const k = hike.keys || {};
+  const fwd = (hike.holdFwd || 0) + (k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown ? 1 : 0);
+  const turn = (hike.holdTurn || 0) + (k.d || k.e || k.arrowright ? 1 : 0) - (k.a || k.q || k.arrowleft ? 1 : 0);
+  if (fwd !== 0 || turn !== 0) {
+    hike.flying = false;
+    const fb = document.getElementById('hk-fly-btn');
+    if (fb) fb.textContent = '▶ Bay ngắm';
+    stepWalkerFree(Math.max(-1, Math.min(1, fwd)), Math.max(-1, Math.min(1, turn)), dt);
+  } else if (hike.flying) {
+    const nxt = hike.progress + hike.dir * dt * 0.085 * hike.speed;
+    if (nxt >= 1 || nxt <= 0) {
+      moveToHikeProgress(nxt >= 1 ? 1 : 0, false);
+      hike.flying = false;
+      const b = document.getElementById('hk-fly-btn');
+      if (b) b.textContent = '▶ Bay ngắm';
+    } else {
+      moveToHikeProgress(nxt, false);
+    }
+  }
+  if (hike.active) {
+    if (hike.sv) hike.sv.render();
+  }
+  hike.raf = requestAnimationFrame(tickHike);
+}
+
+function set5DMood(mood) {
+  hike.mood = mood;
+  const overlay = document.getElementById('ov-5d-mood');
+  if (overlay) {
+    overlay.style.background = mood === 'MORNING'
+      ? 'linear-gradient(180deg, rgba(254,243,199,0.22), rgba(14,165,233,0.06))'
+      : (mood === 'SUNSET'
+        ? 'linear-gradient(180deg, rgba(234,88,12,0.26), rgba(88,28,135,0.14))'
+        : 'transparent');
+  }
+  document.querySelectorAll('[data-hk-mood]').forEach(b => b.classList.toggle('active', b.dataset.hkMood === mood));
+}
+
+function enterPewai5D() {
+  buildHikeRoute();
+  hike.active = true; hike.lastT = 0;
+  document.body.classList.add('ov-hike-active');
+  document.getElementById('ov-slope-card')?.style.setProperty('display', 'none');
+  // Đồng bộ danh sách khu/hàng/cây bên trong dock
+  syncHikeTreePickers();
+  // Khởi tạo Google-Maps-style First-Person Street View (chạy mượt kể cả khi khóa WebGL!)
+  if (!hike.sv) {
+    const wrap = document.querySelector('#tab-overview .stage-3d-wrapper');
+    if (wrap) {
+      hike.sv = new FarmStreetView(wrap, {
+        getEngine,
+        getData,
+        getRoute: () => hike.route,
+        getBranchInfo: () => {
+          const f3d = getEngine();
+          const jc = hike.nearbyJunction || (f3d?.walkPos ? findNearbyJunction(f3d.walkPos.x, f3d.walkPos.z) : null);
+          return {
+            activeBranchId: hike.activeBranchId,
+            branches: ROAD_BRANCHES,
+            junctions: ROAD_JUNCTIONS,
+            nearbyJunction: jc,
+            roadNav: jc ? computeJunctionNav(jc, f3d?.walkYaw || 0) : [],
+          };
+        },
+        getVisited: () => hike.visited,
+        getMood: () => hike.mood,
+        getRowMode: () => hike.rowMode,
+        onStepArrow: (action) => executeBranchAction(action),
+        onWalkTo: (wx, wz) => walkToGroundPoint(wx, wz),
+        onLookChange: () => { updateJunctionBar(); if (hike.sv) hike.sv.render(); },
+      });
+    }
+  }
+  if (hike.sv) hike.sv.setVisible(!getEngine()?.webglReady || !!hike.forceSV);
+  moveToHikeProgress(hike.progress || 0, false);
+  if (hike.sv) hike.sv.render();
+  if (!hike.raf) hike.raf = requestAnimationFrame(tickHike);
+}
+
+function exitPewai5D() {
+  hike.active = false; hike.flying = false;
+  if (hike.raf) { cancelAnimationFrame(hike.raf); hike.raf = null; }
+  if (hike.sv) hike.sv.setVisible(false);
+  document.body.classList.remove('ov-hike-active');
+  set5DMood('NOON');
+  document.getElementById('btn-exit-5d')?.click();
+}
+
+function syncHikeTreePickers() {
+  const ps = document.getElementById('hk-pick-plot');
+  const rs = document.getElementById('hk-pick-row');
+  const ts = document.getElementById('hk-pick-tree');
+  const plots = getData()?.plots || [];
+  if (!ps || !plots.length) return;
+  if (!ps.options.length) {
+    ps.innerHTML = plots.map(p => `<option value="${p.id}">${p.code}</option>`).join('');
+  }
+  const fillRows = () => {
+    const plot = plots.find(p => p.id === ps.value);
+    const n = Math.max(1, Number(plot?.row_count || 16));
+    rs.innerHTML = Array.from({ length: n }, (_, i) => `<option value="${i + 1}">H${i + 1}/${n}</option>`).join('');
+    fillTrees();
+  };
+  const fillTrees = () => {
+    const plot = plots.find(p => p.id === ps.value);
+    const rd = plot?.plot_rows?.find(r => r.row_number === Number(rs.value || 1));
+    const maxT = Math.max(1, Number(rd?.coffee_count || 35));
+    ts.innerHTML = Array.from({ length: maxT }, (_, i) => `<option value="${i + 1}">Cây ${i + 1}/${maxT}</option>`).join('');
+  };
+  if (!ps._hkBound) { ps._hkBound = true; ps.addEventListener('change', fillRows); rs.addEventListener('change', fillTrees); fillRows(); }
+}
+
+function injectPewai5DHud() {
+  const wrap = document.querySelector('#tab-overview .stage-3d-wrapper');
+  if (!wrap || document.getElementById('ov-hike-dock')) return;
+
+  const mood = document.createElement('div'); mood.id = 'ov-5d-mood'; wrap.appendChild(mood);
+  const tel = document.createElement('div'); tel.id = 'ov-hike-telemetry'; tel.textContent = '0 m từ cổng · Cao 690 m'; wrap.appendChild(tel);
+
+  const dock = document.createElement('div');
+  dock.id = 'ov-hike-dock';
+  dock.innerHTML = `
+    <div id="hk-junction-bar"></div>
+    <div class="hk-row">
+      <div class="hk-group">
+        <button type="button" class="hk-pill primary" id="hk-fly-btn">▶ Bay ngắm</button>
+        <button type="button" class="hk-pill" id="hk-hold-fwd" title="Giữ để đi tới (W/↑)">▲ Tới</button>
+        <button type="button" class="hk-pill" id="hk-hold-back" title="Giữ để đi lùi (S/↓)">▼ Lùi</button>
+        <button type="button" class="hk-pill" id="hk-hold-left" title="Bấm/giữ để quay trái (A/Q/←)">↺ Trái</button>
+        <button type="button" class="hk-pill" id="hk-hold-right" title="Bấm/giữ để quay phải (D/E/→)">↻ Phải</button>
+        <button type="button" class="hk-pill" id="hk-prev-btn">⏮</button>
+        <button type="button" class="hk-pill" id="hk-next-btn">⏭</button>
+        <button type="button" class="hk-pill" id="hk-flip-btn" title="Quay đầu 180°">🔄 180°</button>
+        <button type="button" class="hk-pill active" data-hk-spd="1">1×</button>
+        <button type="button" class="hk-pill" data-hk-spd="2">2×</button>
+        <button type="button" class="hk-pill stamp" id="hk-stamp-btn">📍 Điểm 1/7</button>
+      </div>
+      <div class="hk-group">
+        <button type="button" class="hk-pill" data-hk-mood="MORNING">🌅 Sáng</button>
+        <button type="button" class="hk-pill active" data-hk-mood="NOON">☀️ Trưa</button>
+        <button type="button" class="hk-pill" data-hk-mood="SUNSET">🌇 Chiều</button>
+        <button type="button" class="hk-pill danger" id="hk-exit-btn">✕ Thoát</button>
+      </div>
+    </div>
+    <div class="hk-profile-wrap" id="hk-profile-wrap" title="Kéo hoặc bấm để tua tới / lùi trên ngọn đồi">
+      <canvas id="ov-hike-canvas"></canvas>
+    </div>
+    <div class="hk-row" style="justify-content:flex-start;">
+      <span style="font-size:11.5px;font-weight:800;color:#fde68a;white-space:nowrap;">Nhánh:</span>
+      <button type="button" class="hk-branch-pill active" data-hk-branch="MAIN">Trục chính</button>
+      <button type="button" class="hk-branch-pill" data-hk-branch="CROSS_PONDS">Ao 1 &amp; Ao 2</button>
+      <button type="button" class="hk-branch-pill" data-hk-branch="EAST_NORTH">Đường Đông</button>
+      <span style="width:1px;height:16px;background:rgba(255,255,255,0.22);margin:0 2px;flex-shrink:0;"></span>
+      <span style="font-size:11.5px;font-weight:800;color:#fde68a;white-space:nowrap;">Tới cây:</span>
+      <select id="hk-pick-plot" class="hk-select"></select>
+      <select id="hk-pick-row" class="hk-select"></select>
+      <select id="hk-pick-tree" class="hk-select"></select>
+      <button type="button" class="hk-pill primary" id="hk-go-tree">Đi đến cây</button>
+      <button type="button" class="hk-pill" id="hk-back-road" style="display:none;">« Về đường</button>
+      <span id="hk-row-hint" style="display:none;"></span>
+    </div>
+  `;
+  wrap.appendChild(dock);
+
+  // Scrubber kéo chuột / chạm trên biểu đồ độ cao
+  const prof = document.getElementById('hk-profile-wrap');
+  let scrubbing = false;
+  const scrubAt = (clientX) => {
+    const r = prof.getBoundingClientRect();
+    const frac = (clientX - r.left - 38) / Math.max(1, r.width - 54);
+    moveToHikeProgress(frac, true);
+  };
+  prof.addEventListener('pointerdown', (e) => { scrubbing = true; hike.flying = false; hike.rowMode = null; document.getElementById('hk-back-road').style.display = 'none'; document.getElementById('hk-fly-btn').textContent = '▶ Bay ngắm'; scrubAt(e.clientX); });
+  window.addEventListener('pointermove', (e) => { if (scrubbing) scrubAt(e.clientX); });
+  window.addEventListener('pointerup', () => { scrubbing = false; });
+
+  // Nút giữ ▲ ▼ ◀ ▶ + bàn phím W/A/S/D/Mũi tên
+  const bindHold = (id, fn) => {
+    const el = document.getElementById(id); if (!el) return;
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); fn(true); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => fn(false)));
+  };
+  bindHold('hk-hold-fwd', on => { hike.holdFwd = on ? 1 : 0; });
+  bindHold('hk-hold-back', on => { hike.holdFwd = on ? -1 : 0; });
+  bindHold('hk-hold-left', on => {
+    hike.holdTurn = on ? -1 : 0;
+    if (on) { const f3d = getEngine(); if (f3d) { f3d.walkYaw = (f3d.walkYaw || 0) + 0.28; updateJunctionBar(); if (hike.sv) hike.sv.render(); } }
+  });
+  bindHold('hk-hold-right', on => {
+    hike.holdTurn = on ? 1 : 0;
+    if (on) { const f3d = getEngine(); if (f3d) { f3d.walkYaw = (f3d.walkYaw || 0) - 0.28; updateJunctionBar(); if (hike.sv) hike.sv.render(); } }
+  });
+  dock.querySelectorAll('[data-hk-branch]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const bId = btn.dataset.hkBranch;
+      if (bId === 'MAIN') switchBranch('MAIN', -24, 16, 1);
+      else if (bId === 'CROSS_PONDS') switchBranch('CROSS_PONDS', -22, -6, 1);
+      else if (bId === 'EAST_NORTH') switchBranch('EAST_NORTH', 24, -8, 1);
+    });
+  });
+  hike.keys = {};
+  window.addEventListener('keydown', (e) => {
+    if (!hike.active) return;
+    const k = e.key.toLowerCase();
+    if (['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+      hike.keys[k] = true;
+    }
+  });
+  window.addEventListener('keyup', (e) => { if (hike.keys) delete hike.keys[e.key.toLowerCase()]; });
+
+  document.getElementById('hk-fly-btn').addEventListener('click', (e) => {
+    hike.flying = !hike.flying;
+    if (hike.flying && hike.progress >= 0.99) hike.progress = 0;
+    e.currentTarget.textContent = hike.flying ? '⏸ Dừng' : '▶ Bay ngắm';
+  });
+  document.getElementById('hk-prev-btn').addEventListener('click', () => {
+    hike.flying = false; document.getElementById('hk-fly-btn').textContent = '▶ Bay ngắm';
+    if (hike.rowMode) { goToRowTree(hike.rowMode.plotId, hike.rowMode.rowNo, hike.rowMode.treeNo - 1); return; }
+    executeBranchAction(-1);
+  });
+  document.getElementById('hk-next-btn').addEventListener('click', () => {
+    hike.flying = false; document.getElementById('hk-fly-btn').textContent = '▶ Bay ngắm';
+    if (hike.rowMode) { goToRowTree(hike.rowMode.plotId, hike.rowMode.rowNo, hike.rowMode.treeNo + 1); return; }
+    executeBranchAction(1);
+  });
+  document.getElementById('hk-back-road').addEventListener('click', () => {
+    const idx = Math.max(0, Math.min(hike.route.length - 1, Math.round((hike.progress || 0) * Math.max(1, hike.route.length - 1))));
+    const pt = hike.route[idx];
+    switchBranch(hike.activeBranchId || 'MAIN', pt?.x, pt?.z, hike.dir || 1);
+  });
+  document.getElementById('hk-flip-btn').addEventListener('click', () => {
+    const f3d = getEngine(); if (!f3d) return;
+    hike.dir *= -1;
+    f3d.walkYaw = (f3d.walkYaw || 0) + Math.PI;
+    updateJunctionBar();
+    if (hike.sv) hike.sv.render();
+    showDemoToast('Đã quay đầu 180°!');
+  });
+  dock.querySelectorAll('[data-hk-spd]').forEach(b => b.addEventListener('click', () => {
+    hike.speed = Number(b.dataset.hkSpd);
+    dock.querySelectorAll('[data-hk-spd]').forEach(x => x.classList.toggle('active', x === b));
+  }));
+  dock.querySelectorAll('[data-hk-mood]').forEach(b => b.addEventListener('click', () => set5DMood(b.dataset.hkMood)));
+  document.getElementById('hk-exit-btn').addEventListener('click', exitPewai5D);
+  document.getElementById('hk-stamp-btn').addEventListener('click', () => {
+    const modal = document.getElementById('modal-ov-kpi-detail');
+    document.getElementById('ov-modal-title').textContent = `Checkpoints đồi cà phê (${hike.visited.size}/${HIKE_CHECKPOINTS.length})`;
+    document.getElementById('ov-modal-body').innerHTML = HIKE_CHECKPOINTS.map((cp, i) => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 8px;border-bottom:1px solid #e2e8f0;">
+        <span>${hike.visited.has(cp.id) ? '✅' : '⬜'} <strong>${cp.name}</strong> — <span style="color:#475569;font-size:12.5px;">${cp.note}</span></span>
+        <button type="button" class="btn btn-sm btn-primary" data-jump-cp="${i}">Tới</button>
+      </div>`).join('');
+    document.querySelectorAll('[data-jump-cp]').forEach(btn => btn.addEventListener('click', () => {
+      const cp = HIKE_CHECKPOINTS[Number(btn.dataset.jumpCp)];
+      if (cp) switchBranch(cp.branch || 'MAIN', cp.x, cp.z, cp.dir || 1);
+      modal.classList.remove('open');
+    }));
+    modal.classList.add('open');
+  });
+
+  const goToRowTree = (plotId, rowNo, treeNo) => {
+    const f3d = getEngine(); if (!f3d) return;
+    const plot = getData()?.plots?.find(p => p.id === plotId);
+    const seg = plot ? f3d.getRowSegmentInPlot(plot, rowNo) : null;
+    if (!seg) { showDemoToast('Chưa tìm thấy hàng cây này!'); return; }
+    const rd = plot?.plot_rows?.find(r => r.row_number === rowNo);
+    const maxT = Math.max(1, Number(rd?.coffee_count || 35));
+    const tClamp = Math.max(1, Math.min(maxT, Number(treeNo || 1)));
+    const f = maxT === 1 ? 0.5 : (tClamp - 1) / (maxT - 1);
+    const [sx, sz] = seg.startXZ, [ex, ez] = seg.endXZ;
+    const dx = ex - sx, dz = ez - sz;
+    const len = Math.hypot(dx, dz) || 1;
+    // Tự dò độ lệch ngang tối ưu để đứng CHÍNH GIỮA lối đi đất giữa 2 hàng cây thật (xa thân cây nhất!)
+    const cropPts = f3d.plotCropPoints?.get(plotId) || [];
+    const perpX = -dz / len, perpZ = dx / len;
+    const baseX = sx + dx * f, baseZ = sz + dz * f;
+    let bestOff = 2.0, bestClear = -1;
+    if (cropPts.length) {
+      for (const off of [-3.2, -2.6, -2.1, -1.6, 1.6, 2.1, 2.6, 3.2]) {
+        const cx0 = baseX + perpX * off, cz0 = baseZ + perpZ * off;
+        let minD = Infinity;
+        for (let i = 0; i < cropPts.length; i++) {
+          const dd = Math.hypot(cropPts[i][0] - cx0, cropPts[i][1] - cz0);
+          if (dd < minD) minD = dd;
+        }
+        if (minD > bestClear) { bestClear = minD; bestOff = off; }
+      }
+    }
+    const sideX = perpX * bestOff, sideZ = perpZ * bestOff;
+    const x = baseX + sideX;
+    const z = baseZ + sideZ;
+    const yaw = Math.atan2(-dx, -dz);
+
+    hike.rowMode = {
+      plotId, rowNo, treeNo: tClamp, maxT, seg,
+      aisleStart: [sx + sideX, sz + sideZ],
+      aisleEnd: [ex + sideX, ez + sideZ],
+    };
+    hike.flying = false;
+    const fb = document.getElementById('hk-fly-btn');
+    if (fb) fb.textContent = '▶ Bay ngắm';
+    const br = document.getElementById('hk-back-road');
+    if (br) br.style.display = '';
+    const rh = document.getElementById('hk-row-hint');
+    if (rh) rh.textContent = `Đang trong ${plot.code} • H${rowNo}: bấm mũi tên / Chặng để đi từng cây`;
+
+    // Đồng bộ dropdown chọn cây
+    const selT = document.getElementById('hk-pick-tree');
+    if (selT && selT.value !== String(tClamp)) selT.value = String(tClamp);
+
+    f3d.walkMode = true; f3d.viewMode = 'WALK';
+    if (f3d.controls) f3d.controls.enabled = false;
+    if (f3d.walkPos && typeof f3d.walkPos.set === 'function') f3d.walkPos.set(x, f3d.getTerrainHeight(x, z) + 1.65, z);
+    f3d.walkYaw = yaw;
+    if (!f3d.webglReady && f3d.fbCamera) {
+      f3d.fbCamera.targetPanX = x; f3d.fbCamera.targetPanZ = z; f3d.fbCamera.targetZoom = 1.65;
+    }
+    if (hike.sv) hike.sv.render();
+    updateJunctionBar();
+    syncBranchPills();
+    drawHikeProfile();
+
+    const elev = Math.round(684 + f3d.getTerrainHeight(x, z));
+    const covered = ov.plan.emitters.some(em => Math.hypot(x - em.x, z - em.z) <= Number(em.radius || 5.5));
+    document.getElementById('ov-hike-telemetry').textContent = `🌿 ${plot.code} · Hàng ${rowNo} · Cây ${tClamp}/${maxT} · Cao ${elev} m`;
+    showTreeCard(`Cà phê • ${plot.code} H${rowNo} #${tClamp}`, `
+      <span>Vị trí</span><span class="v">${plot.code} • Hàng ${rowNo}</span>
+      <span>Cây số</span><span class="v">${tClamp} / ${maxT}</span>
+      <span>Tuổi cây</span><span class="v">${plot.age_years || (2027 - (plot.planted_year || 2018))} năm</span>
+      <span>Cao độ</span><span class="v">${elev} m</span>
+      <span>Tưới tiêu</span><span class="v" style="color:${covered ? '#065f46' : '#9a3412'};">${covered ? 'Đã phủ béc' : 'Chưa tưới'}</span>
+      <span>Sâu bệnh</span><span class="v">${(plot.open_pests_count || 0) > 0 ? 'Cần kiểm tra' : 'Bình thường'}</span>
+    `);
+  };
+  window.__ovGoToRowTree = goToRowTree;
+
+  document.getElementById('hk-go-tree').addEventListener('click', () => {
+    goToRowTree(
+      document.getElementById('hk-pick-plot').value,
+      Number(document.getElementById('hk-pick-row').value || 1),
+      Number(document.getElementById('hk-pick-tree').value || 1)
+    );
+  });
+  // Đổi nhanh hàng / cây là nhảy thẳng vào ngay hàng cây đó (không phải bấm lại nút!)
+  document.getElementById('hk-pick-row').addEventListener('change', () => {
+    if (hike.rowMode) {
+      goToRowTree(document.getElementById('hk-pick-plot').value, Number(document.getElementById('hk-pick-row').value || 1), 1);
+    }
+  });
+  document.getElementById('hk-pick-tree').addEventListener('change', () => {
+    if (hike.rowMode) {
+      goToRowTree(document.getElementById('hk-pick-plot').value, Number(document.getElementById('hk-pick-row').value || 1), Number(document.getElementById('hk-pick-tree').value || 1));
+    }
+  });
+
+  // Kết nối với nút Đi dạo 5D / Tới hàng cây / thoát của app gốc
+  document.getElementById('btn-view-walk')?.addEventListener('click', () => setTimeout(() => { hike.rowMode = null; enterPewai5D(); }, 40));
+  document.getElementById('btn-view-rows')?.addEventListener('click', () => setTimeout(() => {
+    enterPewai5D();
+    setTimeout(() => goToRowTree(document.getElementById('hk-pick-plot')?.value || 'LOT-CF-GIA', 1, 1), 80);
+  }, 40));
+  ['btn-view-iso', 'btn-view-top', 'btn-view-slope'].forEach(id => {
+    document.getElementById(id)?.addEventListener('click', () => {
+      if (hike.active) { hike.active = false; hike.flying = false; if (hike.sv) hike.sv.setVisible(false); document.body.classList.remove('ov-hike-active'); set5DMood('NOON'); }
+    });
+  });
+}
+
+// Khởi động an toàn sau khi app.js tải xong dữ liệu
+injectCompactKpis();
+bindSlopeProfileCard();
+injectPewai5DHud();
+injectToolbarAndPanels();
+enhanceWalk5DPanel();
+updateActiveTabClass();
+
+const timer = setInterval(() => {
+  syncCompactKpis();
+  attachEngineHooks();
+  updateActiveTabClass();
+  if (getEngine()?.rawFarmData && getData()?.kpis) {
+    window.dispatchEvent(new Event('resize'));
+    clearInterval(timer);
+    // Theo dõi chuyển tab để bật/tắt bố cục thu gọn
+    const obs = new MutationObserver(updateActiveTabClass);
+    document.querySelectorAll('.tab-panel').forEach(p => obs.observe(p, { attributes: true, attributeFilter: ['class'] }));
+  }
+}, 250);

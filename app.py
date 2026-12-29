@@ -77,7 +77,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
-APP_VERSION = "6.17.1"
+APP_VERSION = "6.18.0"
 logger = logging.getLogger("tp_farm")
 if not logger.handlers:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -1188,6 +1188,21 @@ def init_database() -> None:
                     )
                 conn.execute("UPDATE expenses SET migrated_to_inventory = 1 WHERE id = ?", (oe_id,))
             conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('inventory_v611_migrated', 'B')")
+
+        # Cập nhật CHỈ ranh hình học 3 khu theo bản vẽ tay đã duyệt (v6.18.0) — KHÔNG chạm dữ liệu tài chính/số cây/hàng cây
+        geom_flag = conn.execute("SELECT value FROM meta WHERE key = 'map_geometry_v6180'").fetchone()
+        if not geom_flag:
+            for p_init in INITIAL_PLOTS:
+                conn.execute(
+                    "UPDATE plots SET polygon_xz_json = ? WHERE id = ?",
+                    (json.dumps(p_init["polygon_xz"], ensure_ascii=False), p_init["id"]),
+                )
+            # Dịch nhẹ cây seed cũ SP-ORANGE nếu đang nằm trùng Ao phân sang vị trí cây đánh dấu (*) phía Tây
+            conn.execute(
+                "UPDATE custom_trees SET x = ?, z = ? WHERE id = 'SP-ORANGE' AND ABS(x - (-5.8)) < 0.2 AND ABS(z - (-22.6)) < 0.2",
+                (-65.0, -14.0),
+            )
+            conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('map_geometry_v6180', '1')")
 
 
 def seed_initial_data(

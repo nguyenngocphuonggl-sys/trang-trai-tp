@@ -4,6 +4,22 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.18.0] - 2026-12-29 (`2027_01`)
+### Nâng Cấp Bản Đồ 3D/5D Theo Bản Vẽ Tay, Thiết Kế Tưới, Nhà Ở Xoay Dọc & Đi Dạo 5D Đa Nhánh
+- **Tổng quan & Bố cục gọn ([demo_overlay.css](static/css/demo_overlay.css), [demo_overlay.js](static/js/demo_overlay.js), [index.html](static/index.html)):**
+  - Gộp 5 thẻ KPI tab Tổng quan thành **1 hàng siêu gọn** (`54 px` desktop / `56 px` mobile, `<= 70 px`), bấm mở chi tiết (gồm diện tích 2 ao `84 + 75 = 159 m²`), thêm nút **`Ẩn KPI`** / **`Hiện KPI`** và **`⛶ Full`** mở rộng bản đồ `>= 75%` chiều cao màn hình.
+  - Bổ sung thanh nút góc phải trên: **`💧 Tưới`**, **`🏠 Nội thất` / `🏠 Hiện mái`**, **`Ẩn KPI`**, **`⛶ Full`**.
+- **Bản đồ thực địa theo bản vẽ tay ([seed_data.py](seed_data.py), [farm3d.js](static/js/farm3d.js), [app.py](app.py)):**
+  - Cập nhật **duy nhất ranh hình học** (`active_boundary_xz`, `excluded_sold_zone`, 4 tuyến `internal_paths`, `areca_row`, `areca_east_strip`, `polygon_xz` 3 khu) qua cờ migration một lần `map_geometry_v6180` — **giữ nguyên `MAP_VERSION = "v4.0_tp_clean"` và 100% số liệu tài chính, hàng cây, số cây, tồn kho, thu hoạch**.
+  - Cụm ao mới: `Ao 1` (`84 m²`), `Ao phân`, `Ao 2` (`75 m²`). Dịch nhẹ cây seed cũ `SP-ORANGE` ra khỏi `Ao phân` sang `(-65, -14)` (giữ nguyên toàn bộ `4` cây người dùng tự thêm `CT-*` và `SP-GUAVA`).
+  - **Khu nhà ở xoay dọc Bắc–Nam:** `Chuồng gà` (hàng rào gỗ + gà giống thật), `Vườn rau`, `Nhà ở` (mặt tiền quay hướng Tây, có chế độ **`🏠 Nội thất`** mở mái xem bên trong), `Vườn hoa`, `WC`, **giữ nguyên `Giếng nước` mái che**, **`Nhà kho` thu gọn `5.0 × 5.6 m`** có cà phê bao quanh, **`Cổng sắt nhỏ`**.
+  - Địa hình **ngọn đồi nhỏ hình cung** (`Cổng 687m → Nhà 696m → Đỉnh 711m → Bắc 688m`), biểu đồ **`⛰️ Mặt cắt dốc`** 2 đường cong SVG, sửa lỗi dấu la bàn 2.5D (`-this.fbCamera.yaw`), nâng cấp icon cây theo từng loài (`Cà phê`, `Hồ tiêu`, `Sầu riêng`, `Xoài`, `Cam`, `Ổi`).
+- **Tự thiết kế hệ thống tưới (`💧 Tưới`) & Đi dạo 5D (`streetview_2d.js`):**
+  - Thiết kế máy bơm, van, ống chính/nhánh, béc tưới, tự rải theo hàng, kéo thả, hoàn tác `Ctrl+Z`, lưu nhiều phương án trên `localStorage`, ước tính chi phí dự kiến (**không tự ghi vào chi phí thực**).
+  - `Đi dạo 5D` đa nhánh (3 nhánh, 2 ngã 3 `Ao 1` & `Ao 2`), bắt đầu ngoài cổng sắt, đi tới/lùi/quay `180°`, bấm mặt đất để di chuyển, chọn Khu/Hàng/Cây để đi đến, cắt mặt phẳng gần liền mạch, bờ ao bê tông rõ & lọc cây không che ao.
+
+---
+
 ## [v6.17.1] - 2026-12-28 (`2027_01`)
 ### Bổ Sung Dòng Tổng Cộng Cho Toàn Bộ Các Bảng Chi Phí & Sửa Màu Link Cột 2
 - **Bổ sung dòng `Tổng cộng` (`.tp-total-row`) tại 9 bảng có chi phí ([app.js](static/js/app.js), [styles.css](static/css/styles.css)):**

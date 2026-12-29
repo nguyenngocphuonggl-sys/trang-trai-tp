@@ -177,6 +177,9 @@ export class Farm3DEngine {
     this.showGpsMarkers = false;
     this.showPlotLabels = true;
     this.showContours = true;
+    this.houseCutaway = false;
+    this.houseRoofGroup3D = null;
+    this.houseInteriorGroup3D = null;
     this.useGoogleTerrain = true;
     this.viewMode = 'DEFAULT';
 
@@ -220,12 +223,12 @@ export class Farm3DEngine {
     this.fallbackCanvas = null;
     this.fallbackCtx = null;
     this.fbCamera = {
-      yaw: 0.22,
-      pitch: 0.68,
-      targetYaw: 0.22,
-      targetPitch: 0.68,
-      zoom: 0.86,
-      targetZoom: 0.86,
+      yaw: 0.16,
+      pitch: 0.66,
+      targetYaw: 0.16,
+      targetPitch: 0.66,
+      zoom: 1.06,
+      targetZoom: 1.06,
       panX: -4,
       panZ: -10,
       targetPanX: -4,
@@ -238,18 +241,20 @@ export class Farm3DEngine {
     this.initEngine();
   }
 
-  // Hàm tính cao độ địa hình đồi dốc thực tế (0m tại chân dốc Nam -> ~27m đỉnh đồi Bắc)
-  // Có san phẳng bậc thang nhẹ tại Ao 1, Ao 2 và Nhà kho
+  // Thực tế trang trại là 1 NGỌN ĐỒI NHỎ HÌNH CUNG (vòm tròn tự nhiên):
+  // - Đỉnh đồi hình cung tại (-2, -34) ~711m (phía trên Ao 1 & Ao 2)
+  // - Đổ thoải vòng cung đều về Nam (Cổng ~689m), Tây (~693m), Đông (~693m)
+  //   và CONG HẲN xuống rõ rệt về mép Bắc (~690m) khớp 1:1 biểu đồ Mặt cắt dốc!
   rawHillHeight(x, z) {
-    const cfg = this.terrainConfig;
-    const northComponent = (102.0 - z) * cfg.north_slope_factor;
-    const westComponent = (25.0 - x) * cfg.west_slope_factor;
+    const cx = -2.0;
+    const cz = -34.0;
+    const dx = (x - cx) / 100.0;
+    const dz = (z - cz) / (z < cz ? 62.0 : 108.0);
+    const dome = Math.exp(-(dx * dx * 1.25 + dz * dz * 1.08));
     const wave =
-      Math.sin((x + 20) * 0.025) * Math.cos((z - 10) * 0.02) * cfg.undulation_amp +
-      Math.sin((x - z) * 0.015) * (cfg.undulation_amp * 0.45);
-    let h = northComponent + westComponent + wave;
-    // Giữ độ dốc mượt ở vùng ngoài ranh
-    return Math.max(-4.5, Math.min(31.0, h));
+      Math.sin((x + 18) * 0.024) * Math.cos((z - 8) * 0.022) * 0.35;
+    const h = -1.5 + dome * 28.5 + wave;
+    return Math.max(-3.0, Math.min(29.0, h));
   }
 
   getTerrainHeight(x, z) {
@@ -302,7 +307,8 @@ export class Farm3DEngine {
 
     this.camera = new THREE.PerspectiveCamera(44, width / height, 1, 1400);
     // Góc nghiêng 3D mặc định từ Đông Nam - Nam nhìn lên đỉnh đồi Bắc để thấy rõ độ dốc
-    this.camera.position.set(145, 138, 195);
+    // Tầm nhìn mặc định giữ đúng góc nhìn gốc (phóng gần ~18% cho bản đồ lớn rõ)
+    this.camera.position.set(122, 114, 168);
 
     try {
       this.renderer = new THREE.WebGLRenderer({
@@ -431,8 +437,9 @@ export class Farm3DEngine {
     const sinP = Math.sin(cam.pitch);
     const cosP = Math.cos(cam.pitch);
 
-    // Cường điệu nhẹ cao độ đồi (1.28x) để nhìn rõ sườn dốc trong 2.5D
-    const elevBoost = y * 1.28;
+    // Cường điệu nhẹ cao độ đồi (1.42x, mạnh hơn ở Mặt cắt dốc 1.72x) để thấy rõ đỉnh vòm cong xuống
+    const boost = this.viewMode === 'SLOPE' ? 1.72 : 1.42;
+    const elevBoost = y * boost;
     const sx = width * 0.5 + x1 * scale;
     const sy = height * 0.56 + (z1 * sinP - (elevBoost - 11.0) * cosP) * scale;
     return { x: sx, y: sy, depth: z1 };
@@ -531,8 +538,14 @@ export class Farm3DEngine {
         }
         if (blocked) continue;
         if (isInsideBox(jx, jz, infra.pond_1, 2.6)) continue;
-        if (isInsideBox(jx, jz, infra.pond_2, 2.6)) continue;
-        if (isInsideBox(jx, jz, infra.warehouse, 4.2)) continue;
+        if (isInsideBox(jx, jz, infra.pond_2, 2.2)) continue;
+        if (isInsideBox(jx, jz, infra.pond_manure, 2.0)) continue;
+        if (isInsideBox(jx, jz, infra.yard, 0.7)) continue;
+        if (isInsideBox(jx, jz, infra.warehouse, 1.4)) continue;
+        if (isInsideBox(jx, jz, infra.chicken_coop, 2.8)) continue;
+        if (isInsideBox(jx, jz, infra.house, 3.0)) continue;
+        if (isInsideBox(jx, jz, infra.wc, 2.5)) continue;
+        if (infra.well && Math.hypot(jx - infra.well.center.x, jz - infra.well.center.z) < 4.5) continue;
         if (infra.main_gate && Math.hypot(jx - infra.main_gate.center.x, jz - infra.main_gate.center.z) < 7.5) continue;
         if (specialTrees.some(sp => Math.hypot(jx - sp.x, jz - sp.z) < 2.8)) continue;
 
@@ -580,8 +593,11 @@ export class Farm3DEngine {
         if (distanceToPolyline(px, pz, path.points_xz || []) < (path.width * 0.5 + 1.1)) return false;
       }
       if (isInsideBox(px, pz, infra.pond_1, 2.4)) return false;
-      if (isInsideBox(px, pz, infra.pond_2, 2.4)) return false;
-      if (isInsideBox(px, pz, infra.warehouse, 3.2)) return false;
+      if (isInsideBox(px, pz, infra.pond_2, 2.2)) return false;
+      if (isInsideBox(px, pz, infra.pond_manure, 1.8)) return false;
+      if (isInsideBox(px, pz, infra.yard, 0.7)) return false;
+      if (isInsideBox(px, pz, infra.warehouse, 1.4)) return false;
+      if (isInsideBox(px, pz, infra.house, 2.8)) return false;
       if (infra.main_gate && Math.hypot(px - infra.main_gate.center.x, pz - infra.main_gate.center.z) < 6.5) return false;
       if (specialTrees.some(sp => Math.hypot(px - sp.x, pz - sp.z) < 2.2)) return false;
       if (placed.some(p => Math.hypot(px - p.x, pz - p.z) < 2.4)) return false;
@@ -758,6 +774,8 @@ export class Farm3DEngine {
     // Luôn dựng nhãn HTML dùng chung cho WebGL và Fallback 2.5D
     plots.forEach(plot => {
       const c = getPolygonCentroid(plot.polygon_xz || [[0, 0]]);
+      // Dời nhãn Vườn cà nhỏ sang phải để không che mái đỏ Nhà ở trong sân sinh hoạt
+      if (plot.id === 'LOT-CF-NHO') { c.x += 24; c.z += 2; }
       const h = this.getTerrainHeight(c.x, c.z);
       this.createOrUpdatePlotLabel(plot, c, h);
     });
@@ -767,18 +785,38 @@ export class Farm3DEngine {
       const dim1 = infra.pond_1.area_m2 ? `${infra.pond_1.real_width_m}×${infra.pond_1.real_length_m}m = ${infra.pond_1.area_m2} m²` : `${infra.pond_1.water_level_percent}%`;
       this.createInfraLabel(`💧 Ao 1 (${dim1})`, new THREE.Vector3(c.x - 10.5, this.getTerrainHeight(c.x, c.z) + 3.2, c.z + 2.0));
     }
+    if (infra.pond_manure) {
+      const c = infra.pond_manure.center;
+      this.createInfraLabel('🟤 Ao phân', new THREE.Vector3(c.x - 1.5, this.getTerrainHeight(c.x, c.z) + 3.2, c.z - 2.0));
+    }
     if (infra.pond_2) {
       const c = infra.pond_2.center;
       const dim2 = infra.pond_2.area_m2 ? `${infra.pond_2.real_width_m}×${infra.pond_2.real_length_m}m = ${infra.pond_2.area_m2} m²` : `${infra.pond_2.water_level_percent}%`;
-      this.createInfraLabel(`💧 Ao 2 (${dim2})`, new THREE.Vector3(c.x - 1.5, this.getTerrainHeight(c.x, c.z) + 5.6, c.z - 11.2));
+      this.createInfraLabel(`💧 Ao 2 (${dim2})`, new THREE.Vector3(c.x + 8.5, this.getTerrainHeight(c.x, c.z) + 4.4, c.z - 3.0));
     }
     if (infra.warehouse) {
       const c = infra.warehouse.center;
-      this.createInfraLabel('🏠 Nhà kho', new THREE.Vector3(c.x, this.getTerrainHeight(c.x, c.z) + 8.5, c.z));
+      this.createInfraLabel('📦 Nhà kho', new THREE.Vector3(c.x, this.getTerrainHeight(c.x, c.z) + 4.8, c.z - 0.6));
+    }
+    if (infra.chicken_coop) {
+      const c = infra.chicken_coop.center;
+      this.createInfraLabel('🐔 Chuồng gà', new THREE.Vector3(c.x - 10.2, this.getTerrainHeight(c.x, c.z) + 4.0, c.z));
+    }
+    if (infra.house) {
+      const c = infra.house.center;
+      this.createInfraLabel('🏡 Nhà ở', new THREE.Vector3(c.x + 1.0, this.getTerrainHeight(c.x, c.z) + 7.8, c.z - 2.0));
+    }
+    if (infra.wc) {
+      const c = infra.wc.center;
+      this.createInfraLabel('🚻 WC', new THREE.Vector3(c.x + 4.2, this.getTerrainHeight(c.x, c.z) + 4.2, c.z));
+    }
+    if (infra.well) {
+      const c = infra.well.center;
+      this.createInfraLabel('⭕ Giếng nước', new THREE.Vector3(c.x - 4.4, this.getTerrainHeight(c.x, c.z) + 2.9, c.z + 2.4));
     }
     if (infra.main_gate) {
       const c = infra.main_gate.center;
-      this.createInfraLabel('🚪 CỔNG', new THREE.Vector3(c.x, this.getTerrainHeight(c.x, c.z) + 5.5, c.z), 'gate');
+      this.createInfraLabel('🚪 Cổng sắt vào vườn', new THREE.Vector3(c.x, this.getTerrainHeight(c.x, c.z) + 4.2, c.z + 1.5), 'gate');
     }
     if (arecaRow && this.arecaPoints.length) {
       const mid = this.computeArecaRowPoints(arecaRow)[6] || this.arecaPoints[0];
@@ -791,10 +829,11 @@ export class Farm3DEngine {
     specialTrees.forEach(sp => {
       const st = TREE_PIN_STYLES[(sp.type || 'OTHER').toUpperCase()] || TREE_PIN_STYLES.OTHER;
       const isCustom = String(sp.id || '').startsWith('CT-');
-      const ox = sp.type === 'ORANGE' ? -1.0 : (sp.type === 'DURIAN' ? -8 : (sp.type === 'GUAVA' ? 8.5 : 0));
-      const oz = sp.type === 'ORANGE' ? 3.5 : (sp.type === 'DURIAN' ? 10 : (isCustom ? -2.2 : 0));
+      const ox = sp.type === 'ORANGE' ? -1.0 : (sp.type === 'DURIAN' ? 0 : (sp.type === 'GUAVA' ? 6.5 : 0));
+      const oz = sp.type === 'ORANGE' ? -1.0 : (sp.type === 'DURIAN' ? -2.0 : (sp.type === 'MANGO' ? -2.4 : (isCustom ? -2.2 : -1.5)));
+      const oy = sp.type === 'DURIAN' ? 12.2 : (sp.type === 'MANGO' ? 9.6 : (sp.type === 'ARECA' ? 8.2 : 8.4));
       const labelPrefix = isCustom ? `${st.icon} ${sp.name}` : `${st.icon} * ${sp.name}`;
-      this.createInfraLabel(labelPrefix, new THREE.Vector3(sp.x + ox, this.getTerrainHeight(sp.x, sp.z) + (sp.type === 'ARECA' ? 7.8 : 5.8), sp.z + oz), isCustom ? 'pinned' : 'special');
+      this.createInfraLabel(labelPrefix, new THREE.Vector3(sp.x + ox, this.getTerrainHeight(sp.x, sp.z) + oy, sp.z + oz), isCustom ? 'pinned' : 'special');
     });
     if (soldZone && soldZone.polygon_xz?.length) {
       const sc = getPolygonCentroid(soldZone.polygon_xz);
@@ -988,37 +1027,37 @@ export class Farm3DEngine {
   buildContourLines(activeBoundary) {
     this.contourGroup3D = new THREE.Group();
     const step = this.terrainConfig.contour_step_m || 3.0;
-    const minH = -2;
-    const maxH = 29;
+    const cx = -2.0, cz = -48.0;
+    const rxBase = 106.0 / Math.sqrt(1.15);
+    const rzBase = 128.0 / Math.sqrt(0.96);
     const lineMat = new THREE.LineBasicMaterial({
       color: 0xfde68a,
       transparent: true,
-      opacity: 0.32,
+      opacity: 0.42,
     });
 
-    // Dựng đường đồng mức bám dọc theo mặt cắt sườn đồi qua giải thuật tìm giao điểm theo cột X
-    for (let level = minH; level <= maxH; level += step) {
-      const pts = [];
-      for (let x = -115; x <= 105; x += 5) {
-        // Tìm z sao cho rawHillHeight(x, z) ≈ level (dùng tìm kiếm nhị phân 6 bước)
-        let lo = -125, hi = 115;
-        for (let iter = 0; iter < 8; iter++) {
-          const mid = (lo + hi) * 0.5;
-          if (this.rawHillHeight(x, mid) > level) lo = mid;
-          else hi = mid;
-        }
-        const z = (lo + hi) * 0.5;
-        if (z >= -122 && z <= 112 && pointInPolygon(x, z, activeBoundary)) {
-          pts.push(new THREE.Vector3(x, this.getTerrainHeight(x, z) + 0.52, z));
-        } else if (pts.length > 1) {
-          this.contourGroup3D.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat));
-          pts.length = 0;
+    // Vẽ đường đồng mức hình vòng cung đồng tâm quanh đỉnh đồi (-2, -48)
+    for (let level = 2.0; level <= 25.0; level += step) {
+      const ratio = (level + 1.5) / 28.0;
+      if (ratio <= 0.05 || ratio >= 0.99) continue;
+      const rad = Math.sqrt(-Math.log(ratio));
+      const rx = rxBase * rad, rz = rzBase * rad;
+      let seg = [];
+      for (let i = 0; i <= 72; i++) {
+        const a = (i / 72) * Math.PI * 2;
+        const x = cx + Math.cos(a) * rx;
+        const z = cz + Math.sin(a) * rz;
+        if (pointInPolygon(x, z, activeBoundary)) {
+          seg.push(new THREE.Vector3(x, this.getTerrainHeight(x, z) + 0.56, z));
+        } else if (seg.length > 1) {
+          this.contourGroup3D.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(seg), lineMat));
+          seg = [];
         } else {
-          pts.length = 0;
+          seg = [];
         }
       }
-      if (pts.length > 1) {
-        this.contourGroup3D.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat));
+      if (seg.length > 1) {
+        this.contourGroup3D.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(seg), lineMat));
       }
     }
 
@@ -1093,17 +1132,7 @@ export class Farm3DEngine {
 
   buildOuterHillRoad() {
     const outerRoadPoints = [
-      [-99, -95],
-      [-97, -45],
-      [-103, 10],
-      [-107, 31],
-      [-82, 72],
-      [-59, 106],
-      [-34, 118],
-      [-4, 114],
-      [18, 104],
-      [63, 97],
-      [106, 90],
+      [-98, -104], [-96, -40], [-95, 25], [-92, 70], [-88, 118],
     ];
     this.buildSlopedRibbon(outerRoadPoints, 7.2, 0x334155, 0.22, 0xfbbf24);
   }
@@ -1239,74 +1268,115 @@ export class Farm3DEngine {
       new THREE.MeshStandardMaterial({ color: canopyColor, roughness: 0.78 }),
       positions.length
     );
+    // Tán tầng trên giúp bụi cà phê dày, tự nhiên giống cây thật hơn
+    const topCanopyColor = isOld ? 0x15803d : (isYoung ? 0x86efac : 0x22c55e);
+    const topCanopyInst = new THREE.InstancedMesh(
+      new THREE.DodecahedronGeometry(canopyR * 0.68, 0),
+      new THREE.MeshStandardMaterial({ color: topCanopyColor, roughness: 0.72 }),
+      positions.length
+    );
 
     let berryInst = null;
-    if (plot.status === 'HARVESTING') {
+    const showBerries = plot.status === 'HARVESTING' || isOld || !isYoung;
+    const berriesPerTree = plot.status === 'HARVESTING' ? 3 : (isOld ? 2 : 1);
+    if (showBerries) {
       berryInst = new THREE.InstancedMesh(
-        new THREE.SphereGeometry(0.38, 6, 6),
-        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 }),
-        positions.length
+        new THREE.SphereGeometry(isOld ? 0.28 : 0.22, 6, 6),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x7f1d1d, roughness: 0.35 }),
+        positions.length * berriesPerTree
       );
     }
 
     const dummy = new THREE.Object3D();
+    let bIdx = 0;
     positions.forEach(([x, z], i) => {
       const groundY = this.getTerrainHeight(x, z) + 0.28;
       const sc = 0.88 + ((i % 4) * 0.06);
 
       dummy.position.set(x, groundY + trunkH * 0.5, z);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      trunkInst.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(x, groundY + trunkH + canopyR * 0.48, z);
-      dummy.scale.set(sc, sc * 0.78, sc);
-      dummy.updateMatrix();
-      canopyInst.setMatrixAt(i, dummy.matrix);
-
-      if (berryInst) {
-        dummy.position.set(x + 0.48, groundY + trunkH + canopyR * 0.55, z + 0.3);
-        dummy.scale.set(1, 0.75, 1);
-        dummy.updateMatrix();
-        berryInst.setMatrixAt(i, dummy.matrix);
-      }
-    });
-
-    this.cropsGroup3D.add(trunkInst, canopyInst);
-    if (berryInst) this.cropsGroup3D.add(berryInst);
-  }
-
-  buildArecaRow3D() {
-    if (!this.arecaPoints.length) return;
-    // Cây cau thân cao mảnh + tán lá xanh tươi dọc bên trái lối đi chính
-    const trunkInst = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.16, 0.24, 6.2, 7),
-      new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.85 }),
-      this.arecaPoints.length
-    );
-    const crownInst = new THREE.InstancedMesh(
-      new THREE.ConeGeometry(1.55, 2.5, 7),
-      new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.65 }),
-      this.arecaPoints.length
-    );
-
-    const dummy = new THREE.Object3D();
-    this.arecaPoints.forEach(([x, z], i) => {
-      const gy = this.getTerrainHeight(x, z) + 0.25;
-      dummy.position.set(x, gy + 3.1, z);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       trunkInst.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(x, gy + 6.6, z);
-      dummy.rotation.set(Math.PI, i * 0.4, 0);
-      dummy.scale.set(1, 1, 1);
+      dummy.position.set(x, groundY + trunkH + canopyR * 0.42, z);
+      dummy.rotation.set(0, i * 0.55, 0);
+      dummy.scale.set(sc * 1.06, sc * 0.74, sc * 1.06);
       dummy.updateMatrix();
-      crownInst.setMatrixAt(i, dummy.matrix);
+      canopyInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(x, groundY + trunkH + canopyR * 0.92, z);
+      dummy.rotation.set(0.15, i * 0.8, 0);
+      dummy.scale.set(sc * 0.92, sc * 0.8, sc * 0.92);
+      dummy.updateMatrix();
+      topCanopyInst.setMatrixAt(i, dummy.matrix);
+
+      if (berryInst) {
+        for (let b = 0; b < berriesPerTree; b++) {
+          const ang = (b / berriesPerTree) * Math.PI * 2 + (i % 7) * 0.45;
+          const rad = canopyR * sc * 0.78;
+          dummy.position.set(
+            x + Math.cos(ang) * rad,
+            groundY + trunkH + canopyR * (0.4 + (b % 2) * 0.26),
+            z + Math.sin(ang) * rad
+          );
+          dummy.scale.set(1, 0.85, 1);
+          dummy.updateMatrix();
+          berryInst.setMatrixAt(bIdx++, dummy.matrix);
+        }
+      }
     });
 
-    this.cropsGroup3D.add(trunkInst, crownInst);
+    this.cropsGroup3D.add(trunkInst, canopyInst, topCanopyInst);
+    if (berryInst) this.cropsGroup3D.add(berryInst);
+  }
+
+  buildArecaRow3D() {
+    if (!this.arecaPoints.length) return;
+    // Cây cau thực tế: thân thẳng mảnh màu xám nhạt + 7 tàu lá cau xòe đều + chùm quả xanh
+    const trunkInst = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.14, 0.24, 6.4, 7),
+      new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.85 }),
+      this.arecaPoints.length
+    );
+    const frondCount = this.arecaPoints.length * 7;
+    const frondInst = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(0.42, 2.7, 3),
+      new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.62, side: THREE.DoubleSide }),
+      frondCount
+    );
+    const nutInst = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.32, 6, 6),
+      new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.45 }),
+      this.arecaPoints.length
+    );
+
+    const dummy = new THREE.Object3D();
+    let fi = 0;
+    this.arecaPoints.forEach(([x, z], i) => {
+      const gy = this.getTerrainHeight(x, z) + 0.25;
+      dummy.position.set(x, gy + 3.2, z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      trunkInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(x + 0.22, gy + 5.85, z + 0.12);
+      dummy.scale.set(1, 0.85, 1);
+      dummy.updateMatrix();
+      nutInst.setMatrixAt(i, dummy.matrix);
+
+      for (let f = 0; f < 7; f++) {
+        const ang = (f / 7) * Math.PI * 2 + i * 0.35;
+        dummy.position.set(x + Math.cos(ang) * 0.95, gy + 6.45, z + Math.sin(ang) * 0.95);
+        dummy.rotation.set(Math.sin(ang) * 1.18, 0, -Math.cos(ang) * 1.18);
+        dummy.scale.set(1, 1, 0.45);
+        dummy.updateMatrix();
+        frondInst.setMatrixAt(fi++, dummy.matrix);
+      }
+    });
+
+    this.cropsGroup3D.add(trunkInst, frondInst, nutInst);
   }
 
   buildPlotPepperTrees3D(plots) {
@@ -1396,32 +1466,69 @@ export class Farm3DEngine {
 
       if (tType === 'ARECA') {
         const trunk = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.18, 0.26, st.trunkH, 7),
+          new THREE.CylinderGeometry(0.15, 0.25, st.trunkH, 7),
           new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.85 })
         );
         trunk.position.y = st.trunkH * 0.5;
-        const crown = new THREE.Mesh(
-          new THREE.ConeGeometry(st.r, 2.6, 7),
-          new THREE.MeshStandardMaterial({ color: st.crown, roughness: 0.65 })
+        g.add(trunk);
+        const frondMat = new THREE.MeshStandardMaterial({ color: st.crown, roughness: 0.62, side: THREE.DoubleSide });
+        for (let f = 0; f < 7; f++) {
+          const ang = (f / 7) * Math.PI * 2;
+          const frond = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.6, 3), frondMat);
+          frond.position.set(Math.cos(ang) * 0.9, st.trunkH + 0.25, Math.sin(ang) * 0.9);
+          frond.rotation.set(Math.sin(ang) * 1.18, 0, -Math.cos(ang) * 1.18);
+          frond.scale.set(1, 1, 0.45);
+          g.add(frond);
+        }
+        const nut = new THREE.Mesh(
+          new THREE.SphereGeometry(0.32, 6, 6),
+          new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.45 })
         );
-        crown.position.y = st.trunkH + 0.5;
-        crown.rotation.x = Math.PI;
-        g.add(trunk, crown);
+        nut.position.set(0.24, st.trunkH - 0.35, 0.14);
+        g.add(nut);
       } else if (tType === 'PEPPER') {
         const pillar = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.32, 0.36, st.trunkH, 7),
+          new THREE.CylinderGeometry(0.26, 0.32, st.trunkH + 0.6, 7),
           new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9 })
         );
-        pillar.position.y = st.trunkH * 0.5;
+        pillar.position.y = (st.trunkH + 0.6) * 0.5;
         const vine = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.88, 1.05, st.trunkH - 0.5, 8),
-          new THREE.MeshStandardMaterial({ color: st.crown, roughness: 0.72 })
+          new THREE.CylinderGeometry(0.76, 1.02, st.trunkH - 0.2, 8),
+          new THREE.MeshStandardMaterial({ color: st.crown, roughness: 0.7 })
         );
-        vine.position.y = st.trunkH * 0.5 + 0.2;
-        g.add(pillar, vine);
-      } else {
+        vine.position.y = st.trunkH * 0.5 + 0.25;
+        const cap = new THREE.Mesh(
+          new THREE.SphereGeometry(0.78, 8, 6),
+          new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.68 })
+        );
+        cap.position.y = st.trunkH + 0.15;
+        cap.scale.set(1, 0.7, 1);
+        g.add(pillar, vine, cap);
+      } else if (tType === 'DURIAN') {
+        // Sầu riêng: thân cao chắc + cành ngang + tán lá nhiều tầng bầu tròn tự nhiên (không giống cây thông!)
         const trunk = new THREE.Mesh(
-          new THREE.CylinderGeometry(tType === 'DURIAN' ? 0.35 : 0.22, tType === 'DURIAN' ? 0.5 : 0.3, st.trunkH, 7),
+          new THREE.CylinderGeometry(0.36, 0.58, st.trunkH + 1.6, 8),
+          new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 })
+        );
+        trunk.position.y = (st.trunkH + 1.6) * 0.5;
+        g.add(trunk);
+        [
+          [st.r * 1.18, 0.62, st.trunkH * 0.92, 0.0, 0.0, 0x065f46],
+          [st.r * 0.85, 0.68, st.trunkH * 0.92 + 1.6, -0.5, 0.35, 0x047857],
+          [st.r * 0.78, 0.66, st.trunkH * 0.92 + 1.9, 0.55, -0.25, 0x059669],
+          [st.r * 0.62, 0.72, st.trunkH * 0.92 + 3.0, 0.0, 0.0, 0x10b981],
+        ].forEach(([r, sy, y, ox, oz, col]) => {
+          const lobe = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(r, 1),
+            new THREE.MeshStandardMaterial({ color: col, roughness: 0.72 })
+          );
+          lobe.position.set(ox, y, oz); lobe.scale.set(1.08, sy, 1.05);
+          g.add(lobe);
+        });
+      } else {
+        // Cam / Ổi / Xoài: thân gỗ + 2 tầng tán riêng theo dáng từng loài
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.34, st.trunkH, 7),
           new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 })
         );
         trunk.position.y = st.trunkH * 0.5;
@@ -1436,18 +1543,33 @@ export class Farm3DEngine {
           })
         );
         crown.position.y = st.trunkH + st.r * 0.42;
+        if (tType === 'MANGO') crown.scale.set(1.22, 0.82, 1.18);
+        else if (tType === 'GUAVA') crown.scale.set(1.12, 0.72, 1.1);
         g.add(crown);
+
+        const puff = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(st.r * 0.66, 0),
+          new THREE.MeshStandardMaterial({ color: tType === 'GUAVA' ? 0x86efac : 0x22c55e, roughness: 0.66 })
+        );
+        puff.position.set(st.r * 0.18, st.trunkH + st.r * 0.92, -st.r * 0.12);
+        g.add(puff);
       }
 
       if (st.fruitCount > 0) {
-        const distR = st.r * 0.56;
-        const fy = tType === 'PEPPER' ? st.trunkH * 0.58 : (st.trunkH + st.r * 0.52);
+        const distR = tType === 'DURIAN' ? st.r * 0.66 : st.r * 0.56;
+        const fy = tType === 'PEPPER' ? st.trunkH * 0.58 : (tType === 'DURIAN' ? st.trunkH * 0.72 : (st.trunkH + st.r * 0.42));
         for (let k = 0; k < st.fruitCount; k++) {
           const ang = (k / st.fruitCount) * Math.PI * 2;
           const fruit = new THREE.Mesh(
-            new THREE.SphereGeometry(st.fruitR, 8, 8),
-            new THREE.MeshStandardMaterial({ color: st.fruit, emissive: st.fruitEmissive, roughness: 0.35 })
+            new THREE.SphereGeometry(st.fruitR * (tType === 'DURIAN' ? 1.05 : 1.0), 8, 8),
+            new THREE.MeshStandardMaterial({
+              color: tType === 'DURIAN' ? 0x84a020 : st.fruit,
+              emissive: st.fruitEmissive,
+              roughness: tType === 'DURIAN' ? 0.82 : 0.35,
+            })
           );
+          if (tType === 'MANGO') fruit.scale.set(0.75, 1.25, 0.72);
+          else if (tType === 'DURIAN') fruit.scale.set(0.88, 1.18, 0.88);
           fruit.position.set(Math.cos(ang) * distR, fy + (k % 2) * 0.28, Math.sin(ang) * distR);
           g.add(fruit);
         }
@@ -1501,62 +1623,270 @@ export class Farm3DEngine {
   }
 
   buildInfrastructure3D(infra) {
-    // Ao 1 nằm ngang & Ao 2 nằm dọc (bậc thang sườn đồi)
+    // Cụm Ao: Ao 1 nằm ngang, Ao 2 nằm dọc bên phải, Ao phân ngay trên Ao 1 (bên trái Ao 2)
     this.buildPond3D(infra.pond_1);
     this.buildPond3D(infra.pond_2);
+    if (infra.pond_manure) {
+      const pm = infra.pond_manure, c = pm.center;
+      const g = new THREE.Group(); g.position.set(c.x, this.getTerrainHeight(c.x, c.z), c.z);
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(pm.size.width + 2.0, 2.2, pm.size.depth + 2.0), new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9 }));
+      rim.position.y = -0.3;
+      const fill = new THREE.Mesh(new THREE.PlaneGeometry(pm.size.width, pm.size.depth), new THREE.MeshStandardMaterial({ color: 0x5c4a2d, emissive: 0x241d11, roughness: 0.35 }));
+      fill.rotation.x = -Math.PI / 2; fill.position.y = 0.88;
+      g.add(rim, fill); this.farmRoot.add(g);
+    }
 
-    // Nhà kho & sân phơi
+    // Sân cỏ xanh khuôn viên nhà ở theo bản thiết kế mới (thay cho nền bê tông xám)
+    if (infra.yard) {
+      const y = infra.yard, gy = this.getTerrainHeight(y.center.x, y.center.z);
+      const lawn = new THREE.Mesh(
+        new THREE.BoxGeometry(y.size.width, 0.7, y.size.depth),
+        new THREE.MeshStandardMaterial({ color: 0x86b96d, roughness: 0.94 })
+      );
+      lawn.position.set(y.center.x, gy + 0.1, y.center.z);
+      const border = new THREE.Mesh(
+        new THREE.BoxGeometry(y.size.width + 0.5, 0.45, y.size.depth + 0.5),
+        new THREE.MeshStandardMaterial({ color: 0x5c7c48, roughness: 0.95 })
+      );
+      border.position.set(y.center.x, gy - 0.05, y.center.z);
+      this.farmRoot.add(border, lawn);
+    }
+
+    // Nhà kho nhỏ gọn (phía Bắc sân cỏ, ngay trên Chuồng gà)
     if (infra.warehouse) {
       const wh = infra.warehouse;
       const gy = this.getTerrainHeight(wh.center.x, wh.center.z);
+      const ww = wh.size.width || 5.0, wd = wh.size.depth || 5.6;
       const whGroup = new THREE.Group();
       whGroup.position.set(wh.center.x, gy, wh.center.z);
-
-      const yard = new THREE.Mesh(
-        new THREE.BoxGeometry(wh.size.width + 3.5, 1.4, wh.size.depth + 3.5),
-        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.88 })
-      );
-      yard.position.y = -0.25;
-      whGroup.add(yard);
-
-      const body = new THREE.Mesh(
-        new THREE.BoxGeometry(9.6, 4.4, 7.2),
-        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 })
-      );
-      body.position.set(0, 2.5, -1.5);
-      whGroup.add(body);
-
-      const roof = new THREE.Mesh(
-        new THREE.ConeGeometry(7.2, 2.8, 4),
-        new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.5 })
-      );
-      roof.position.set(0, 6.0, -1.5);
-      roof.rotation.y = Math.PI / 4;
-      roof.scale.set(1.12, 1, 0.88);
-      whGroup.add(roof);
-
-      this.farmRoot.add(whGroup);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(ww, 2.5, wd), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 }));
+      body.position.y = 1.35;
+      const door = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.8, 0.25), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 }));
+      door.position.set(0, 0.95, wd * 0.5 + 0.05);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(ww, wd) * 0.72, 1.5, 4), new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 }));
+      roof.position.y = 3.35; roof.rotation.y = Math.PI / 4; roof.scale.set(0.96, 1, 1.05);
+      whGroup.add(body, door, roof); this.farmRoot.add(whGroup);
     }
 
-    // Cổng chính phía Nam (màu xanh lá nổi bật đúng hình vẽ tay)
+    // Chuồng gà có hàng rào gỗ nằm ngang phía Bắc sân (ngay dưới Nhà kho)
+    if (infra.chicken_coop) {
+      const cc = infra.chicken_coop, gy = this.getTerrainHeight(cc.center.x, cc.center.z);
+      const cg = new THREE.Group(); cg.position.set(cc.center.x, gy + 0.45, cc.center.z);
+      const fw = cc.size.width, fd = cc.size.depth;
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x7c4a21, roughness: 0.9 });
+      const addPost = (px, pz) => {
+        const pm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.35, 0.22), postMat);
+        pm.position.set(px, 0.68, pz); cg.add(pm);
+      };
+      for (let px = -fw * 0.5; px <= fw * 0.5 + 0.01; px += 1.6) { addPost(px, -fd * 0.5); addPost(px, fd * 0.5); }
+      for (let pz = -fd * 0.5 + 1.2; pz < fd * 0.5; pz += 1.2) { addPost(-fw * 0.5, pz); addPost(fw * 0.5, pz); }
+      // Chuồng gà nhỏ tường xanh mái đỏ nằm gọn bên trái rào
+      const coopBody = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.85, 3.2), new THREE.MeshStandardMaterial({ color: 0x4b7f52, roughness: 0.85 }));
+      coopBody.position.set(-4.2, 0.92, 0);
+      const coopRoof = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.35, 3.7), new THREE.MeshStandardMaterial({ color: 0xb93822, roughness: 0.6 }));
+      coopRoof.position.set(-4.2, 2.02, 0);
+      cg.add(coopBody, coopRoof);
+      [[2.5, -0.8, 0xffffff], [4.6, 0.9, 0xfde047], [6.4, -0.3, 0xffffff]].forEach(([gx, gz, col]) => {
+        const ch = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshStandardMaterial({ color: col }));
+        ch.position.set(gx, 0.32, gz); cg.add(ch);
+      });
+      this.farmRoot.add(cg);
+    }
+
+    // Luống vườn rau nằm ngang (giữa chuồng gà và nhà ở)
+    if (infra.vegetable_bed) {
+      const vb = infra.vegetable_bed, gy = this.getTerrainHeight(vb.center.x, vb.center.z);
+      const vg = new THREE.Group(); vg.position.set(vb.center.x, gy + 0.45, vb.center.z);
+      const soil = new THREE.Mesh(new THREE.BoxGeometry(vb.size.width, 0.42, vb.size.depth), new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.96 }));
+      soil.position.y = 0.21; vg.add(soil);
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.8 });
+      const leafGeo = new THREE.BoxGeometry(0.48, 0.36, 0.48);
+      for (let cl = 0; cl < 10; cl++) {
+        for (let r = 0; r < 4; r++) {
+          const lf = new THREE.Mesh(leafGeo, leafMat);
+          lf.position.set(-vb.size.width * 0.44 + cl * (vb.size.width * 0.098), 0.56, -vb.size.depth * 0.34 + r * (vb.size.depth * 0.225));
+          vg.add(lf);
+        }
+      }
+      this.farmRoot.add(vg);
+    }
+
+    // Nhà ở XOAY DỌC 90° theo chiều kim đồng hồ (hiên & cửa hướng Tây ra đường đi chính, chuồng gà/rau phía Bắc, hoa phía Nam, WC phía Đông!)
+    if (infra.house) {
+      const hs = infra.house, gy = this.getTerrainHeight(hs.center.x, hs.center.z);
+      const hw = hs.size.depth; // 17.0 (chiều dài dọc Bắc->Nam trong local X)
+      const hd = hs.size.width; // 14.2 (chiều ngang Đông->Tây trong local Z)
+      const hg = new THREE.Group();
+      hg.position.set(hs.center.x, gy + 0.45, hs.center.z);
+      hg.rotation.y = -Math.PI / 2; // xoay dọc 90°: local +Z -> West (mặt đường), local +X -> South!
+
+      // Nền hiên gạch hồng đào phía trước & góc rửa nước lát gạch xanh bên phải
+      const porch = new THREE.Mesh(new THREE.BoxGeometry(hw - 3.0, 0.22, 3.8), new THREE.MeshStandardMaterial({ color: 0xf6c9ad, roughness: 0.78 }));
+      porch.position.set(-1.5, 0.11, hd * 0.5 + 1.9);
+      const washTile = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.23, 3.8), new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.55 }));
+      washTile.position.set(hw * 0.5 - 1.5, 0.12, hd * 0.5 + 1.9);
+      const basin = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 0.9), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 }));
+      basin.position.set(hw * 0.5 - 1.1, 0.46, hd * 0.5 + 1.5);
+      const basinWater = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.08, 0.64), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.2 }));
+      basinWater.position.set(hw * 0.5 - 1.1, 0.69, hd * 0.5 + 1.5);
+      const faucet = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.85, 6), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      faucet.position.set(hw * 0.5 - 1.1, 0.95, hd * 0.5 + 0.9);
+      hg.add(porch, washTile, basin, basinWater, faucet);
+
+      // Tường ngoài màu kem nhạt, khuyết hốc cửa hiên bên trái
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xede9e0, roughness: 0.78 });
+      const floorTile = new THREE.Mesh(new THREE.BoxGeometry(hw - 0.2, 0.24, hd - 0.2), new THREE.MeshStandardMaterial({ color: 0xe6dac6, roughness: 0.72 }));
+      floorTile.position.y = 0.12; hg.add(floorTile);
+      const backW = new THREE.Mesh(new THREE.BoxGeometry(hw, 3.3, 0.35), wallMat); backW.position.set(0, 1.65, -hd * 0.5 + 0.17);
+      const rightW = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.3, hd), wallMat); rightW.position.set(hw * 0.5 - 0.17, 1.65, 0);
+      const leftW = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.3, hd - 3.2), wallMat); leftW.position.set(-hw * 0.5 + 0.17, 1.65, -1.6);
+      const frontW = new THREE.Mesh(new THREE.BoxGeometry(hw - 3.2, 3.3, 0.35), wallMat); frontW.position.set(1.6, 1.65, hd * 0.5 - 0.17);
+      const entryDoor = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.5, 0.18), new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 }));
+      entryDoor.position.set(-hw * 0.5 + 1.6, 1.35, hd * 0.5 - 3.2);
+      const entryFloor = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.25, 3.4), new THREE.MeshStandardMaterial({ color: 0xe7b697, roughness: 0.8 }));
+      entryFloor.position.set(-hw * 0.5 + 1.6, 0.125, hd * 0.5 - 1.6);
+      // 2 cửa sổ kính xanh khung nâu mặt trước
+      const winFrameMat = new THREE.MeshStandardMaterial({ color: 0x7c4a21 });
+      const winGlassMat = new THREE.MeshStandardMaterial({ color: 0x60a5fa, emissive: 0x0c4a6e, roughness: 0.2 });
+      const w1F = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 0.22), winFrameMat); w1F.position.set(-2.4, 1.9, hd * 0.5 - 0.05);
+      const w1G = new THREE.Mesh(new THREE.BoxGeometry(1.22, 1.22, 0.26), winGlassMat); w1G.position.copy(w1F.position);
+      const w2F = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, 0.22), winFrameMat); w2F.position.set(2.9, 1.9, hd * 0.5 - 0.05);
+      const w2G = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.3, 0.26), winGlassMat); w2G.position.copy(w2F.position);
+      hg.add(backW, rightW, leftW, frontW, entryDoor, entryFloor, w1F, w1G, w2F, w2G);
+
+      // Nội thất chi tiết (hiển thị khi bật "🏠 Nội thất" xem xuyên mái!)
+      const ig = new THREE.Group();
+      ig.visible = !!this.houseCutaway;
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x854d27, roughness: 0.8 });
+      const dTable = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.85, 2.8), woodMat); dTable.position.set(-5.6, 0.65, -2.0);
+      const tvCab = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.0, 1.1), new THREE.MeshStandardMaterial({ color: 0x6b3a1e })); tvCab.position.set(-1.5, 0.65, -4.8);
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.7, 3.6), new THREE.MeshStandardMaterial({ color: 0x86efac })); bed.position.set(2.1, 0.55, -3.5);
+      const pillow1 = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.25, 0.8), new THREE.MeshStandardMaterial({ color: 0xffffff })); pillow1.position.set(1.4, 1.0, -4.8);
+      const pillow2 = pillow1.clone(); pillow2.position.x = 2.8;
+      const kitchen = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.95, 1.0), new THREE.MeshStandardMaterial({ color: 0xb45309 })); kitchen.position.set(-1.2, 0.62, 5.4);
+      const fridge = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.0, 1.1), new THREE.MeshStandardMaterial({ color: 0xcbd5e1 })); fridge.position.set(0.3, 1.15, 2.4);
+      const bathFloor = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.26, hd - 0.6), new THREE.MeshStandardMaterial({ color: 0xbae6fd })); bathFloor.position.set(hw * 0.5 - 1.6, 0.14, 0);
+      const innerDiv = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.4, hd - 2.0), wallMat); innerDiv.position.set(4.5, 1.2, 0.5);
+      const bedDoor = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 0.18), new THREE.MeshStandardMaterial({ color: 0x2563eb })); bedDoor.position.set(4.1, 1.1, -3.2);
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.85, 1.0), new THREE.MeshStandardMaterial({ color: 0xf97316 })); desk.position.set(2.8, 0.62, 5.4);
+      ig.add(bathFloor, innerDiv, bedDoor, dTable, tvCab, bed, pillow1, pillow2, kitchen, fridge, desk);
+      this.houseInteriorGroup3D = ig;
+      hg.add(ig);
+
+      // Mái tôn/ngói đỏ cam có gân dọc + vát đầu hồi bên phải (ẩn khi bật xem nội thất!)
+      const rg = new THREE.Group();
+      rg.visible = !this.houseCutaway;
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.52 });
+      const roofDarkMat = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.56 });
+      const slopeF = new THREE.Mesh(new THREE.BoxGeometry(hw + 0.8, 0.24, hd * 0.62), roofMat);
+      slopeF.position.set(0, 4.45, hd * 0.26); slopeF.rotation.x = 0.42;
+      const slopeB = new THREE.Mesh(new THREE.BoxGeometry(hw + 0.8, 0.24, hd * 0.62), roofDarkMat);
+      slopeB.position.set(0, 4.45, -hd * 0.26); slopeB.rotation.x = -0.42;
+      rg.add(slopeF, slopeB);
+      // Các đường gân tôn dọc trên mái trước & sau
+      for (let rx = -hw * 0.46; rx <= hw * 0.14; rx += 1.05) {
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.32, hd * 0.62), roofDarkMat);
+        rib.position.set(rx, 4.5, hd * 0.26); rib.rotation.x = 0.42;
+        rg.add(rib);
+      }
+      this.houseRoofGroup3D = rg;
+      hg.add(rg);
+      this.farmRoot.add(hg);
+    }
+
+    // Luống vườn hoa nằm ngang rực rỡ (phía Nam nhà ở)
+    if (infra.flower_bed) {
+      const fb = infra.flower_bed, gy = this.getTerrainHeight(fb.center.x, fb.center.z);
+      const fg = new THREE.Group(); fg.position.set(fb.center.x, gy + 0.45, fb.center.z);
+      const soil = new THREE.Mesh(new THREE.BoxGeometry(fb.size.width, 0.42, fb.size.depth), new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.96 }));
+      soil.position.y = 0.21; fg.add(soil);
+      const fCols = [0xef4444, 0xfacc15, 0xec4899];
+      const fGeo = new THREE.BoxGeometry(0.46, 0.38, 0.46);
+      for (let cl = 0; cl < 9; cl++) {
+        for (let r = 0; r < 4; r++) {
+          const fl = new THREE.Mesh(fGeo, new THREE.MeshStandardMaterial({ color: fCols[(r + cl) % 3], roughness: 0.65 }));
+          fl.position.set(-fb.size.width * 0.42 + cl * (fb.size.width * 0.105), 0.57, -fb.size.depth * 0.33 + r * (fb.size.depth * 0.22));
+          fg.add(fl);
+        }
+      }
+      this.farmRoot.add(fg);
+    }
+
+    // WC ngoài nhỏ gắn phía sau góc phải Nhà ở (theo đúng bản vẽ!)
+    if (infra.wc) {
+      const wc = infra.wc, gy = this.getTerrainHeight(wc.center.x, wc.center.z);
+      const wg = new THREE.Group(); wg.position.set(wc.center.x, gy + 0.45, wc.center.z);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(wc.size.width, 2.5, wc.size.depth), new THREE.MeshStandardMaterial({ color: 0xede9e0, roughness: 0.72 }));
+      b.position.y = 1.25;
+      const rf = new THREE.Mesh(new THREE.BoxGeometry(wc.size.width + 0.35, 0.32, wc.size.depth + 0.35), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 }));
+      rf.position.y = 2.65;
+      wg.add(b, rf); this.farmRoot.add(wg);
+    }
+
+    // Giữ lại Giếng nước có mái che phía trước góc phải sân nhà!
+    if (infra.well) {
+      const wl = infra.well, gy = this.getTerrainHeight(wl.center.x, wl.center.z);
+      const wlg = new THREE.Group(); wlg.position.set(wl.center.x, gy + 0.35, wl.center.z);
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(wl.radius || 2.3, (wl.radius || 2.3) + 0.25, 1.4, 18), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 }));
+      ring.position.y = 0.7;
+      const wat = new THREE.Mesh(new THREE.CircleGeometry((wl.radius || 2.3) * 0.72, 16), new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x082f49, roughness: 0.18 }));
+      wat.rotation.x = -Math.PI / 2; wat.position.y = 1.42;
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
+      const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 2.6, 6), postMat);
+      pL.position.set(-(wl.radius || 2.3) * 0.78, 2.4, 0);
+      const pR = pL.clone(); pR.position.x = (wl.radius || 2.3) * 0.78;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry((wl.radius || 2.3) * 1.9, 0.22, 0.22), postMat);
+      bar.position.y = 3.65;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry((wl.radius || 2.3) * 1.15, 1.15, 4), new THREE.MeshStandardMaterial({ color: 0xb93822, roughness: 0.65 }));
+      cap.position.y = 4.35; cap.rotation.y = Math.PI / 4;
+      wlg.add(ring, wat, pL, pR, bar, cap); this.farmRoot.add(wlg);
+    }
+
+    // Cổng chính thực tế: cổng sắt nhỏ nông trại (2 cọc sắt mảnh + 2 cánh lưới/song sắt mở nhẹ, không trụ đá/biển hiệu)
     if (infra.main_gate) {
       const g = infra.main_gate;
       const gy = this.getTerrainHeight(g.center.x, g.center.z);
       const gateGroup = new THREE.Group();
       gateGroup.position.set(g.center.x, gy, g.center.z);
-      gateGroup.rotation.y = g.rot_y || 0.42;
+      gateGroup.rotation.y = g.rot_y || 0;
 
-      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.4 });
-      const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 4.4, 1.1), pillarMat);
-      leftPillar.position.set(-4.0, 2.2, 0);
-      const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 4.4, 1.1), pillarMat);
-      rightPillar.position.set(4.0, 2.2, 0);
-      const bar = new THREE.Mesh(
-        new THREE.BoxGeometry(9.2, 0.9, 0.7),
-        new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.4 })
-      );
-      bar.position.set(0, 4.3, 0);
-      gateGroup.add(leftPillar, rightPillar, bar);
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.65 });
+      const ironMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.7 });
+      const greenPaintMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.5, metalness: 0.35 });
+
+      // 2 cọc sắt ống tròn mảnh cắm đất (không trụ đá to)
+      [-2.9, 2.9].forEach(px => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.35, 8), postMat);
+        post.position.set(px, 1.17, 0);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 8), postMat);
+        cap.position.set(px, 2.38, 0);
+        gateGroup.add(post, cap);
+      });
+
+      // 2 cánh cổng sắt song dọc thấp (rộng vừa đủ xe máy/xe ba gác vào vườn, mở hờ)
+      const makeIronLeaf = (side) => {
+        const leaf = new THREE.Group();
+        leaf.position.set(side * 2.85, 0, 0);
+        leaf.rotation.y = side < 0 ? 0.55 : -0.75; // mở chéo tự nhiên
+        const dir = side < 0 ? 1 : -1;
+        const w = 2.65;
+        // Khung ngang trên / giữa / dưới
+        [0.42, 1.12, 1.85].forEach(yh => {
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.08), greenPaintMat);
+          bar.position.set(dir * w * 0.5, yh, 0);
+          leaf.add(bar);
+        });
+        // Thanh đứng đầu ngoài & song sắt dọc thưa
+        for (let i = 0; i <= 6; i++) {
+          const rx = dir * (i / 6) * w;
+          const rod = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.5, 0.06), i === 6 ? greenPaintMat : ironMat);
+          rod.position.set(rx, 1.14, 0);
+          leaf.add(rod);
+        }
+        return leaf;
+      };
+      gateGroup.add(makeIronLeaf(-1), makeIronLeaf(1));
+
       this.farmRoot.add(gateGroup);
     }
   }
@@ -2081,7 +2411,7 @@ export class Farm3DEngine {
 
   moveWalkCameraSmooth(x, z, yaw = null, pitch = null, label = '') {
     const gy = this.getTerrainHeight(x, z);
-    const targetPos = new THREE.Vector3(x, gy + 4.8, z);
+    const targetPos = new THREE.Vector3(x, gy + 1.85, z);
     const targetYaw = yaw !== null ? this.walkYaw + this.shortestAngleDelta(this.walkYaw, yaw) : this.walkYaw;
     const targetPitch = pitch !== null ? pitch : this.walkPitch;
     this.walkAnim = {
@@ -2113,7 +2443,7 @@ export class Farm3DEngine {
     nx = Math.max(-135, Math.min(125, nx));
     nz = Math.max(-135, Math.min(125, nz));
     this.walkAnim = null;
-    this.walkPos.set(nx, this.getTerrainHeight(nx, nz) + 4.8, nz);
+    this.walkPos.set(nx, this.getTerrainHeight(nx, nz) + 1.85, nz);
     this.updateWalkMetaDisplay(nx, nz, 'Đang di chuyển trên sườn đồi');
     this.checkNearbyJunction(nx, nz);
   }
@@ -2253,33 +2583,33 @@ export class Farm3DEngine {
     this.viewMode = mode;
     if (mode === 'TOP') {
       if (this.webglReady) {
-        this.tweenCamera(new THREE.Vector3(-4, 415, -20), new THREE.Vector3(-4, 8, -26));
+        this.tweenCamera(new THREE.Vector3(-4, 310, -14), new THREE.Vector3(-4, 8, -18));
       } else {
         this.fbCamera.targetYaw = 0;
         this.fbCamera.targetPitch = 1.56;
-        this.fbCamera.targetZoom = 0.68;
+        this.fbCamera.targetZoom = 0.94;
         this.fbCamera.targetPanX = -4;
-        this.fbCamera.targetPanZ = -20;
+        this.fbCamera.targetPanZ = -18;
       }
     } else if (mode === 'SLOPE') {
-      // Mặt cắt ngang sườn đồi từ phía Đông nhìn thẳng sang Tây để thấy rõ độ dốc từ đỉnh Bắc xuống Cổng Nam
+      // Mặt cắt ngang thấp từ phía Đông nhìn qua đỉnh vòm (-2, -34) để thấy rõ ngọn đồi hình cung cong xuống mép Bắc!
       if (this.webglReady) {
-        this.tweenCamera(new THREE.Vector3(265, 58, 12), new THREE.Vector3(-10, 12, -8));
+        this.tweenCamera(new THREE.Vector3(204, 24, 14), new THREE.Vector3(-4, 13, -12));
       } else {
-        this.fbCamera.targetYaw = 1.38;
-        this.fbCamera.targetPitch = 0.24;
-        this.fbCamera.targetZoom = 0.80;
-        this.fbCamera.targetPanX = -6;
-        this.fbCamera.targetPanZ = -8;
+        this.fbCamera.targetYaw = 1.48;
+        this.fbCamera.targetPitch = 0.11;
+        this.fbCamera.targetZoom = 1.03;
+        this.fbCamera.targetPanX = -4;
+        this.fbCamera.targetPanZ = -10;
       }
     } else {
-      // Góc nghiêng 3D mặc định thấy rõ cả mặt bằng lẫn độ dốc đồi
+      // Góc nghiêng 3D mặc định giữ đúng góc nhìn gốc (phóng lớn rõ hơn ~18%)
       if (this.webglReady) {
-        this.tweenCamera(new THREE.Vector3(155, 148, 215), new THREE.Vector3(-10, 12, -8));
+        this.tweenCamera(new THREE.Vector3(122, 114, 168), new THREE.Vector3(-10, 12, -8));
       } else {
         this.fbCamera.targetYaw = 0.22;
         this.fbCamera.targetPitch = 0.68;
-        this.fbCamera.targetZoom = 0.86;
+        this.fbCamera.targetZoom = 1.08;
         this.fbCamera.targetPanX = -4;
         this.fbCamera.targetPanZ = -10;
       }
@@ -2301,6 +2631,12 @@ export class Farm3DEngine {
   setContoursVisible(visible) {
     this.showContours = visible;
     if (this.contourGroup3D) this.contourGroup3D.visible = visible;
+  }
+
+  setHouseCutaway(on) {
+    this.houseCutaway = !!on;
+    if (this.houseRoofGroup3D) this.houseRoofGroup3D.visible = !this.houseCutaway;
+    if (this.houseInteriorGroup3D) this.houseInteriorGroup3D.visible = this.houseCutaway;
   }
 
   setPlotLabelsVisible(visible) {
@@ -2513,8 +2849,47 @@ export class Farm3DEngine {
 
     ctx.clearRect(0, 0, w, h);
 
+    // 0. Nền sườn đồi xanh có hoa văn + bầu trời sáng giống bản WebGL gốc (tạo 1 lần để mượt)
+    if (!this._fbHillPat && this.useGoogleTerrain) {
+      const hc = document.createElement('canvas'); hc.width = 160; hc.height = 160;
+      const hctx = hc.getContext('2d');
+      hctx.fillStyle = '#365834'; hctx.fillRect(0, 0, 160, 160);
+      for (let i = 0; i < 420; i++) {
+        const px = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1 * 160;
+        const py = Math.abs(Math.sin(i * 78.233) * 43758.5453) % 1 * 160;
+        hctx.fillStyle = i % 3 === 0 ? 'rgba(72,112,58,0.28)' : (i % 3 === 1 ? 'rgba(34,62,34,0.3)' : 'rgba(104,138,70,0.18)');
+        hctx.beginPath(); hctx.arc(px, py, 3 + (i % 8), 0, Math.PI * 2); hctx.fill();
+      }
+      this._fbHillPat = ctx.createPattern(hc, 'repeat');
+    }
+    if (!this._fbSoilHPat) {
+      const mkSoil = (horiz) => {
+        const sc = document.createElement('canvas'); sc.width = 96; sc.height = 96;
+        const sctx = sc.getContext('2d');
+        sctx.fillStyle = '#8b7355'; sctx.fillRect(0, 0, 96, 96);
+        sctx.fillStyle = 'rgba(58,38,24,0.26)';
+        for (let k = 0; k < 96; k += 12) {
+          if (horiz) sctx.fillRect(0, k, 96, 3);
+          else sctx.fillRect(k, 0, 3, 96);
+        }
+        return ctx.createPattern(sc, 'repeat');
+      };
+      this._fbSoilHPat = mkSoil(true);
+      this._fbSoilVPat = mkSoil(false);
+    }
+    if (this.useGoogleTerrain) {
+      ctx.fillStyle = this._fbHillPat || '#365834';
+      ctx.fillRect(0, 0, w, h);
+    } else {
+      const hillGrad = ctx.createLinearGradient(0, 0, 0, h);
+      hillGrad.addColorStop(0, '#143322');
+      hillGrad.addColorStop(1, '#081b12');
+      ctx.fillStyle = hillGrad;
+      ctx.fillRect(0, 0, w, h);
+    }
+
     // 1. Lưới chân đồi đáy (cao độ 0m -> dễ nhận ra sườn đồi dốc lên cao)
-    ctx.strokeStyle = 'rgba(16, 185, 129, 0.08)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
     ctx.lineWidth = 1;
     for (let g = -130; g <= 130; g += 26) {
       const a = this.projectFallbackPoint(g, -2, -130, w, h);
@@ -2532,13 +2907,17 @@ export class Farm3DEngine {
     const paths = this.rawFarmData.internal_paths || [];
     const infra = this.rawFarmData.infrastructure_3d || {};
 
-    // 2. Đường giao thông ngoài (Tây & Nam)
-    const roadPts = [[-99, -95], [-97, -45], [-103, 10], [-107, 31], [-82, 72], [-59, 106], [-34, 118], [-4, 114], [18, 104], [63, 97], [106, 90]];
+    // 2. Đường giao thông ngoài chạy dọc cạnh Tây đúng bản vẽ tay
+    const roadPts = [[-98, -104], [-96, -40], [-95, 25], [-92, 70], [-88, 118]];
     ctx.beginPath();
     roadPts.forEach(([rx, rz], idx) => {
       const p = this.projectFallbackPoint(rx, this.getTerrainHeight(rx, rz), rz, w, h);
       if (idx === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
     });
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 14.2 * c.zoom;
+    ctx.lineCap = 'round';
+    ctx.stroke();
     ctx.strokeStyle = '#334155';
     ctx.lineWidth = 12 * c.zoom;
     ctx.lineCap = 'round';
@@ -2590,30 +2969,45 @@ export class Farm3DEngine {
         if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
       });
       ctx.closePath();
-      ctx.fillStyle = isSelected ? '#15803d' : st.hexFill;
+      // Khi bật Địa hình Google: dùng đúng nền đất đỏ Bazan có rãnh luống giống hệt bản WebGL gốc
+      if (isSelected) {
+        ctx.fillStyle = '#4d7c4f';
+      } else if (this.useGoogleTerrain) {
+        const isH = (plot.row_orientation || 'HORIZONTAL') === 'HORIZONTAL';
+        ctx.fillStyle = (isH ? this._fbSoilHPat : this._fbSoilVPat) || '#8b7355';
+      } else {
+        ctx.fillStyle = st.hexFill;
+      }
       ctx.fill();
+      if (!isSelected && this.useGoogleTerrain) {
+        ctx.fillStyle = plot.crop_type === 'COFFEE_OLD'
+          ? 'rgba(62,48,34,0.22)'
+          : (plot.crop_type === 'COFFEE_YOUNG' ? 'rgba(180,152,114,0.22)' : 'rgba(92,74,52,0.12)');
+        ctx.fill();
+      }
       ctx.strokeStyle = isSelected ? '#ffffff' : st.hexStroke;
       ctx.lineWidth = isSelected ? 2.6 : 1.6;
       ctx.stroke();
     });
 
-    // 6. Đường đồng mức (Contour Lines)
+    // 6. Đường đồng mức hình vòng cung đồng tâm quanh đỉnh đồi (-2, -48)
     if (this.showContours && activeBoundary.length >= 3) {
-      ctx.strokeStyle = 'rgba(253, 230, 138, 0.42)';
-      ctx.lineWidth = 1.2;
-      for (let level = 0; level <= 27; level += 3) {
+      ctx.strokeStyle = 'rgba(253, 230, 138, 0.52)';
+      ctx.lineWidth = 1.3;
+      const cx = -2.0, cz = -48.0;
+      const rxB = 106.0 / Math.sqrt(1.15), rzB = 128.0 / Math.sqrt(0.96);
+      for (let level = 2.0; level <= 25.0; level += 3.0) {
+        const ratio = (level + 1.5) / 28.0;
+        if (ratio <= 0.05 || ratio >= 0.99) continue;
+        const rad = Math.sqrt(-Math.log(ratio));
         ctx.beginPath();
         let started = false;
-        for (let x = -105; x <= 98; x += 6) {
-          let lo = -120, hi = 108;
-          for (let iter = 0; iter < 7; iter++) {
-            const mid = (lo + hi) * 0.5;
-            if (this.rawHillHeight(x, mid) > level) lo = mid;
-            else hi = mid;
-          }
-          const z = (lo + hi) * 0.5;
+        for (let i = 0; i <= 72; i++) {
+          const a = (i / 72) * Math.PI * 2;
+          const x = cx + Math.cos(a) * rxB * rad;
+          const z = cz + Math.sin(a) * rzB * rad;
           if (pointInPolygon(x, z, activeBoundary)) {
-            const p = this.projectFallbackPoint(x, this.getTerrainHeight(x, z) + 0.5, z, w, h);
+            const p = this.projectFallbackPoint(x, this.getTerrainHeight(x, z) + 0.55, z, w, h);
             if (!started) { ctx.moveTo(p.x, p.y); started = true; }
             else ctx.lineTo(p.x, p.y);
           } else {
@@ -2637,104 +3031,503 @@ export class Farm3DEngine {
       ctx.stroke();
     });
 
-    // 8. Cây cà phê phân biệt rõ độ tuổi
+    // 8. Cây cà phê sinh động (bóng đổ mềm + bụi lá nhiều tầng + quả đỏ chín mọng)
     sortedPlots.forEach(plot => {
       const isOld = plot.crop_type === 'COFFEE_OLD';
       const isYoung = plot.crop_type === 'COFFEE_YOUNG';
       const treeH = isOld ? 3.2 : (isYoung ? 1.5 : 2.3);
-      const r = isOld ? 3.3 : (isYoung ? 1.8 : 2.6);
-      const fill = isOld ? '#14532d' : (isYoung ? '#4ade80' : '#16a34a');
+      const r = isOld ? 3.6 : (isYoung ? 2.0 : 2.8);
+      const fillDark = isOld ? '#114226' : (isYoung ? '#22c55e' : '#15803d');
+      const fillTop = isOld ? '#1e6f40' : (isYoung ? '#86efac' : '#22c55e');
 
-      (this.plotCropPoints.get(plot.id) || []).forEach(([tx, tz]) => {
+      (this.plotCropPoints.get(plot.id) || []).forEach(([tx, tz], idx) => {
         const gy = this.getTerrainHeight(tx, tz) + 0.3;
         const base = this.projectFallbackPoint(tx, gy, tz, w, h);
         const top = this.projectFallbackPoint(tx, gy + treeH, tz, w, h);
+        const rr = r * c.zoom;
+        // Bóng đổ mềm
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.beginPath(); ctx.ellipse(base.x + 1.8 * c.zoom, base.y + 1.2 * c.zoom, rr * 0.95, rr * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+        // Thân cây nhỏ
         ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y);
-        ctx.strokeStyle = '#451a03'; ctx.lineWidth = 1.4 * c.zoom; ctx.stroke();
-        ctx.beginPath(); ctx.arc(top.x, top.y, r * c.zoom, 0, Math.PI * 2);
-        ctx.fillStyle = fill; ctx.fill();
+        ctx.strokeStyle = '#5c3a21'; ctx.lineWidth = Math.max(1.2, 1.5 * c.zoom); ctx.stroke();
+        // Tán dưới đậm + tán trên sáng tạo khối 3D
+        ctx.fillStyle = fillDark;
+        ctx.beginPath(); ctx.arc(top.x, top.y, rr, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = fillTop;
+        ctx.beginPath(); ctx.arc(top.x - rr * 0.22, top.y - rr * 0.24, rr * 0.68, 0, Math.PI * 2); ctx.fill();
+        // Quả cà phê chín đỏ nhỏ tự nhiên (không to tròn như 2 con mắt!)
+        if (!isYoung && (idx % 2 === 0 || isOld)) {
+          const br = Math.max(0.85, rr * 0.14);
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath(); ctx.arc(top.x + rr * 0.36, top.y + rr * 0.12, br, 0, Math.PI * 2); ctx.fill();
+          if (isOld) {
+            ctx.fillStyle = '#b91c1c';
+            ctx.beginPath(); ctx.arc(top.x + rr * 0.24, top.y + rr * 0.3, br * 0.9, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath(); ctx.arc(top.x - rr * 0.34, top.y + rr * 0.22, br * 0.85, 0, Math.PI * 2); ctx.fill();
+          }
+        }
       });
 
-      // 8b. Trụ tiêu xen canh giữa 2 hàng cà phê theo đúng số liệu plot_rows
+      // 8b. Trụ hồ tiêu leo cột thực tế: trụ bê tông xám + dây tiêu quấn xanh rậm nhiều tầng + chùm tiêu rủ nhỏ li ti!
       (this.plotPepperPoints.get(plot.id) || []).forEach(pp => {
         const gy = this.getTerrainHeight(pp.x, pp.z) + 0.3;
         const base = this.projectFallbackPoint(pp.x, gy, pp.z, w, h);
-        const top = this.projectFallbackPoint(pp.x, gy + 4.4, pp.z, w, h);
-        ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y);
-        ctx.strokeStyle = '#15803d'; ctx.lineWidth = Math.max(2.0, 2.8 * c.zoom); ctx.stroke();
-        ctx.beginPath(); ctx.arc(top.x, top.y, Math.max(2.7, 2.8 * c.zoom), 0, Math.PI * 2);
-        ctx.fillStyle = '#ef4444'; ctx.fill();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.0; ctx.stroke();
+        const top = this.projectFallbackPoint(pp.x, gy + 5.2, pp.z, w, h);
+        const z = c.zoom;
+        const vw = Math.max(2.6, 2.8 * z);
+        // Bóng đổ mềm chân trụ
+        ctx.fillStyle = 'rgba(0,0,0,0.24)';
+        ctx.beginPath(); ctx.ellipse(base.x + 1.8 * z, base.y + 1.2 * z, vw * 1.15, vw * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+        // Trụ bê tông đứng (lộ chân trụ và đầu trụ)
+        ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = Math.max(2.0, 2.4 * z); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y - 1.5 * z); ctx.stroke();
+        // Dây lá tiêu quấn dày dọc theo trụ (4 cụm lá hình bầu dục xếp tầng từ dưới lên)
+        for (let lv = 0; lv < 4; lv++) {
+          const f = 0.2 + lv * 0.21;
+          const lx = base.x + (top.x - base.x) * f;
+          const ly = base.y + (top.y - base.y) * f;
+          const rw = vw * (1.28 - lv * 0.14);
+          const rh = vw * 0.78;
+          ctx.fillStyle = lv % 2 === 0 ? '#14532d' : '#15803d';
+          ctx.beginPath(); ctx.ellipse(lx, ly, rw, rh, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#22c55e';
+          ctx.beginPath(); ctx.ellipse(lx - rw * 0.22, ly - rh * 0.22, rw * 0.55, rh * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+          // Chùm hạt tiêu nhỏ rủ xuống (đỏ chín / xanh) — KHÔNG phải 3 chấm tròn lớn!
+          if (lv < 3) {
+            ctx.fillStyle = lv === 1 ? '#dc2626' : '#ef4444';
+            ctx.beginPath(); ctx.arc(lx + rw * 0.55, ly + rh * 0.28, Math.max(0.8, 0.78 * z), 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(lx + rw * 0.45, ly + rh * 0.52, Math.max(0.75, 0.7 * z), 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#a3e635';
+            ctx.beginPath(); ctx.arc(lx - rw * 0.52, ly + rh * 0.36, Math.max(0.75, 0.7 * z), 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        // Chỏm lá tiêu rủ ở đỉnh trụ
+        ctx.fillStyle = '#16a34a';
+        ctx.beginPath(); ctx.ellipse(top.x, top.y, vw * 0.85, vw * 0.62, 0, 0, Math.PI * 2); ctx.fill();
       });
     });
 
-    // 9. Hàng cau dọc bên trái lối đi chính & dải cau cà phê
+    // 9. Hàng cau sinh động với 6 tàu lá xòe hình ngôi sao
     this.arecaPoints.forEach(([ax, az]) => {
       const gy = this.getTerrainHeight(ax, az) + 0.3;
       const base = this.projectFallbackPoint(ax, gy, az, w, h);
       const top = this.projectFallbackPoint(ax, gy + 6.8, az, w, h);
       ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y);
-      ctx.strokeStyle = '#d6d3d1'; ctx.lineWidth = 2 * c.zoom; ctx.stroke();
-      ctx.beginPath(); ctx.arc(top.x, top.y, 3.2 * c.zoom, 0, Math.PI * 2);
-      ctx.fillStyle = '#22c55e'; ctx.fill();
+      ctx.strokeStyle = '#d6d3d1'; ctx.lineWidth = Math.max(1.8, 2.2 * c.zoom); ctx.stroke();
+      const fr = Math.max(4.5, 5.2 * c.zoom);
+      ctx.strokeStyle = '#22c55e'; ctx.lineWidth = Math.max(1.6, 1.9 * c.zoom);
+      for (let f = 0; f < 6; f++) {
+        const ang = (f / 6) * Math.PI * 2;
+        ctx.beginPath(); ctx.moveTo(top.x, top.y);
+        ctx.lineTo(top.x + Math.cos(ang) * fr, top.y + Math.sin(ang) * fr * 0.78);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.arc(top.x, top.y, 1.8 * c.zoom, 0, Math.PI * 2); ctx.fill();
     });
 
-    // 9b. Các cây đặc biệt (*) & cây ghim thêm (Cam, Xoài, Bơ, Mít, Sầu riêng, Ổi...)
+    // 9b. Cây đặc biệt giống hình thật theo từng loài (Sầu riêng tán vòm rộng + trái xanh gai, Xoài quả giọt vàng rủ, Cam/Ổi tán cụm lá hữu cơ!)
+    const drawCloudCrown = (cx0, cy0, rad, darkCol, midCol, lightCol, lobes = 7) => {
+      ctx.fillStyle = darkCol;
+      for (let i = 0; i < lobes; i++) {
+        const a = (i / lobes) * Math.PI * 2;
+        ctx.beginPath(); ctx.ellipse(cx0 + Math.cos(a) * rad * 0.48, cy0 + Math.sin(a) * rad * 0.32, rad * 0.56, rad * 0.44, a * 0.25, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = midCol;
+      for (let i = 0; i < Math.max(4, lobes - 2); i++) {
+        const a = (i / (lobes - 2)) * Math.PI * 2 + 0.35;
+        ctx.beginPath(); ctx.ellipse(cx0 + Math.cos(a) * rad * 0.32, cy0 + Math.sin(a) * rad * 0.18 - rad * 0.16, rad * 0.48, rad * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = lightCol;
+      ctx.beginPath(); ctx.ellipse(cx0 - rad * 0.18, cy0 - rad * 0.32, rad * 0.38, rad * 0.22, -0.2, 0, Math.PI * 2); ctx.fill();
+    };
     (this.specialTrees || []).forEach(sp => {
-      const st = TREE_PIN_STYLES[(sp.type || 'OTHER').toUpperCase()] || TREE_PIN_STYLES.OTHER;
+      const tType = (sp.type || 'OTHER').toUpperCase();
       const gy = this.getTerrainHeight(sp.x, sp.z) + 0.3;
-      const top = this.projectFallbackPoint(sp.x, gy + (sp.type === 'DURIAN' ? 5.2 : 3.2), sp.z, w, h);
-      ctx.beginPath();
-      ctx.arc(top.x, top.y, (sp.type === 'DURIAN' ? 6.5 : 4.8) * c.zoom, 0, Math.PI * 2);
-      ctx.fillStyle = st.hex;
-      ctx.fill();
-      ctx.strokeStyle = String(sp.id || '').startsWith('CT-') ? '#fbbf24' : '#fff';
-      ctx.lineWidth = String(sp.id || '').startsWith('CT-') ? 2.2 : 1.5;
-      ctx.stroke();
+      const base = this.projectFallbackPoint(sp.x, gy, sp.z, w, h);
+      const top = this.projectFallbackPoint(sp.x, gy + (tType === 'DURIAN' ? 6.4 : (tType === 'MANGO' ? 4.2 : 3.4)), sp.z, w, h);
+      const rr = (tType === 'DURIAN' ? 9.0 : (tType === 'MANGO' ? 7.8 : 6.4)) * c.zoom;
+      // Bóng đổ mềm dưới gốc
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath(); ctx.ellipse(base.x + 2.5 * c.zoom, base.y + 1.5 * c.zoom, rr * 1.12, rr * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+      // Thân cây gỗ chắc + chạc cành chính (cho sầu riêng / xoài)
+      ctx.strokeStyle = '#5c3a21'; ctx.lineWidth = Math.max(2.6, (tType === 'DURIAN' ? 3.8 : 3.0) * c.zoom); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y + rr * 0.2); ctx.stroke();
+
+      if (tType === 'DURIAN') {
+        // 2 cành ngang đỡ trái sầu riêng đặc trưng
+        ctx.lineWidth = Math.max(1.5, 1.8 * c.zoom);
+        ctx.beginPath();
+        ctx.moveTo(top.x, top.y + rr * 0.45); ctx.lineTo(top.x - rr * 0.68, top.y + rr * 0.22);
+        ctx.moveTo(top.x, top.y + rr * 0.42); ctx.lineTo(top.x + rr * 0.68, top.y + rr * 0.2);
+        ctx.stroke();
+        // Tán sầu riêng rộng nhiều tầng bầu tròn tự nhiên (bỏ hình tam giác cây thông!)
+        drawCloudCrown(top.x - rr * 0.28, top.y + rr * 0.08, rr * 0.72, '#064e3b', '#047857', '#10b981', 7);
+        drawCloudCrown(top.x + rr * 0.3, top.y + rr * 0.04, rr * 0.68, '#064e3b', '#047857', '#10b981', 7);
+        drawCloudCrown(top.x, top.y - rr * 0.46, rr * 0.62, '#065f46', '#059669', '#34d399', 6);
+        // 4 trái sầu riêng xanh ô-liu bầu dục gai treo lủng lẳng dưới tán!
+        [[-0.56, 0.36], [-0.22, 0.44], [0.24, 0.42], [0.58, 0.34]].forEach(([fx, fy]) => {
+          const px = top.x + fx * rr, py = top.y + fy * rr;
+          ctx.strokeStyle = '#5c3a21'; ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.moveTo(px, py - rr * 0.22); ctx.lineTo(px, py); ctx.stroke();
+          ctx.fillStyle = '#85a21d'; ctx.strokeStyle = '#3f5209'; ctx.lineWidth = 1.0;
+          ctx.beginPath(); ctx.ellipse(px, py + rr * 0.06, Math.max(1.8, rr * 0.14), Math.max(2.3, rr * 0.19), 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          // Chấm gai nhỏ đặc trưng trái sầu riêng
+          ctx.fillStyle = '#bef264';
+          ctx.beginPath(); ctx.arc(px - rr * 0.04, py + rr * 0.02, Math.max(0.6, rr * 0.04), 0, Math.PI * 2); ctx.fill();
+        });
+      } else if (tType === 'MANGO') {
+        // Xoài: tán rộng xanh đậm lá rủ + trái xoài bầu dục/giọt vàng cam rủ xuống có cuống!
+        drawCloudCrown(top.x, top.y, rr * 1.0, '#14532d', '#15803d', '#4ade80', 8);
+        [[-0.45, 0.16, 0.25], [-0.14, 0.36, -0.1], [0.22, 0.28, -0.2], [0.48, 0.06, 0.18], [0.05, -0.14, 0.15]].forEach(([fx, fy, rot]) => {
+          const px = top.x + fx * rr, py = top.y + fy * rr;
+          ctx.strokeStyle = '#4e321d'; ctx.lineWidth = 0.9;
+          ctx.beginPath(); ctx.moveTo(px, py - rr * 0.16); ctx.lineTo(px, py - rr * 0.04); ctx.stroke();
+          ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#ca8a04'; ctx.lineWidth = 0.85;
+          ctx.beginPath(); ctx.ellipse(px, py + rr * 0.05, Math.max(1.5, rr * 0.11), Math.max(2.2, rr * 0.17), rot, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          // Má xoài chín ánh cam nhẹ
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath(); ctx.arc(px + rr * 0.03, py + rr * 0.09, Math.max(0.7, rr * 0.045), 0, Math.PI * 2); ctx.fill();
+        });
+      } else if (tType === 'ORANGE') {
+        // Cam / Cây ăn trái: tán tròn cụm lá xanh + quả cam nhỏ sáng có điểm bóng trắng
+        drawCloudCrown(top.x, top.y, rr * 0.96, '#14532d', '#16a34a', '#4ade80', 7);
+        [[-0.42, 0.12], [-0.08, 0.28], [0.28, 0.18], [0.44, -0.1], [-0.18, -0.22]].forEach(([fx, fy]) => {
+          const px = top.x + fx * rr, py = top.y + fy * rr;
+          ctx.fillStyle = '#f97316'; ctx.strokeStyle = '#c2410c'; ctx.lineWidth = 0.8;
+          ctx.beginPath(); ctx.arc(px, py, Math.max(1.5, rr * 0.13), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fed7aa';
+          ctx.beginPath(); ctx.arc(px - rr * 0.04, py - rr * 0.04, Math.max(0.6, rr * 0.04), 0, Math.PI * 2); ctx.fill();
+        });
+      } else if (tType === 'GUAVA') {
+        // Ổi: tán lá xanh vàng nhạt thoáng + trái ổi xanh non bầu dục có núm dưới
+        drawCloudCrown(top.x, top.y, rr * 0.92, '#3f6212', '#65a30d', '#bef264', 7);
+        [[-0.36, 0.14], [0.05, 0.26], [0.36, 0.08], [-0.12, -0.18]].forEach(([fx, fy]) => {
+          const px = top.x + fx * rr, py = top.y + fy * rr;
+          ctx.fillStyle = '#d9f99d'; ctx.strokeStyle = '#4d7c0f'; ctx.lineWidth = 0.85;
+          ctx.beginPath(); ctx.ellipse(px, py, Math.max(1.4, rr * 0.12), Math.max(1.8, rr * 0.14), 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#4d7c0f';
+          ctx.beginPath(); ctx.arc(px, py + rr * 0.12, Math.max(0.55, rr * 0.03), 0, Math.PI * 2); ctx.fill();
+        });
+      } else {
+        drawCloudCrown(top.x, top.y, rr * 0.92, '#14532d', '#16a34a', '#4ade80', 7);
+      }
+
+      // Vòng vàng mỏng nhận diện cây đặc biệt được khoanh trên bản vẽ tay
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.88)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(top.x, top.y - (tType === 'DURIAN' ? rr * 0.12 : 0), rr * 1.05, 0, Math.PI * 2); ctx.stroke();
     });
 
-    // 10. Ao 1 nằm ngang & Ao 2 nằm dọc
+    // 10. Cụm ao sinh động (bờ kè xi măng + nước xanh chuyển sắc + sóng gợn chuyển động)
     const drawPond = (pond) => {
       if (!pond) return;
       const cx = pond.center.x, cz = pond.center.z;
       const pw = pond.size.width * 0.5, pd = pond.size.depth * 0.5;
       const rot = pond.rot_y || 0;
       const cosR = Math.cos(rot), sinR = Math.sin(rot);
-      const gy = this.getTerrainHeight(cx, cz) + 0.8 + Math.sin(elapsed * 2) * 0.04;
-      const corners = [[-pw, -pd], [pw, -pd], [pw, pd], [-pw, pd]].map(([dx, dz]) => {
-        // Khớp đúng chiều quay Three.js rotation.y (+rot)
-        const wx = cx + dx * cosR + dz * sinR;
-        const wz = cz - dx * sinR + dz * cosR;
-        return this.projectFallbackPoint(wx, gy, wz, w, h);
-      });
-      ctx.beginPath();
-      corners.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-      ctx.closePath();
-      ctx.fillStyle = '#0284c7'; ctx.fill();
-      ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 2; ctx.stroke();
+      const gy = this.getTerrainHeight(cx, cz) + 0.8;
+      const rimC = [[-pw - 1.1, -pd - 1.1], [pw + 1.1, -pd - 1.1], [pw + 1.1, pd + 1.1], [-pw - 1.1, pd + 1.1]].map(([dx, dz]) => this.projectFallbackPoint(cx + dx * cosR + dz * sinR, gy - 0.1, cz - dx * sinR + dz * cosR, w, h));
+      ctx.beginPath(); rimC.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y))); ctx.closePath();
+      ctx.fillStyle = '#94a3b8'; ctx.fill(); ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.4; ctx.stroke();
+      const corners = [[-pw, -pd], [pw, -pd], [pw, pd], [-pw, pd]].map(([dx, dz]) => this.projectFallbackPoint(cx + dx * cosR + dz * sinR, gy, cz - dx * sinR + dz * cosR, w, h));
+      const pTop = corners[0], pBot = corners[2];
+      const wg = ctx.createLinearGradient(pTop.x, pTop.y, pBot.x, pBot.y);
+      wg.addColorStop(0, '#0369a1'); wg.addColorStop(0.5, '#0284c7'); wg.addColorStop(1, '#38bdf8');
+      ctx.beginPath(); corners.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y))); ctx.closePath();
+      ctx.fillStyle = wg; ctx.fill(); ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 1.5; ctx.stroke();
+      // Sóng nước gợn nhẹ
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.2;
+      for (let r = 0; r < 3; r++) {
+        const f = 0.25 + r * 0.25;
+        const shift = Math.sin(elapsed * 2.2 + r * 1.4) * 2.2;
+        const sx = corners[0].x + (corners[3].x - corners[0].x) * f + 6 + shift;
+        const sy = corners[0].y + (corners[3].y - corners[0].y) * f;
+        const ex = corners[1].x + (corners[2].x - corners[1].x) * f - 6 + shift;
+        const ey = corners[1].y + (corners[2].y - corners[1].y) * f;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+      }
     };
     drawPond(infra.pond_1);
     drawPond(infra.pond_2);
-
-    // 11. Nhà kho
-    if (infra.warehouse) {
-      const wh = infra.warehouse;
-      const gy = this.getTerrainHeight(wh.center.x, wh.center.z) + 1.5;
-      const p = this.projectFallbackPoint(wh.center.x, gy, wh.center.z, w, h);
-      ctx.fillStyle = '#2563eb';
-      ctx.strokeStyle = '#93c5fd';
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.rect(p.x - 10 * c.zoom, p.y - 8 * c.zoom, 20 * c.zoom, 14 * c.zoom);
-      ctx.fill(); ctx.stroke();
+    if (infra.pond_manure) {
+      const pm = infra.pond_manure, cx = pm.center.x, cz = pm.center.z;
+      const pw = pm.size.width * 0.5, pd = pm.size.depth * 0.5;
+      const gy = this.getTerrainHeight(cx, cz) + 0.75;
+      const rim = [[-pw - 0.8, -pd - 0.8], [pw + 0.8, -pd - 0.8], [pw + 0.8, pd + 0.8], [-pw - 0.8, pd + 0.8]].map(([dx, dz]) => this.projectFallbackPoint(cx + dx, gy - 0.08, cz + dz, w, h));
+      ctx.beginPath(); rim.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y))); ctx.closePath();
+      ctx.fillStyle = '#a8a29e'; ctx.fill();
+      const corners = [[-pw, -pd], [pw, -pd], [pw, pd], [-pw, pd]].map(([dx, dz]) => this.projectFallbackPoint(cx + dx, gy, cz + dz, w, h));
+      ctx.beginPath(); corners.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y))); ctx.closePath();
+      ctx.fillStyle = '#65512d'; ctx.fill(); ctx.strokeStyle = '#d6d3d1'; ctx.lineWidth = 1.4; ctx.stroke();
+      // Vòng bọt hữu cơ nhẹ
+      const ctr = this.projectFallbackPoint(cx, gy, cz, w, h);
+      ctx.strokeStyle = 'rgba(217,199,154,0.5)'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.ellipse(ctr.x, ctr.y, 4 + Math.sin(elapsed * 1.8) * 1.2, 2.5, 0, 0, Math.PI * 2); ctx.stroke();
     }
 
-    // 12. Cổng chính
+    // 11. Khu vực nhà ở thiết kế lại 2.5D theo bản vẽ (sân cỏ, rào gỗ chuồng gà, vườn rau, nhà ở hiên hồng + bồn rửa + nội thất xuyên mái, vườn hoa, WC sau & giữ Giếng nước!)
+    const drawExtruded = (cfg, wallCol, roofCol, roofHi, opts = {}) => {
+      if (!cfg?.center || !cfg?.size) return;
+      const cx = cfg.center.x, cz = cfg.center.z, hw = cfg.size.width * 0.5, hd = cfg.size.depth * 0.5;
+      const gy = this.getTerrainHeight(cx, cz) + 0.55;
+      const base = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([dx, dz]) => this.projectFallbackPoint(cx + dx, gy, cz + dz, w, h));
+      const hOff = opts.h || 2.8;
+      const top = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([dx, dz]) => this.projectFallbackPoint(cx + dx, gy + hOff, cz + dz, w, h));
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath(); base.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x + 4, p.y + 3) : ctx.lineTo(p.x + 4, p.y + 3))); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = wallCol;
+      ctx.beginPath(); ctx.moveTo(base[3].x, base[3].y); ctx.lineTo(base[2].x, base[2].y); ctx.lineTo(top[2].x, top[2].y); ctx.lineTo(top[3].x, top[3].y); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(15,23,42,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = 'rgba(15,23,42,0.12)';
+      ctx.beginPath(); ctx.moveTo(base[1].x, base[1].y); ctx.lineTo(base[2].x, base[2].y); ctx.lineTo(top[2].x, top[2].y); ctx.lineTo(top[1].x, top[1].y); ctx.closePath(); ctx.fill();
+      if (opts.door) {
+        const mx = (base[3].x + base[2].x) * 0.5, my = (base[3].y + base[2].y) * 0.5;
+        ctx.fillStyle = opts.doorColor || '#7c2d12';
+        ctx.fillRect(mx - 3.5, my - 7.5, 7, 7.5);
+      }
+      const peak = this.projectFallbackPoint(cx, gy + hOff + (opts.roofH || 2.8), cz, w, h);
+      const shades = [roofCol, roofHi, roofCol, roofHi];
+      [[0, 1], [1, 2], [2, 3], [3, 0]].forEach(([a, b], idx) => {
+        ctx.fillStyle = shades[idx];
+        ctx.beginPath(); ctx.moveTo(top[a].x, top[a].y); ctx.lineTo(top[b].x, top[b].y); ctx.lineTo(peak.x, peak.y); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.48)'; ctx.lineWidth = 0.9; ctx.stroke();
+      });
+    };
+    const drawQuad = (x1, z1, x2, z2, y, fill, stroke = null, lw = 1) => {
+      const pts = [[x1, z1], [x2, z1], [x2, z2], [x1, z2]].map(([px, pz]) => this.projectFallbackPoint(px, y, pz, w, h));
+      ctx.beginPath(); pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y))); ctx.closePath();
+      ctx.fillStyle = fill; ctx.fill();
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+      return pts;
+    };
+    if (infra.yard) {
+      const y = infra.yard, hw = y.size.width * 0.5, hd = y.size.depth * 0.5;
+      const gy = this.getTerrainHeight(y.center.x, y.center.z) + 0.45;
+      const yp = drawQuad(y.center.x - hw, y.center.z - hd, y.center.x + hw, y.center.z + hd, gy, '#86b96d', '#4d7c3f', 1.8);
+      // Họa tiết cỏ nhẹ giống bản thiết kế
+      ctx.fillStyle = 'rgba(74, 124, 62, 0.25)';
+      for (let gx = -hw + 1.5; gx < hw - 1; gx += 3.2) {
+        for (let gz = -hd + 1.5; gz < hd - 1; gz += 3.2) {
+          const gp = this.projectFallbackPoint(y.center.x + gx, gy + 0.02, y.center.z + gz, w, h);
+          ctx.fillRect(gp.x - 1.5, gp.y - 1.2, 3, 2.4);
+        }
+      }
+      void yp;
+    }
+    // Nhà kho phía Bắc nhỏ gọn
+    drawExtruded(infra.warehouse, '#f1f5f9', '#1d4ed8', '#3b82f6', { h: 2.1, roofH: 1.4, door: true, doorColor: '#334155' });
+
+    // Chuồng gà có rào gỗ nằm ngang phía Bắc sân (ngay dưới Nhà kho)
+    if (infra.chicken_coop) {
+      const cc = infra.chicken_coop, hw = cc.size.width * 0.5, hd = cc.size.depth * 0.5;
+      const gy = this.getTerrainHeight(cc.center.x, cc.center.z) + 0.55;
+      const x1 = cc.center.x - hw, x2 = cc.center.x + hw, z1 = cc.center.z - hd, z2 = cc.center.z + hd;
+      drawQuad(x1, z1, x2, z2, gy, '#95c475', '#6b4423', 1.0);
+      const drawPost = (px, pz) => {
+        const b = this.projectFallbackPoint(px, gy, pz, w, h);
+        const t = this.projectFallbackPoint(px, gy + 1.5, pz, w, h);
+        ctx.strokeStyle = '#6b4423'; ctx.lineWidth = Math.max(1.5, 1.8 * c.zoom);
+        ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(t.x, t.y); ctx.stroke();
+      };
+      for (let px = x1; px <= x2 + 0.1; px += 1.6) { drawPost(px, z1); drawPost(px, z2); }
+      for (let pz = z1 + 1.2; pz < z2; pz += 1.2) { drawPost(x1, pz); drawPost(x2, pz); }
+      drawExtruded({ center: { x: cc.center.x - 4.2, z: cc.center.z }, size: { width: 4.0, depth: 3.4 } }, '#4b7f52', '#9a3412', '#c2410c', { h: 1.9, roofH: 0.7 });
+      for (let g = 0; g < 3; g++) {
+        const dz = Math.sin(elapsed * 1.4 + g * 2.1) * 1.0;
+        const p = this.projectFallbackPoint(cc.center.x + 2.2 + g * 2.2, gy + 0.3, cc.center.z + dz, w, h);
+        ctx.fillStyle = g === 1 ? '#fde047' : '#ffffff';
+        ctx.beginPath(); ctx.arc(p.x, p.y, 1.9, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Luống vườn rau nâu xanh nằm ngang (giữa chuồng gà và nhà ở)
+    if (infra.vegetable_bed) {
+      const vb = infra.vegetable_bed, hw = vb.size.width * 0.5, hd = vb.size.depth * 0.5;
+      const gy = this.getTerrainHeight(vb.center.x, vb.center.z) + 0.62;
+      drawQuad(vb.center.x - hw, vb.center.z - hd, vb.center.x + hw, vb.center.z + hd, gy, '#6b4423', '#4e321d', 1.2);
+      for (let cl = 0; cl < 10; cl++) {
+        for (let r = 0; r < 4; r++) {
+          const px = vb.center.x - hw * 0.88 + cl * (vb.size.width * 0.098);
+          const pz = vb.center.z - hd * 0.68 + r * (vb.size.depth * 0.225);
+          const p = this.projectFallbackPoint(px, gy + 0.25, pz, w, h);
+          const s = Math.max(2.2, 2.2 * c.zoom);
+          ctx.fillStyle = '#22c55e'; ctx.fillRect(p.x - s * 0.5, p.y - s * 0.5, s, s * 0.85);
+          ctx.fillStyle = '#86efac'; ctx.fillRect(p.x - s * 0.35, p.y - s * 0.45, s * 0.5, s * 0.35);
+        }
+      }
+    }
+
+    // Nhà ở XOAY DỌC 90° (chiều dài dọc Bắc->Nam, hiên gạch hồng + góc rửa bồn đỏ + cửa chính hướng Tây ra đường đi!)
+    if (infra.house) {
+      const hs = infra.house;
+      const hcx = hs.center.x, hcz = hs.center.z;
+      const lxH = hs.size.depth * 0.5; // 8.5 (Bắc->Nam)
+      const lzH = hs.size.width * 0.5; // 7.1 (Tây->Đông)
+      const gy = this.getTerrainHeight(hcx, hcz) + 0.58;
+      // Phép quay 90° chiều kim đồng hồ: local (lx, lz) -> world (hcx - lz, hcz + lx)
+      const toW = (lx, lz, y = gy) => this.projectFallbackPoint(hcx - lz, y, hcz + lx, w, h);
+      const drawLocalQuad = (a1, b1, a2, b2, y, fill, stroke = null, lw = 1) => {
+        const pts = [[a1, b1], [a2, b1], [a2, b2], [a1, b2]].map(([la, lb]) => toW(la, lb, y));
+        ctx.beginPath(); pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y))); ctx.closePath();
+        ctx.fillStyle = fill; ctx.fill();
+        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+        return pts;
+      };
+
+      // Hiên lát gạch hồng đào phía Tây (mặt đường chính) & góc rửa lát gạch xanh bồn đỏ ở góc Tây Nam
+      drawLocalQuad(-lxH, lzH, lxH - 3.4, lzH + 3.8, gy, '#f6c9ad', '#d6a485', 1.0);
+      for (let tl = -lxH + 1.8; tl < lxH - 3.4; tl += 1.8) {
+        const a = toW(tl, lzH, gy + 0.02), b = toW(tl, lzH + 3.8, gy + 0.02);
+        ctx.strokeStyle = 'rgba(180,120,90,0.35)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+      drawLocalQuad(lxH - 3.4, lzH, lxH, lzH + 3.8, gy + 0.02, '#bae6fd', '#38bdf8', 1.0);
+      // Bồn nước đỏ góc rửa Tây Nam
+      drawLocalQuad(lxH - 2.2, lzH + 1.1, lxH - 0.8, lzH + 2.3, gy + 0.38, '#dc2626', '#7f1d1d', 0.9);
+      drawLocalQuad(lxH - 1.95, lzH + 1.32, lxH - 1.05, lzH + 2.08, gy + 0.44, '#0ea5e9', null, 0);
+
+      if (this.houseCutaway) {
+        // Mặt bằng nội thất xuyên mái đã xoay dọc 90°!
+        drawLocalQuad(-lxH, -lzH, lxH, lzH, gy + 0.08, '#e6dac6', '#ede9e0', 2.4);
+        drawLocalQuad(-lxH + 0.2, lzH - 3.3, -lxH + 3.6, lzH, gy + 0.1, '#e7b697', null, 0); // hốc cửa Bắc-Tây
+        drawLocalQuad(lxH - 3.1, -lzH + 0.2, lxH - 0.2, lzH - 0.2, gy + 0.1, '#bae6fd', null, 0); // hành lang WC lát xanh phía Nam
+        drawLocalQuad(-lxH + 1.4, -lzH + 1.6, -lxH + 4.4, -lzH + 3.4, gy + 0.45, '#854d27', '#451a03', 0.9); // bàn ăn
+        drawLocalQuad(-lxH + 5.2, -lzH + 0.6, -lxH + 9.2, -lzH + 1.8, gy + 0.45, '#6b3a1e', null, 0); // tủ TV
+        drawLocalQuad(lxH - 7.0, -lzH + 1.1, lxH - 3.5, -lzH + 5.2, gy + 0.45, '#86efac', '#7c4a21', 0.9); // giường nệm xanh
+        drawLocalQuad(lxH - 6.8, -lzH + 1.3, lxH - 5.5, -lzH + 2.1, gy + 0.52, '#ffffff', null, 0); // gối 1
+        drawLocalQuad(lxH - 5.1, -lzH + 1.3, lxH - 3.8, -lzH + 2.1, gy + 0.52, '#ffffff', null, 0); // gối 2
+        drawLocalQuad(-lxH + 4.8, lzH - 1.4, -lxH + 8.9, lzH - 0.3, gy + 0.45, '#b45309', null, 0); // bếp
+        drawLocalQuad(lxH - 7.2, lzH - 1.4, lxH - 5.2, lzH - 0.3, gy + 0.45, '#f97316', null, 0); // bàn học cam
+        ctx.strokeStyle = '#f5f2eb'; ctx.lineWidth = Math.max(2.2, 2.2 * c.zoom);
+        const wpts = [[-lxH, -lzH], [lxH, -lzH], [lxH, lzH], [-lxH + 3.4, lzH]].map(([la, lb]) => toW(la, lb, gy + 1.5));
+        ctx.beginPath(); wpts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y))); ctx.stroke();
+        const wa = toW(-lxH, -lzH, gy + 1.5), wb = toW(-lxH, lzH - 3.3, gy + 1.5);
+        ctx.beginPath(); ctx.moveTo(wa.x, wa.y); ctx.lineTo(wb.x, wb.y); ctx.stroke();
+      } else {
+        // Mặt ngoài tường kem: mặt Tây (hiên & cửa hướng ra đường) + mặt Nam (quay về phía người nhìn)
+        const wallH = 3.2;
+        const bSW = toW(lxH, lzH, gy), bNW = toW(-lxH, lzH, gy), bSE = toW(lxH, -lzH, gy), bNE = toW(-lxH, -lzH, gy);
+        const tSW = toW(lxH, lzH, gy + wallH), tNW = toW(-lxH, lzH, gy + wallH), tSE = toW(lxH, -lzH, gy + wallH), tNE = toW(-lxH, -lzH, gy + wallH);
+        // Bóng đổ mềm
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.beginPath(); [bNW, bNE, bSE, bSW].forEach((p, i) => (i === 0 ? ctx.moveTo(p.x + 4, p.y + 3) : ctx.lineTo(p.x + 4, p.y + 3))); ctx.closePath(); ctx.fill();
+        // Tường mặt Tây (chính diện ra đường)
+        ctx.fillStyle = '#f2efe7'; ctx.strokeStyle = 'rgba(15,23,42,0.32)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(bNW.x, bNW.y); ctx.lineTo(bSW.x, bSW.y); ctx.lineTo(tSW.x, tSW.y); ctx.lineTo(tNW.x, tNW.y); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Tường mặt Nam (đầu hồi phía dưới)
+        ctx.fillStyle = '#dedad0';
+        ctx.beginPath(); ctx.moveTo(bSW.x, bSW.y); ctx.lineTo(bSE.x, bSE.y); ctx.lineTo(tSE.x, tSE.y); ctx.lineTo(tSW.x, tSW.y); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Hốc cửa đôi xanh dương (góc Bắc-Tây)
+        const e1 = toW(-lxH + 0.5, lzH, gy), e2 = toW(-lxH + 3.2, lzH, gy);
+        const e3 = toW(-lxH + 3.2, lzH, gy + 2.5), e4 = toW(-lxH + 0.5, lzH, gy + 2.5);
+        ctx.fillStyle = '#334155'; ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(e1.x, e1.y); ctx.lineTo(e2.x, e2.y); ctx.lineTo(e3.x, e3.y); ctx.lineTo(e4.x, e4.y); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // 2 cửa sổ kính xanh khung nâu trên mặt Tây
+        [[-lxH + 5.2, -lxH + 7.1], [lxH - 6.8, lxH - 3.9]].forEach(([wa, wb]) => {
+          const p1 = toW(wa, lzH, gy + 1.0), p2 = toW(wb, lzH, gy + 1.0), p3 = toW(wb, lzH, gy + 2.4), p4 = toW(wa, lzH, gy + 2.4);
+          ctx.fillStyle = '#60a5fa'; ctx.strokeStyle = '#7c4a21'; ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y); ctx.closePath(); ctx.fill(); ctx.stroke();
+        });
+        // Mái tôn đỏ cam gợn sóng dọc (nóc chạy dọc Bắc->Nam, phần vát đầu hồi ở phía Nam!)
+        const rkN = toW(-lxH - 0.3, 0, gy + wallH + 3.1);
+        const rkM = toW(lxH - 4.8, 0, gy + wallH + 3.1);
+        const rNW = toW(-lxH - 0.4, lzH + 0.4, gy + wallH);
+        const rMW = toW(lxH - 4.8, lzH + 0.4, gy + wallH);
+        const rSW = toW(lxH + 0.4, lzH + 0.4, gy + wallH);
+        const rSE = toW(lxH + 0.4, -lzH - 0.4, gy + wallH);
+        const rNE = toW(-lxH - 0.4, -lzH - 0.4, gy + wallH);
+        const rME = toW(lxH - 4.8, -lzH - 0.4, gy + wallH);
+        // Mái phía Đông (bên phải, hơi sẫm hơn)
+        ctx.fillStyle = '#9a3412'; ctx.beginPath(); ctx.moveTo(rNE.x, rNE.y); ctx.lineTo(rME.x, rME.y); ctx.lineTo(rkM.x, rkM.y); ctx.lineTo(rkN.x, rkN.y); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#b91c1c'; ctx.beginPath(); ctx.moveTo(rME.x, rME.y); ctx.lineTo(rSE.x, rSE.y); ctx.lineTo(rkM.x, rkM.y); ctx.closePath(); ctx.fill();
+        // Mái vát phía Nam (đầu hồi phía dưới)
+        ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.moveTo(rSW.x, rSW.y); ctx.lineTo(rSE.x, rSE.y); ctx.lineTo(rkM.x, rkM.y); ctx.closePath(); ctx.fill();
+        // Mái tôn phía Tây (mặt đường, sáng rõ + đường gân tôn chạy ngang từ nóc xuống mép!)
+        ctx.fillStyle = '#c2410c'; ctx.beginPath(); ctx.moveTo(rNW.x, rNW.y); ctx.lineTo(rMW.x, rMW.y); ctx.lineTo(rkM.x, rkM.y); ctx.lineTo(rkN.x, rkN.y); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ea580c'; ctx.beginPath(); ctx.moveTo(rMW.x, rMW.y); ctx.lineTo(rSW.x, rSW.y); ctx.lineTo(rkM.x, rkM.y); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 0.9;
+        for (let rl = -lxH + 0.6; rl < lxH - 4.8; rl += 1.05) {
+          const ra = toW(rl, lzH + 0.4, gy + wallH), rb = toW(rl, 0, gy + wallH + 3.1);
+          const rc = toW(rl, -lzH - 0.4, gy + wallH);
+          ctx.beginPath(); ctx.moveTo(ra.x, ra.y); ctx.lineTo(rb.x, rb.y); ctx.lineTo(rc.x, rc.y); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.moveTo(rkN.x, rkN.y); ctx.lineTo(rkM.x, rkM.y); ctx.lineTo(rSW.x, rSW.y); ctx.stroke();
+      }
+    }
+
+    // Luống vườn hoa nằm ngang vàng / hồng / đỏ (phía Nam nhà ở)
+    if (infra.flower_bed) {
+      const fb = infra.flower_bed, hw = fb.size.width * 0.5, hd = fb.size.depth * 0.5;
+      const gy = this.getTerrainHeight(fb.center.x, fb.center.z) + 0.62;
+      drawQuad(fb.center.x - hw, fb.center.z - hd, fb.center.x + hw, fb.center.z + hd, gy, '#6b4423', '#4e321d', 1.2);
+      const fCols = ['#ef4444', '#facc15', '#ec4899'];
+      for (let cl = 0; cl < 9; cl++) {
+        for (let r = 0; r < 4; r++) {
+          const px = fb.center.x - hw * 0.84 + cl * (fb.size.width * 0.105);
+          const pz = fb.center.z - hd * 0.66 + r * (fb.size.depth * 0.22);
+          const p = this.projectFallbackPoint(px, gy + 0.26, pz, w, h);
+          const s = Math.max(2.3, 2.3 * c.zoom);
+          ctx.fillStyle = fCols[(r + cl) % 3]; ctx.fillRect(p.x - s * 0.5, p.y - s * 0.5, s, s * 0.88);
+        }
+      }
+    }
+
+    // WC ngoài nhỏ phía sau góc phải nhà ở
+    drawExtruded(infra.wc, '#ede9e0', '#334155', '#64748b', { h: 2.3, roofH: 0.7, door: true, doorColor: '#0f172a' });
+
+    // Giữ lại Giếng nước có mái che tròn phía trước góc phải sân nhà!
+    if (infra.well?.center) {
+      const wl = infra.well, gy = this.getTerrainHeight(wl.center.x, wl.center.z) + 0.9;
+      const p = this.projectFallbackPoint(wl.center.x, gy, wl.center.z, w, h);
+      const r = Math.max(5.5, (wl.radius || 2.3) * c.zoom * 1.55);
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.arc(p.x + 2, p.y + 2, r + 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.arc(p.x, p.y, r + 1.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0284c7'; ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.72, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.36 + Math.sin(elapsed * 2.5) * 0.8, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#b93822'; ctx.beginPath(); ctx.moveTo(p.x, p.y - r * 1.9); ctx.lineTo(p.x - r * 0.95, p.y - r * 0.9); ctx.lineTo(p.x + r * 0.95, p.y - r * 0.9); ctx.closePath(); ctx.fill();
+    }
+
+    // 12. Cổng chính thực tế: cổng sắt nhỏ nông trại (2 cọc sắt mảnh + 2 cánh song sắt xanh đậm mở hờ)
     if (infra.main_gate) {
       const g = infra.main_gate;
-      const p = this.projectFallbackPoint(g.center.x, this.getTerrainHeight(g.center.x, g.center.z) + 1.8, g.center.z, w, h);
-      ctx.strokeStyle = '#22c55e';
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(p.x - 9 * c.zoom, p.y); ctx.lineTo(p.x + 9 * c.zoom, p.y); ctx.stroke();
+      const gy = this.getTerrainHeight(g.center.x, g.center.z) + 0.5;
+      const pL = this.projectFallbackPoint(g.center.x - 3.2, gy, g.center.z, w, h);
+      const pR = this.projectFallbackPoint(g.center.x + 3.2, gy, g.center.z, w, h);
+      const z = c.zoom;
+      const hBar = 13 * z;
+
+      // Bóng đổ mảnh của 2 cánh cổng sắt
+      ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(pL.x, pL.y + 1.5); ctx.lineTo(pR.x, pR.y + 1.5); ctx.stroke();
+
+      // 2 cánh cổng sắt sơn xanh rêu có song dọc (mở hờ chéo tự nhiên)
+      const drawLeaf = (px, py, dir, tilt) => {
+        const lw = 11.5 * z;
+        const ex = px + dir * lw, ey = py - tilt * z;
+        ctx.strokeStyle = '#15803d'; ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(px, py - hBar * 0.15); ctx.lineTo(ex, ey - hBar * 0.15);
+        ctx.moveTo(px, py - hBar * 0.55); ctx.lineTo(ex, ey - hBar * 0.55);
+        ctx.moveTo(px, py - hBar * 0.95); ctx.lineTo(ex, ey - hBar * 0.95);
+        ctx.stroke();
+        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.2;
+        for (let i = 1; i <= 4; i++) {
+          const t = i / 4;
+          const bx = px + (ex - px) * t, by = py + (ey - py) * t;
+          ctx.beginPath(); ctx.moveTo(bx, by - hBar * 0.12); ctx.lineTo(bx, by - hBar * 0.98); ctx.stroke();
+        }
+      };
+      drawLeaf(pL.x, pL.y, 1, 5.5);
+      drawLeaf(pR.x, pR.y, -1, 7.2);
+
+      // 2 cọc sắt ống mảnh 2 bên (KHÔNG trụ đá, KHÔNG biển hiệu)
+      [pL, pR].forEach(pt => {
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.8;
+        ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineTo(pt.x, pt.y - hBar * 1.1); ctx.stroke();
+        ctx.fillStyle = '#475569';
+        ctx.beginPath(); ctx.arc(pt.x, pt.y - hBar * 1.14, 1.8 * z, 0, Math.PI * 2); ctx.fill();
+      });
     }
 
     // 13. Viền cam ranh giới chính
@@ -2748,6 +3541,9 @@ export class Farm3DEngine {
       ctx.strokeStyle = '#f97316';
       ctx.lineWidth = 2.4;
       ctx.stroke();
+    }
+    if (typeof this.onFallbackAfterDraw === 'function') {
+      this.onFallbackAfterDraw(ctx, w, h);
     }
   }
 
@@ -2868,7 +3664,9 @@ export class Farm3DEngine {
         headingDeg = ((-az * 180) / Math.PI + 360) % 360;
       }
     } else {
-      headingDeg = ((this.fbCamera.yaw * 180) / Math.PI + 360) % 360;
+      // Trong projectFallbackPoint: x1 = rx*cosY - rz*sinY, z1 = rx*sinY + rz*cosY
+      // nên yaw > 0 đưa phía Tây (-X) lên đỉnh màn hình (heading = -yaw).
+      headingDeg = ((-this.fbCamera.yaw * 180) / Math.PI + 360) % 360;
     }
     if (this.compassDialEl) {
       this.compassDialEl.style.transform = `rotate(${(-headingDeg).toFixed(1)}deg)`;
@@ -2940,7 +3738,7 @@ export class Farm3DEngine {
           this.walkAnim = null;
           this.walkPos.x = Math.max(-135, Math.min(125, this.walkPos.x));
           this.walkPos.z = Math.max(-135, Math.min(125, this.walkPos.z));
-          this.walkPos.y = this.getTerrainHeight(this.walkPos.x, this.walkPos.z) + 4.8;
+          this.walkPos.y = this.getTerrainHeight(this.walkPos.x, this.walkPos.z) + 1.85;
           this.checkNearbyJunction(this.walkPos.x, this.walkPos.z);
           if (Math.floor(elapsed * 8) !== this._lastMetaTick) {
             this._lastMetaTick = Math.floor(elapsed * 8);
@@ -2981,6 +3779,9 @@ export class Farm3DEngine {
         w.mesh.position.y = w.baseY + Math.sin(elapsed * 2.0 + idx) * 0.03;
       });
 
+      if (typeof this.onBeforeRenderTick === 'function') {
+        this.onBeforeRenderTick(elapsed);
+      }
       this.renderer.render(this.scene, this.camera);
     } else {
       this.renderFallback25DFrame(elapsed);

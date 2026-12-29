@@ -1,0 +1,590 @@
+/* =========================================================================
+   BẢN DEMO — CHỈ BỔ SUNG NHẸ TRÊN ĐÚNG GIAO DIỆN GỐC TRANG TRẠI T&P v6.17.1
+   Giữ nguyên 100% sidebar, topbar, màu sắc, địa hình, đường đi, nhãn & la bàn!
+   ========================================================================= */
+
+/* Khi ở tab Tổng quan 3D: thu gọn 5 thẻ cũ thành 1 hàng duy nhất <= 70px */
+body.ov-demo-active #kpi-strip,
+body.ov-demo-active #overview-farm-strip,
+body.ov-demo-active .mobile-kpi-toggle {
+  display: none !important;
+}
+
+body.ov-demo-active .content-viewport {
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+  display: flex;
+  flex-direction: column;
+}
+
+body.ov-demo-active #tab-overview.active {
+  display: flex !important;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Hàng 5 thẻ tổng hợp siêu gọn (cao ~56px <= 70px) */
+#ov-compact-kpis {
+  display: none;
+  align-items: stretch;
+  gap: 6px;
+  min-height: 52px;
+  max-height: 66px;
+  flex: 0 0 auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+body.ov-demo-active #ov-compact-kpis {
+  display: flex;
+}
+body.ov-demo-active.ov-kpi-hidden #ov-compact-kpis {
+  display: none !important;
+}
+
+.ov-kchip {
+  flex: 1 1 0;
+  min-width: 158px;
+  height: 54px;
+  border-radius: 10px;
+  border: 1.5px solid #9ca3af;
+  padding: 5px 10px;
+  background: #ffffff;
+  color: #111827;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.ov-kchip.c-area { flex: 1.65 1 0; min-width: 268px; }
+.ov-kchip:hover {
+  border-color: #1d4ed8;
+  box-shadow: 0 2px 8px rgba(29, 78, 216, 0.2);
+}
+.ov-kchip.c-rev { background: #dcfce7; border-color: #16a34a; }
+.ov-kchip.c-cost { background: #ffedd5; border-color: #ea580c; }
+.ov-kchip.c-pnl { background: #dbeafe; border-color: #2563eb; }
+.ov-kchip.c-area { background: #ede9fe; border-color: #7c3aed; }
+.ov-kchip.c-alert { background: #f3f4f6; border-color: #6b7280; }
+.ov-kchip.c-alert.has-warn { background: #fee2e2; border-color: #dc2626; }
+
+[data-theme="dark"] .ov-kchip {
+  background: rgba(15, 29, 23, 0.92);
+  color: #ecfdf5;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+[data-theme="dark"] .ov-kchip.c-rev { border-color: #10b981; }
+[data-theme="dark"] .ov-kchip.c-cost { border-color: #f59e0b; }
+[data-theme="dark"] .ov-kchip.c-pnl { border-color: #60a5fa; }
+[data-theme="dark"] .ov-kchip.c-area { border-color: #a78bfa; }
+
+.ov-kchip-lbl {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #374151;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+[data-theme="dark"] .ov-kchip-lbl { color: #cbd5e1; }
+.ov-kchip-more { color: #1d4ed8; font-weight: 800; font-size: 11px; }
+[data-theme="dark"] .ov-kchip-more { color: #93c5fd; }
+.ov-kchip-val {
+  font-size: 14.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ov-kchip.c-rev .ov-kchip-val { color: #065f46; }
+.ov-kchip.c-cost .ov-kchip-val { color: #9a3412; }
+.ov-kchip.c-pnl .ov-kchip-val { color: #1e3a8a; }
+[data-theme="dark"] .ov-kchip.c-rev .ov-kchip-val { color: #6ee7b7; }
+[data-theme="dark"] .ov-kchip.c-cost .ov-kchip-val { color: #fcd34d; }
+[data-theme="dark"] .ov-kchip.c-pnl .ov-kchip-val { color: #93c5fd; }
+
+/* Mở rộng khung bản đồ 3D gốc lên >= 75% chiều cao màn hình! */
+body.ov-demo-active .stage-3d-wrapper {
+  height: calc(100vh - 150px) !important;
+  min-height: 675px !important;
+  flex: 1 1 auto;
+}
+body.ov-demo-active.ov-kpi-hidden .stage-3d-wrapper {
+  height: calc(100vh - 90px) !important;
+}
+
+/* Toàn màn hình cho riêng khung bản đồ 3D */
+.stage-3d-wrapper.is-ov-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+  z-index: 950 !important;
+}
+
+/* Bổ sung badge nhỏ "BẢN DEMO" không phá vỡ topbar gốc */
+.ov-demo-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f59e0b;
+  color: #111827;
+  font-size: 11px;
+  font-weight: 800;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+/* Bảng Thiết kế tưới trượt ngay bên trái trong khung 3D gốc */
+#irr-demo-panel {
+  position: absolute;
+  top: 52px;
+  left: 10px;
+  bottom: 12px;
+  width: 306px;
+  max-width: calc(100% - 20px);
+  background: #ffffff;
+  color: #111827;
+  border: 2px solid #065f46;
+  border-radius: 12px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+  z-index: 42;
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+}
+#irr-demo-panel.open { display: flex; }
+[data-theme="dark"] #irr-demo-panel {
+  background: #0d1f18;
+  color: #ecfdf5;
+  border-color: #10b981;
+}
+.irr-hd {
+  background: #dcfce7;
+  border-bottom: 1.5px solid #065f46;
+  padding: 8px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+[data-theme="dark"] .irr-hd { background: rgba(16, 185, 129, 0.16); border-color: #10b981; }
+.irr-hd h4 { margin: 0; font-size: 14.5px; font-weight: 800; }
+.irr-bd {
+  padding: 9px 10px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.irr-sec {
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  padding: 7px 8px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+[data-theme="dark"] .irr-sec { background: rgba(255,255,255,0.04); border-color: rgba(148,163,184,0.28); }
+.irr-sec-t { font-weight: 800; font-size: 12.5px; }
+.irr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.irr-btn {
+  min-height: 30px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1.5px solid #1d4ed8;
+  background: #ffffff;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.irr-btn.active, .irr-btn.primary { background: #065f46; border-color: #065f46; color: #ffffff; }
+.irr-btn.danger { background: #991b1b; border-color: #991b1b; color: #ffffff; }
+.irr-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.irr-kv { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 12.5px; }
+.irr-kv .v { font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.irr-fld-row { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.irr-fld label { display: block; font-size: 11px; font-weight: 700; margin-bottom: 1px; color: #374151; }
+[data-theme="dark"] .irr-fld label { color: #cbd5e1; }
+.irr-fld input, .irr-fld select {
+  width: 100%; height: 29px; padding: 0 6px; border-radius: 6px;
+  border: 1px solid #64748b; background: #ffffff; color: #111827; font-size: 12px;
+}
+.irr-plan-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 5px;
+  padding: 4px 6px; border-radius: 6px; border: 1px solid #cbd5e1; background: #ffffff; color: #111827;
+}
+.irr-plan-item.active { background: #dcfce7; border-color: #065f46; font-weight: 700; }
+
+/* 10 nút gốc gọn bên trái + 3 nút mới ở góc phải trên -> KHÔNG BAO GIỜ CHỒNG HAY CẮT NÚT ở 1440px */
+body.ov-demo-active .hud-top-left {
+  max-width: calc(100% - 292px) !important;
+  right: auto !important;
+}
+body.ov-demo-active .hud-toolbar {
+  flex-wrap: nowrap !important;
+  gap: 3px !important;
+  max-width: 100% !important;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+body.ov-demo-active .hud-btn {
+  padding: 5px 7px !important;
+  font-size: 11.5px !important;
+  white-space: nowrap !important;
+}
+.ov-hud-top-right {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(15, 29, 23, 0.72);
+  padding: 4px;
+  border-radius: 10px;
+  backdrop-filter: blur(8px);
+}
+[data-theme="light"] .ov-hud-top-right {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.5px solid #9ca3af;
+}
+
+/* Đảm bảo la bàn gốc luôn đầy đủ không bị cắt */
+body.ov-demo-active .hud-compass {
+  bottom: 12px !important;
+  left: 12px !important;
+  z-index: 30;
+}
+
+/* =========================================================================
+   ĐI DẠO 5D PHONG CÁCH PEWAI (hiking.apps-dev.my)
+   - Telemetry pill viền vàng góc trên trái
+   - Thanh điều khiển pill + Biểu đồ độ cao kéo-tua (Elevation Scrubber) phía dưới
+   ========================================================================= */
+body.ov-hike-active #walk-5d-panel {
+  display: none !important;
+}
+body.ov-sv-visible #labels-3d-layer,
+body.ov-sv-visible .hud-compass {
+  display: none !important;
+}
+body.ov-hike-active #ov-nowebgl-notice {
+  display: none !important;
+}
+
+#ov-hike-telemetry {
+  display: none;
+  position: absolute;
+  top: 56px;
+  left: 12px;
+  z-index: 41;
+  background: rgba(15, 26, 20, 0.88);
+  color: #f8fafc;
+  border: 1.5px solid #ffb000;
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.1px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(8px);
+  max-width: calc(100% - 24px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.ov-hike-active #ov-hike-telemetry { display: inline-flex; align-items: center; gap: 6px; }
+
+#ov-hike-dock {
+  display: none;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 43;
+  background: rgba(12, 22, 17, 0.94);
+  color: #f8fafc;
+  border-top: 2px solid #ffb000;
+  padding: 7px 12px 9px;
+  flex-direction: column;
+  gap: 6px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.42);
+}
+body.ov-hike-active #ov-hike-dock { display: flex; }
+
+.hk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.hk-row::-webkit-scrollbar { display: none; }
+.hk-group { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; flex-shrink: 0; }
+.hk-pill {
+  min-height: 27px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.09);
+  color: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.hk-pill:hover { background: rgba(255, 255, 255, 0.18); }
+.hk-pill.primary { background: #ffb000; border-color: #ffb000; color: #111827; font-weight: 800; }
+.hk-pill.active { background: #10b981; border-color: #10b981; color: #052e16; font-weight: 800; }
+.hk-pill.danger { background: rgba(220, 38, 38, 0.85); border-color: #ef4444; color: #ffffff; }
+.hk-pill.stamp { border-color: #ffb000; color: #fde68a; background: rgba(255, 176, 0, 0.12); }
+
+.hk-select {
+  height: 29px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(15, 26, 20, 0.96);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hk-profile-wrap {
+  position: relative;
+  width: 100%;
+  height: 58px;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  cursor: ew-resize;
+  touch-action: none;
+  overflow: hidden;
+}
+#ov-hike-canvas { display: block; width: 100%; height: 100%; }
+
+/* Dịch nhẹ la bàn lên trên dock khi đang ở chế độ Đi dạo 5D */
+body.ov-hike-active .hud-compass {
+  bottom: 176px !important;
+}
+
+/* Lớp phủ ánh sáng 5D Sáng / Trưa / Chiều */
+#ov-5d-mood {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  transition: background 0.35s ease;
+}
+
+@media (max-width: 900px) {
+  body.ov-hike-active .hud-compass { display: none !important; }
+  #ov-hike-telemetry { top: 92px; left: 8px; font-size: 11px; padding: 4px 10px; }
+  #ov-sv-hint { display: none !important; }
+  .hk-profile-wrap { height: 62px; }
+  .hk-pill { min-height: 28px; padding: 0 8px; font-size: 11px; }
+  .hk-select { height: 27px; font-size: 11px; }
+  #hk-junction-bar { padding: 5px 8px; gap: 5px; }
+  .hk-junc-btn { min-height: 27px; padding: 0 9px; font-size: 11px; }
+}
+
+/* Thanh rẽ nhánh nằm gọn ngay đầu #ov-hike-dock — KHÔNG BAO GIỜ đè lên nút hay mũi tên đường! */
+#hk-junction-bar {
+  display: none;
+  background: rgba(255, 176, 0, 0.14);
+  border: 1.5px solid #ffb000;
+  border-radius: 10px;
+  padding: 5px 10px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+body.ov-hike-active #hk-junction-bar.open { display: flex; }
+.hk-junc-title {
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.hk-junc-btn {
+  min-height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1.5px solid #ffb000;
+  background: #fef3c7;
+  color: #78350f;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hk-junc-btn:hover { background: #ffb000; color: #111827; }
+.hk-junc-btn.is-turn { background: #ffb000; color: #111827; }
+.hk-junc-btn.is-back { background: rgba(255,255,255,0.12); color: #f8fafc; border-color: rgba(255,255,255,0.35); }
+.hk-branch-pill {
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 215, 102, 0.45);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.hk-branch-pill.active {
+  background: #ffb000;
+  border-color: #ffb000;
+  color: #111827;
+  font-weight: 800;
+}
+
+/* Hộp thông tin cây khi bấm Tới cây ở Đi dạo 5D */
+#ov-tree-card {
+  position: absolute;
+  top: 56px;
+  right: 12px;
+  width: 268px;
+  max-width: calc(100% - 24px);
+  background: #ffffff;
+  color: #111827;
+  border: 2px solid #065f46;
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+  z-index: 44;
+  display: none;
+  overflow: hidden;
+}
+#ov-tree-card.open { display: block; }
+[data-theme="dark"] #ov-tree-card { background: #0d1f18; color: #ecfdf5; border-color: #10b981; }
+.ov-tc-hd {
+  background: #dcfce7;
+  border-bottom: 1.5px solid #065f46;
+  padding: 7px 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 800;
+  font-size: 13.5px;
+}
+[data-theme="dark"] .ov-tc-hd { background: rgba(16, 185, 129, 0.2); }
+.ov-tc-bd { padding: 8px 10px; font-size: 12.5px; }
+
+@media (max-width: 900px) {
+  body.ov-demo-active header.topbar {
+    display: flex !important;
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    padding: 4px 8px !important;
+    gap: 4px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    overflow: hidden !important;
+  }
+  body.ov-demo-active header.topbar .topbar-title-group {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  body.ov-demo-active header.topbar .global-filters {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
+    gap: 5px !important;
+    padding-bottom: 2px;
+    scrollbar-width: thin;
+    justify-content: flex-start !important;
+  }
+  body.ov-demo-active .global-filters .filter-group {
+    flex-shrink: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 3px !important;
+  }
+  body.ov-demo-active .global-filters select,
+  body.ov-demo-active .global-filters button {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    height: 30px !important;
+    font-size: 12px !important;
+    padding: 0 7px !important;
+  }
+  body.ov-demo-active .topbar h1 {
+    font-size: 14px !important;
+    white-space: nowrap !important;
+  }
+  body.ov-demo-active .content-viewport {
+    padding: 4px 6px !important;
+  }
+  body.ov-demo-active .stage-3d-wrapper {
+    height: calc(100dvh - 150px) !important;
+    min-height: 636px !important;
+    max-height: calc(100dvh - 144px) !important;
+  }
+  body.ov-demo-active.ov-kpi-hidden .stage-3d-wrapper {
+    height: calc(100dvh - 94px) !important;
+    max-height: calc(100dvh - 90px) !important;
+  }
+  body.ov-demo-active .hud-top-left {
+    max-width: calc(100% - 16px) !important;
+  }
+  body.ov-demo-active .hud-toolbar {
+    max-width: 100% !important;
+  }
+  .ov-hud-top-right {
+    top: 52px;
+    right: 8px;
+  }
+  body.ov-demo-active .hud-compass {
+    transform: scale(0.72);
+    transform-origin: bottom left;
+    bottom: 8px !important;
+    left: 8px !important;
+  }
+  #ov-tree-card { top: 90px; left: 8px; right: 8px; width: auto; }
+  .ov-kchip { min-width: 136px; height: 46px; }
+  .ov-kchip.c-area { min-width: 220px; }
+  .ov-kchip-val { font-size: 12.5px; }
+  #irr-demo-panel { top: 88px; bottom: 8px; width: calc(100% - 16px); left: 8px; }
+  #ov-nowebgl-notice {
+    left: 78px !important;
+    right: 8px !important;
+    bottom: 8px !important;
+    max-width: none !important;
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+    padding: 5px 8px !important;
+  }
+}
