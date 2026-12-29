@@ -374,13 +374,60 @@ export class FarmStreetView {
       }
     };
 
-    // Đường nối ngoài cổng để nhìn từ ngoài cổng đi vào liền mạch
-    drawRoadRibbon([[-26, 122], [-26, 110]], 2.6, '#875734', true);
+    // Đường nhựa mặt tiền phía trước trang trại (ngay ngoài Cổng sắt) + đoạn nối vào cổng
+    const drawAsphaltSV = (pts, halfW = 3.6) => {
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x1, z1] = pts[i], [x2, z2] = pts[i + 1];
+        const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz) || 1;
+        const nx = -dz / len, nz = dx / len;
+        const segs = Math.max(2, Math.ceil(len / 5));
+        for (let s = 0; s < segs; s++) {
+          const t0 = s / segs, t1 = (s + 1) / segs;
+          const ax = x1 + dx * t0, az = z1 + dz * t0;
+          const bx = x1 + dx * t1, bz = z1 + dz * t1;
+          const yA = svElev(ax, az) + 0.055, yB = svElev(bx, bz) + 0.055;
+          drawPoly3D([
+            [ax + nx * halfW, yA, az + nz * halfW],
+            [ax - nx * halfW, yA, az - nz * halfW],
+            [bx - nx * halfW, yB, bz - nz * halfW],
+            [bx + nx * halfW, yB, bz + nz * halfW],
+          ], '#334155', '#475569', 0.6);
+          if (s % 2 === 0) {
+            drawPoly3D([
+              [ax + nx * 0.14, yA + 0.015, az + nz * 0.14],
+              [ax - nx * 0.14, yA + 0.015, az - nz * 0.14],
+              [bx - nx * 0.14, yB + 0.015, bz - nz * 0.14],
+              [bx + nx * 0.14, yB + 0.015, bz + nz * 0.14],
+            ], '#fde047', null, 0);
+          }
+        }
+      }
+    };
+    drawAsphaltSV([[-104, 119], [-88, 118], [-55, 116], [-26, 114], [10, 113], [52, 113], [108, 118]], 3.7);
+    drawRoadRibbon([[-26, 114], [-26, 108]], 2.6, '#475569', false);
     (data.internal_paths || []).forEach(pa => {
       drawRoadRibbon(pa.points_xz || [], 2.45, '#8a5835', true);
     });
     if (rowMode?.aisleStart && rowMode?.aisleEnd) {
       drawRoadRibbon([rowMode.aisleStart, rowMode.aisleEnd], 1.5, '#875734', false);
+    }
+
+    // Vẽ đường ống nước nằm sát mặt đất (béc/van/bơm vẽ sau khi khai báo pushIfVisible)
+    const irrPlan = typeof window.__tpGetIrrPlan === 'function' ? window.__tpGetIrrPlan() : null;
+    if (irrPlan) {
+      (irrPlan.pipes || []).forEach(pp => {
+        const pts = pp.pts || [];
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+          const pA = proj(ax, svElev(ax, az) + 0.18, az);
+          const pB = proj(bx, svElev(bx, bz) + 0.18, bz);
+          if (pA && pB) {
+            ctx.strokeStyle = pp.kind === 'MAIN' ? '#0284c7' : '#38bdf8';
+            ctx.lineWidth = pp.kind === 'MAIN' ? 3.5 : 2.2;
+            ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
+          }
+        }
+      });
     }
 
     // Vòng đất giao lộ vàng nhẹ tại 2 Ngã 3
@@ -517,6 +564,28 @@ export class FarmStreetView {
       if (!p || p.x < -240 || p.x > w + 240) return;
       drawList.push({ z: p.z, p, gy, d, drawFn });
     };
+
+    // Béc tưới, van khóa & máy bơm đã ghim (hiện ngay trong chế độ Đi dạo 5D!)
+    if (irrPlan) {
+      (irrPlan.emitters || []).forEach(em => {
+        pushIfVisible(em.x, em.z, 0, (g) => {
+          const s = Math.max(2.5, Math.min(14, 0.35 * g.p.s));
+          const top = proj(em.x, g.gy + 0.72, em.z);
+          if (!top) return;
+          ctx.strokeStyle = '#0369a1'; ctx.lineWidth = Math.max(1.5, s * 0.18);
+          ctx.beginPath(); ctx.moveTo(g.p.x, g.p.y); ctx.lineTo(top.x, top.y); ctx.stroke();
+          ctx.fillStyle = '#0ea5e9'; ctx.beginPath(); ctx.arc(top.x, top.y, Math.max(2.0, s * 0.25), 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(56,189,248,0.65)'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.ellipse(top.x, top.y, s * 1.4, s * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+        });
+      });
+      (irrPlan.valves || []).forEach(v => pushIfVisible(v.x, v.z, 0, (g) => {
+        ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(g.p.x, g.p.y - 4, 4.5, 0, Math.PI * 2); ctx.fill();
+      }));
+      (irrPlan.pumps || []).forEach(pm => pushIfVisible(pm.x, pm.z, 0, (g) => {
+        ctx.fillStyle = '#2563eb'; ctx.fillRect(g.p.x - 5, g.p.y - 9, 10, 9);
+      }));
+    }
 
     // Biển báo "Đất trống đã bán" trên nền đất xám bên trái Cổng sắt
     if (soldPoly.length >= 3) {
@@ -839,12 +908,28 @@ export class FarmStreetView {
         ctx.fillStyle = '#111827';
         ctx.beginPath(); ctx.arc(hx + dir * s * 0.15, hy - s * 0.08, Math.max(0.9, s * 0.09), 0, Math.PI * 2); ctx.fill();
       };
-      [
-        [cc.center.x + 1.4, cc.center.z - 0.8, '#fefce8', '#e5e7eb', '#d97706', true],
-        [cc.center.x + 4.0, cc.center.z + 0.9, '#fbbf24', '#d97706', '#92400e', false],
-        [cc.center.x + 6.2, cc.center.z - 0.3, '#ffffff', '#e2e8f0', '#b45309', true],
-      ].forEach(([gx, gz, bc, wc, tc, fr]) => {
-        pushIfVisible(gx, gz, 0, (g) => drawChicken(g, bc, wc, tc, fr));
+      const svNow = performance.now() * 0.001;
+      const chickDefsSV = [
+        [1.4, -0.8, '#fefce8', '#e5e7eb', '#d97706', 0.45, 0.0],
+        [4.0,  0.9, '#fbbf24', '#d97706', '#92400e', 0.55, 1.3],
+        [6.2, -0.3, '#ffffff', '#e2e8f0', '#b45309', 0.48, 2.5],
+        [2.6,  1.2, '#fef08a', '#facc15', '#ca8a04', 0.65, 3.7],
+        [5.1, -1.4, '#d97706', '#92400e', '#7c2d12', 0.42, 4.8],
+        [0.4,  0.6, '#fffbeb', '#fde68a', '#b45309', 0.58, 5.4],
+        [7.0,  1.1, '#f5f5f4', '#d6d3d1', '#b45309', 0.50, 1.9],
+        [3.3, -1.5, '#fde047', '#eab308', '#a16207', 0.68, 2.9],
+        [5.8,  0.4, '#f59e0b', '#b45309', '#78350f', 0.46, 0.7],
+        [1.9,  0.2, '#fef3c7', '#fcd34d', '#d97706', 0.62, 4.1],
+      ];
+      const minX = cc.center.x - 1.4, maxX = cc.center.x + cc.size.width * 0.5 - 0.9;
+      const minZ = cc.center.z - cc.size.depth * 0.5 + 0.7, maxZ = cc.center.z + cc.size.depth * 0.5 - 0.7;
+      chickDefsSV.forEach(([ox, oz, bc, wc, tc, spd, ph]) => {
+        const t = svNow * spd + ph;
+        const gx = Math.max(minX, Math.min(maxX, cc.center.x + ox + Math.sin(t) * 1.9));
+        const gz = Math.max(minZ, Math.min(maxZ, cc.center.z + oz + Math.cos(t * 1.2) * 0.9));
+        const facingRight = Math.cos(t) >= 0;
+        const hop = Math.abs(Math.sin(svNow * 4.8 + ph)) * 0.08;
+        pushIfVisible(gx, gz, hop, (g) => drawChicken(g, bc, wc, tc, facingRight));
       });
     }
     // Luống vườn rau với từng bụi rau xanh đều hàng (sinh động giống bản thiết kế!)
@@ -1083,6 +1168,14 @@ export class FarmStreetView {
       ctx.fillStyle = col;
       ctx.fillRect(tx(pd.center.x - pd.size.width * 0.5), ty(pd.center.z - pd.size.depth * 0.5), Math.max(4, (pd.size.width / 216) * w), Math.max(4, (pd.size.depth / 245) * h));
     });
+
+    // Đường nhựa mặt tiền phía trước trang trại trên minimap
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    [[-104, 119], [-88, 118], [-26, 114], [52, 113], [108, 118]].forEach(([x, z], i) => {
+      if (i === 0) ctx.moveTo(tx(x), ty(z)); else ctx.lineTo(tx(x), ty(z));
+    });
+    ctx.stroke();
 
     const branches = branchInfo?.branches || [];
     const activeId = branchInfo?.activeBranchId || 'MAIN';

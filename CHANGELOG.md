@@ -4,6 +4,17 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.20.0] - 2026-12-29 (`2027_01`)
+### Icon Cây SVG Theo Loài, 10 Gà Di Chuyển Trong Chuồng, Đường Nhựa Mặt Tiền & Ghim Ống Nước / Béc Tưới
+- **Icon cây SVG sắc nét riêng cho từng loài ([farm3d.js](static/js/farm3d.js)):** thay thế emoji dễ lệch trên Windows (`🌳` sầu riêng, `🍈` ổi) bằng bộ **10 icon SVG `15×15`** (`getTreePinSvg`: Sầu riêng có gai, Xoài vàng, Cam, Ổi ruột hồng, Bơ, Mít, Hồ tiêu, Cà phê quả đỏ, Cau) an toàn HTML qua `escLabelText()`.
+- **10 chú gà ta di chuyển mượt trong `Chuồng gà` ([farm3d.js](static/js/farm3d.js), [streetview_2d.js](static/js/streetview_2d.js)):** nâng từ 3 lên **10 gà (trống, mái, gà con)** có mào đỏ, mỏ cam, cánh, đuôi — **tự đi lại, quay hướng & mổ thóc bên trong hàng rào gỗ** đồng bộ trên cả **3D WebGL, 2.5D Fallback và `Đi dạo 5D`**.
+- **Đường nhựa mặt tiền phía trước trang trại ([farm3d.js](static/js/farm3d.js), [streetview_2d.js](static/js/streetview_2d.js)):** thêm tuyến đường nhựa xám đậm có vạch vàng đứt nét chạy dọc phía Nam ngay trước **`Cổng sắt vào vườn`** (nối liền đường nhựa phía Tây sang Đông) trên **3D WebGL, 2.5D, `Đi dạo 5D` và Minimap**.
+- **Ghim ống nước & béc tưới ([demo_overlay.js](static/js/demo_overlay.js), [streetview_2d.js](static/js/streetview_2d.js)):**
+  - Nút **`💧 Ống & Béc`** (rút gọn gọn đẹp trên HUD), thêm nút **`⚡ Tự ghim ống chính từ Ao 1`**, **tự lưu `localStorage`** sau mỗi thao tác, sửa lỗi check `f3d.webglReady` để ống/béc hiển thị trên cả **Chrome WebGL 3D**, 2.5D, và **`Đi dạo 5D`**.
+  - Sửa lỗi thứ tự khai báo `pushIfVisible` trong `streetview_2d.js` để `Đi dạo 5D` vẽ đầy đủ cổng, nhà, gà, đường nhựa và ống nước (`0` lỗi JS).
+
+---
+
 ## [v6.19.1] - 2026-12-29 (`2027_01`)
 ### Màu Nền Pastel Đa Sắc Cho Các Tab Menu Trái Theo Mẫu PC Lâm Đồng
 - **Cập nhật 7 nút menu trái ([styles.css](static/css/styles.css)):** mỗi tab có một khung nền & viền pastel nhẹ nhàng riêng biệt khớp mẫu PC Lâm Đồng (`#eff6ff` Xanh trời · `#ecfdf5` Bạc hà · `#fefce8` Vàng kem · `#eef2ff` Tím lavender · `#fff1f2` Hồng phấn · `#fff7ed` Cam đào · `#f0fdfa` Xanh cyan).

@@ -7,7 +7,7 @@
 // =========================================================================
 
 import * as THREE from 'three';
-import { FarmStreetView } from './streetview_2d.js?v=6.19.0';
+import { FarmStreetView } from './streetview_2d.js?v=6.20.0';
 
 const UNIT_PRICES = {
   PIPE_MAIN: { PVC: 22000, HDPE: 28000, PE: 16000 },
@@ -254,7 +254,7 @@ function injectToolbarAndPanels() {
     parent.appendChild(b);
     return b;
   };
-  const btnIrr = mkBtn('btn-ov-irr', '💧 Tưới', 'Thiết kế máy bơm, van, ống chính/nhánh, béc tưới', topRight || tb);
+  const btnIrr = mkBtn('btn-ov-irr', '💧 Ống & Béc', 'Ghim ống nước chính/nhánh, máy bơm, van khóa và béc tưới lên trang trại', topRight || tb);
   const btnHouse = mkBtn('btn-ov-house-cutaway', '🏠 Nội thất', 'Chuyển đổi giữa mái tôn đỏ cam bên ngoài và sơ đồ nội thất bên trong Nhà ở', topRight || tb);
   const btnKpi = mkBtn('btn-ov-kpi-toggle', 'Ẩn KPI', 'Ẩn / hiện hàng 5 thẻ tổng hợp', topRight || tb);
   const btnFs = mkBtn('btn-ov-fullscreen', '⛶ Full', 'Mở rộng bản đồ 3D toàn màn hình', topRight || tb);
@@ -301,7 +301,7 @@ function injectToolbarAndPanels() {
   panel.id = 'irr-demo-panel';
   panel.innerHTML = `
     <div class="irr-hd">
-      <h4>💧 Thiết kế hệ thống tưới</h4>
+      <h4>💧 Ghim ống nước &amp; Béc tưới</h4>
       <button type="button" class="irr-btn" id="irr-close" style="min-height:26px;padding:0 7px;">✕</button>
     </div>
     <div class="irr-bd">
@@ -317,6 +317,7 @@ function injectToolbarAndPanels() {
           <button type="button" class="irr-btn" data-tool="DELETE" style="color:#991b1b;border-color:#991b1b;">Xóa</button>
           <button type="button" class="irr-btn" id="irr-undo" disabled>Hoàn tác</button>
         </div>
+        <button type="button" class="irr-btn primary" id="irr-quick-main" style="width:100%;margin-top:4px;">⚡ Tự ghim ống chính từ Ao 1</button>
         <div id="irr-pipe-hint" style="display:none;background:#fef3c7;color:#111827;border-radius:6px;padding:5px 7px;font-size:12px;">
           Bấm các điểm trên bản đồ rồi bấm:
           <div style="display:flex;gap:4px;margin-top:4px;">
@@ -423,6 +424,21 @@ function injectToolbarAndPanels() {
     document.getElementById('irr-pipe-hint').style.display = 'none';
     panel.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('active', x === b));
   }));
+  document.getElementById('irr-quick-main')?.addEventListener('click', () => {
+    pushUndo();
+    const id = `MN-${Date.now() % 10000}`;
+    ov.plan.pipes.push({
+      id, kind: 'MAIN', mat: 'PVC', dia: 49,
+      pts: [[-7.5, -14.0], [-22.0, -6.0], [-24.0, 16.0], [-26.0, 54.0]],
+    });
+    ov.plan.pipes.push({
+      id: `${id}-E`, kind: 'MAIN', mat: 'PVC', dia: 49,
+      pts: [[-7.5, -14.0], [12.0, -21.5], [24.0, -8.0], [42.0, -9.0]],
+    });
+    if (!ov.plan.pumps.length) ov.plan.pumps.push({ id: `P-${Date.now() % 10000}`, x: -12.0, z: -14.0 });
+    rebuildIrrigation();
+    showDemoToast('Đã ghim ống chính từ Ao 1 & Ao 2 + Máy bơm (tự lưu)!');
+  });
   document.getElementById('irr-undo').addEventListener('click', () => {
     if (!ov.undoStack.length) return;
     ov.plan = ov.undoStack.pop();
@@ -685,6 +701,13 @@ function computeStats() {
 }
 
 function rebuildIrrigation() {
+  // Tự động lưu phương án đang chỉnh vào localStorage để tải lại trang không mất ống/béc đã ghim!
+  try {
+    const idx = ov.plans.findIndex(p => p.id === ov.activePlanId);
+    if (idx >= 0) ov.plans[idx] = { ...structuredClone(ov.plan), id: ov.activePlanId, name: ov.plans[idx].name || ov.plan.name };
+    localStorage.setItem(LS_KEY, JSON.stringify(ov.plans));
+  } catch {}
+  window.__tpGetIrrPlan = () => ov.plan;
   const st = computeStats();
   ov.drySet = st.dry;
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
@@ -697,10 +720,11 @@ function rebuildIrrigation() {
   set('irr-st-cost', fmtVnd(st.cost));
 
   const f3d = getEngine();
-  if (!f3d?.scene || !f3d.webglAvailable) return;
+  if (!f3d?.scene || !f3d.webglReady) return;
   if (!ov.irrGroup3D) { ov.irrGroup3D = new THREE.Group(); f3d.scene.add(ov.irrGroup3D); }
   while (ov.irrGroup3D.children.length) ov.irrGroup3D.remove(ov.irrGroup3D.children[0]);
-  if (!ov.irrOpen) return;
+  const hasAny = (ov.plan.pipes.length + ov.plan.emitters.length + ov.plan.pumps.length + ov.plan.valves.length) > 0;
+  if (!ov.irrOpen && !hasAny) return;
 
   const hAt = (x, z) => f3d.getTerrainHeight(x, z);
   ov.plan.pipes.forEach(pp => {

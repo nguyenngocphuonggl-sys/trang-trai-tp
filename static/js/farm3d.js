@@ -24,14 +24,36 @@ const TREE_PIN_STYLES = {
   ORANGE:    { icon: '🍊', crown: 0x22c55e, fruit: 0xf97316, fruitEmissive: 0x7c2d12, r: 2.0,  trunkH: 2.3, fruitCount: 5, fruitR: 0.44, hex: '#f97316' },
   MANGO:     { icon: '🥭', crown: 0x15803d, fruit: 0xfacc15, fruitEmissive: 0x713f12, r: 2.55, trunkH: 3.1, fruitCount: 5, fruitR: 0.42, hex: '#eab308' },
   AVOCADO:   { icon: '🥑', crown: 0x166534, fruit: 0x65a30d, fruitEmissive: 0x1a2e05, r: 2.5,  trunkH: 3.0, fruitCount: 5, fruitR: 0.38, hex: '#84cc16' },
-  JACKFRUIT: { icon: '🌿', crown: 0x14532d, fruit: 0xa3e635, fruitEmissive: 0x365314, r: 2.65, trunkH: 3.2, fruitCount: 4, fruitR: 0.48, hex: '#a3e635' },
+  JACKFRUIT: { icon: '🍈', crown: 0x14532d, fruit: 0xa3e635, fruitEmissive: 0x365314, r: 2.65, trunkH: 3.2, fruitCount: 4, fruitR: 0.48, hex: '#a3e635' },
   DURIAN:    { icon: '🌳', crown: 0x065f46, fruit: 0xca8a04, fruitEmissive: 0x422006, r: 3.0,  trunkH: 3.8, fruitCount: 4, fruitR: 0.44, hex: '#ca8a04' },
-  GUAVA:     { icon: '🍈', crown: 0x4ade80, fruit: 0xd9f99d, fruitEmissive: 0x365314, r: 1.95, trunkH: 2.2, fruitCount: 4, fruitR: 0.36, hex: '#bef264' },
+  GUAVA:     { icon: '🍏', crown: 0x4ade80, fruit: 0xd9f99d, fruitEmissive: 0x365314, r: 1.95, trunkH: 2.2, fruitCount: 4, fruitR: 0.36, hex: '#84cc16' },
   COFFEE:    { icon: '☕', crown: 0x15803d, fruit: 0xdc2626, fruitEmissive: 0x7f1d1d, r: 1.45, trunkH: 1.35, fruitCount: 5, fruitR: 0.28, hex: '#dc2626' },
   PEPPER:    { icon: '🌶️', crown: 0x16a34a, fruit: 0xef4444, fruitEmissive: 0x7f1d1d, r: 1.0,  trunkH: 3.6, fruitCount: 4, fruitR: 0.26, hex: '#ef4444' },
   ARECA:     { icon: '🌴', crown: 0x22c55e, fruit: 0x84cc16, fruitEmissive: 0x000000, r: 1.55, trunkH: 6.0, fruitCount: 0, fruitR: 0.0,  hex: '#22c55e' },
   OTHER:     { icon: '🌱', crown: 0x10b981, fruit: 0xf472b6, fruitEmissive: 0x831843, r: 1.9,  trunkH: 2.2, fruitCount: 4, fruitR: 0.34, hex: '#f472b6' },
 };
+
+function escLabelText(s) {
+  return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+// Icon SVG sắc nét riêng cho từng loại cây (không bị lệch emoji trên Windows!)
+function getTreePinSvg(type) {
+  const t = String(type || 'OTHER').toUpperCase();
+  const svgs = {
+    DURIAN: `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;vertical-align:middle;"><path d="M12 2v3" stroke="#92400e" stroke-width="2.2" stroke-linecap="round"/><path d="M12 4.5l2.1 2.2 3-.2 1.2 2.7 2.5 1.7-.9 2.9 1.1 2.8-2.6 1.6-.9 2.8-3 .2-2.5 1.8-2.5-1.8-3-.2-.9-2.8-2.6-1.6 1.1-2.8-.9-2.9 2.5-1.7 1.2-2.7 3 .2z" fill="#84a020" stroke="#3f6212" stroke-width="1.3"/><ellipse cx="12" cy="13.2" rx="4.6" ry="5.4" fill="#a3c439" opacity="0.65"/></svg>`,
+    MANGO: `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;vertical-align:middle;"><path d="M13 3c2.5 0 4.5 1.6 4.8 3.2-1.8.4-3.6-.3-4.8-1.8z" fill="#16a34a"/><path d="M12.5 6.2c3.8-.5 6.8 2.2 6.8 6.3 0 5-4 8.6-8.4 8.6-3.1 0-5.8-1.9-5.8-4.7 0-2.5 1.9-4.1 3.3-5.9 1.1-1.5 1.8-4 4.1-4.3z" fill="#facc15" stroke="#b45309" stroke-width="1.3"/><path d="M9.6 14.5c-.6-1.8.6-3.8 2.5-4.8" stroke="#fef08a" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>`,
+    ORANGE: `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;vertical-align:middle;"><path d="M12.5 6c1.5-2.5 4.2-3.2 6-2.5-.6 2.1-2.4 3.5-5 3.3z" fill="#16a34a"/><circle cx="12" cy="13.5" r="7.5" fill="#f97316" stroke="#c2410c" stroke-width="1.3"/><circle cx="9.6" cy="10.8" r="1.4" fill="#fed7aa" opacity="0.8"/></svg>`,
+    GUAVA: `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;vertical-align:middle;"><path d="M12 3v3" stroke="#713f12" stroke-width="2" stroke-linecap="round"/><path d="M12.2 5.4c2.4-1.8 5-.9 5.5 0-1.6 1.5-3.4 2-5.5 1.2z" fill="#15803d"/><ellipse cx="12" cy="14" rx="7" ry="6.8" fill="#86efac" stroke="#15803d" stroke-width="1.3"/><circle cx="12" cy="14.2" r="3.4" fill="#fda4af" opacity="0.9"/><circle cx="10.8" cy="13.6" r="0.6" fill="#fef08a"/><circle cx="13.2" cy="14.1" r="0.6" fill="#fef08a"/><circle cx="12" cy="15.4" r="0.6" fill="#fef08a"/></svg>`,
+    AVOCADO: `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;vertical-align:middle;"><path d="M12 3c2.8 0 4.5 3.8 5.8 7.5 1.1 3.3 1.2 9.5-5.8 9.5s-6.9-6.2-5.8-9.5C7.5 6.8 9.2 3 12 3z" fill="#3f6212" stroke="#1a2e05" stroke-width="1.2"/><path d="M12 5.4c1.9 0 3.2 2.8 4.2 5.8.8 2.4.7 6.8-4.2 6.8s-5-4.4-4.2-6.8c1-3 2.3-5.8 4.2-5.8z" fill="#bef264"/><circle cx="12" cy="14.2" r="2.7" fill="#78350f"/></svg>`,
+    JACKFRUIT: `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;vertical-align:middle;"><ellipse cx="12" cy="13" rx="6.8" ry="8.2" fill="#84cc16" stroke="#365314" stroke-width="1.3"/><circle cx="9.8" cy="10" r="0.9" fill="#3f6212"/><circle cx="14" cy="10.4" r="0.9" fill="#3f6212"/><circle cx="11.8" cy="13" r="0.9" fill="#3f6212"/><circle cx="9.6" cy="16" r="0.9" fill="#3f6212"/><circle cx="14.2" cy="15.8" r="0.9" fill="#3f6212"/></svg>`,
+    PEPPER: `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;vertical-align:middle;"><path d="M12 4c-2 2-3.5 5.5-2.5 11M12 4c2.2 2.5 3.8 6 2.8 11.5M12 4v14" stroke="#15803d" stroke-width="1.8" stroke-linecap="round" fill="none"/><circle cx="9.5" cy="9.5" r="1.9" fill="#dc2626"/><circle cx="14.8" cy="10.5" r="1.9" fill="#dc2626"/><circle cx="11.8" cy="13.2" r="1.9" fill="#ef4444"/><circle cx="9.2" cy="15.2" r="1.7" fill="#16a34a"/><circle cx="14.6" cy="16.2" r="1.7" fill="#dc2626"/><circle cx="11.8" cy="18.2" r="1.7" fill="#dc2626"/></svg>`,
+    COFFEE: `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;vertical-align:middle;"><path d="M12 5c-3-1-5.8.6-6.8 3.2 2.8.8 5.6-.4 6.8-3.2zM12 5c3-1 5.8.6 6.8 3.2-2.8.8-5.6-.4-6.8-3.2z" fill="#16a34a"/><circle cx="9.3" cy="14.5" r="4.8" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.2"/><circle cx="14.7" cy="15.2" r="4.6" fill="#b91c1c" stroke="#7f1d1d" stroke-width="1.2"/><circle cx="8" cy="12.8" r="1.2" fill="#fca5a5" opacity="0.8"/></svg>`,
+    ARECA: `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;vertical-align:middle;"><path d="M12 21V9" stroke="#78716c" stroke-width="2.6" stroke-linecap="round"/><path d="M12 9C8 5 4.5 6 3 9.5M12 9c-2.5-5-6.5-5.5-8-3M12 9c4-4 7.5-3 9 .5M12 9c2.5-5 6.5-5.5 8-3M12 9V3.5" stroke="#16a34a" stroke-width="2" stroke-linecap="round" fill="none"/></svg>`,
+    OTHER: `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink:0;vertical-align:middle;"><path d="M12 20V11" stroke="#15803d" stroke-width="2.2" stroke-linecap="round"/><path d="M12 11c-4.5 0-7-2.5-7-6 4 0 6.8 2 7 6zM12 11c4.5 0 7-2.5 7-6-4 0-6.8 2-7 6z" fill="#22c55e" stroke="#15803d" stroke-width="1.1"/></svg>`,
+  };
+  return svgs[t] || svgs.OTHER;
+}
 
 function pointInPolygon(x, z, poly) {
   let inside = false;
@@ -207,6 +229,7 @@ export class Farm3DEngine {
     this.pinMode = false;
     this.terrainMesh = null;
     this.specialTreeMeshes = [];
+    this.coopChickens3D = [];
     this.pepperTreeMeshes = [];
     this._lastJunctionKey = '';
     this._dirVec = new THREE.Vector3();
@@ -827,13 +850,13 @@ export class Farm3DEngine {
       this.createInfraLabel('🌴 Cau cà phê', new THREE.Vector3(em[0] + 6, this.getTerrainHeight(em[0], em[1]) + 7.2, em[1] - 9), 'areca');
     }
     specialTrees.forEach(sp => {
-      const st = TREE_PIN_STYLES[(sp.type || 'OTHER').toUpperCase()] || TREE_PIN_STYLES.OTHER;
+      const tType = (sp.type || 'OTHER').toUpperCase();
       const isCustom = String(sp.id || '').startsWith('CT-');
       const ox = sp.type === 'ORANGE' ? -1.0 : (sp.type === 'DURIAN' ? 0 : (sp.type === 'GUAVA' ? 6.5 : 0));
       const oz = sp.type === 'ORANGE' ? -1.0 : (sp.type === 'DURIAN' ? -2.0 : (sp.type === 'MANGO' ? -2.4 : (isCustom ? -2.2 : -1.5)));
       const oy = sp.type === 'DURIAN' ? 12.2 : (sp.type === 'MANGO' ? 9.6 : (sp.type === 'ARECA' ? 8.2 : 8.4));
-      const labelPrefix = isCustom ? `${st.icon} ${sp.name}` : `${st.icon} * ${sp.name}`;
-      this.createInfraLabel(labelPrefix, new THREE.Vector3(sp.x + ox, this.getTerrainHeight(sp.x, sp.z) + oy, sp.z + oz), isCustom ? 'pinned' : 'special');
+      const labelHtml = `<span style="display:inline-flex;align-items:center;gap:4px;">${getTreePinSvg(tType)}<span>${isCustom ? '' : '* '}${escLabelText(sp.name)}</span></span>`;
+      this.createInfraLabel(labelHtml, new THREE.Vector3(sp.x + ox, this.getTerrainHeight(sp.x, sp.z) + oy, sp.z + oz), isCustom ? 'pinned' : 'special', true);
     });
     if (soldZone && soldZone.polygon_xz?.length) {
       const sc = getPolygonCentroid(soldZone.polygon_xz);
@@ -1131,10 +1154,34 @@ export class Farm3DEngine {
   }
 
   buildOuterHillRoad() {
+    // Đường nhựa phía Tây
     const outerRoadPoints = [
       [-98, -104], [-96, -40], [-95, 25], [-92, 70], [-88, 118],
     ];
     this.buildSlopedRibbon(outerRoadPoints, 7.2, 0x334155, 0.22, 0xfbbf24);
+
+    // Đường nhựa mặt tiền chạy phía trước trang trại (nối từ đường Tây qua trước Cổng sắt sang Đông)
+    const frontRoadPoints = [
+      [-104, 119], [-88, 118], [-55, 116], [-26, 114], [10, 113], [52, 113], [108, 118],
+    ];
+    this.buildSlopedRibbon(frontRoadPoints, 7.4, 0x334155, 0.24, 0xfacc15);
+    for (let i = 0; i < frontRoadPoints.length - 1; i++) {
+      const [x1, z1] = frontRoadPoints[i], [x2, z2] = frontRoadPoints[i + 1];
+      const segs = 5;
+      for (let k = 0; k < segs; k++) {
+        const t0 = (k + 0.15) / segs, t1 = (k + 0.65) / segs;
+        const ax = x1 + (x2 - x1) * t0, az = z1 + (z2 - z1) * t0;
+        const bx = x1 + (x2 - x1) * t1, bz = z1 + (z2 - z1) * t1;
+        this.farmRoot.add(new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(ax, this.getTerrainHeight(ax, az) + 0.36, az),
+            new THREE.Vector3(bx, this.getTerrainHeight(bx, bz) + 0.36, bz),
+          ]),
+          new THREE.LineBasicMaterial({ color: 0xfde047 })
+        ));
+      }
+    }
+    this.buildSlopedRibbon([[-26, 114], [-26, 98]], 5.2, 0x475569, 0.26, 0xe2e8f0);
   }
 
   buildBoundaryAndSoldZone(activeBoundary, soldZone) {
@@ -1444,6 +1491,7 @@ export class Farm3DEngine {
 
   buildSpecialTrees3D(specialTrees) {
     this.specialTreeMeshes = [];
+    this.coopChickens3D = [];
     if (!specialTrees || !specialTrees.length) return;
     specialTrees.forEach(sp => {
       const tType = (sp.type || 'OTHER').toUpperCase();
@@ -1697,9 +1745,42 @@ export class Farm3DEngine {
       const coopRoof = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.35, 3.7), new THREE.MeshStandardMaterial({ color: 0xb93822, roughness: 0.6 }));
       coopRoof.position.set(coopX, coopY + 2.1, coopZ);
       cg.add(coopSkirt, coopBody, coopRoof);
-      [[2.5, -0.8, 0xffffff], [4.6, 0.9, 0xfde047], [6.4, -0.3, 0xffffff]].forEach(([gx, gz, col]) => {
-        const ch = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshStandardMaterial({ color: col }));
-        ch.position.set(cx + gx, this.getTerrainHeight(cx + gx, cz + gz) + 0.42, cz + gz); cg.add(ch);
+      // 10 chú gà ta (trống, mái, gà con) có đầu/mào đỏ/mỏ cam/đuôi di chuyển tự nhiên trong rào!
+      this.coopChickens3D = [];
+      const minX = cx - 1.5, maxX = cx + fw * 0.5 - 0.9;
+      const minZ = cz - fd * 0.5 + 0.7, maxZ = cz + fd * 0.5 - 0.7;
+      const chickDefs = [
+        [0xffffff, 0xe5e7eb, 0xd97706, 1.05], [0xfbbf24, 0xd97706, 0x92400e, 0.95],
+        [0xfffbeb, 0xfde68a, 0xb45309, 1.0],  [0xfef08a, 0xfacc15, 0xca8a04, 0.72],
+        [0xd97706, 0x92400e, 0x7c2d12, 1.1],  [0xffffff, 0xd1d5db, 0x6b7280, 0.92],
+        [0xfde047, 0xeab308, 0xa16207, 0.68], [0xf5f5f4, 0xd6d3d1, 0xb45309, 0.98],
+        [0xf59e0b, 0xb45309, 0x78350f, 1.02], [0xfef3c7, 0xfcd34d, 0xd97706, 0.74],
+      ];
+      chickDefs.forEach(([bodyCol, wingCol, tailCol, sc], i) => {
+        const ch = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), new THREE.MeshStandardMaterial({ color: bodyCol, roughness: 0.8 }));
+        body.scale.set(1.25, 0.85, 0.82); body.position.y = 0.28;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), new THREE.MeshStandardMaterial({ color: bodyCol, roughness: 0.78 }));
+        head.position.set(0.28, 0.48, 0);
+        const comb = new THREE.Mesh(new THREE.SphereGeometry(0.065, 6, 6), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+        comb.position.set(0.29, 0.62, 0);
+        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 5), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+        beak.rotation.z = -Math.PI / 2; beak.position.set(0.45, 0.47, 0);
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.26, 5), new THREE.MeshStandardMaterial({ color: tailCol }));
+        tail.rotation.z = 0.7; tail.position.set(-0.34, 0.42, 0);
+        const wing = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), new THREE.MeshStandardMaterial({ color: wingCol }));
+        wing.scale.set(1.1, 0.6, 1.3); wing.position.set(0, 0.3, 0);
+        ch.add(body, wing, head, comb, beak, tail);
+        ch.scale.setScalar(sc);
+        const homeX = minX + ((i * 1.15) % Math.max(1, maxX - minX));
+        const homeZ = minZ + (((i * 1.7) % 3) / 2.2) * (maxZ - minZ);
+        ch.position.set(homeX, this.getTerrainHeight(homeX, homeZ) + 0.18, homeZ);
+        cg.add(ch);
+        this.coopChickens3D.push({
+          mesh: ch, homeX, homeZ, minX, maxX, minZ, maxZ,
+          phase: i * 1.37, spdX: 0.45 + (i % 4) * 0.14, spdZ: 0.62 + (i % 3) * 0.18,
+          ampX: 1.8 + (i % 3) * 0.9, ampZ: 1.0 + (i % 2) * 0.5,
+        });
       });
       this.farmRoot.add(cg);
     }
@@ -1976,7 +2057,7 @@ export class Farm3DEngine {
     });
   }
 
-  createInfraLabel(text, pos3D, kind = 'default') {
+  createInfraLabel(text, pos3D, kind = 'default', isHtml = false) {
     const el = document.createElement('div');
     el.className = 'label-3d-infra';
     if (kind === 'gate') {
@@ -2001,7 +2082,8 @@ export class Farm3DEngine {
       el.style.color = '#fef3c7';
       el.style.fontWeight = '700';
     }
-    el.textContent = text;
+    if (isHtml) el.innerHTML = text;
+    else el.textContent = text;
     this.labelsLayer.appendChild(el);
     this.infraLabelEls.push({ el, pos3D });
   }
@@ -2541,6 +2623,7 @@ export class Farm3DEngine {
     this.walkWaypointMeshes = [];
     this.terrainMesh = null;
     this.specialTreeMeshes = [];
+    this.coopChickens3D = [];
     this.pepperTreeMeshes = [];
     this.plotMeshes.clear();
     this.plotBorders.clear();
@@ -2951,21 +3034,32 @@ export class Farm3DEngine {
     const paths = this.rawFarmData.internal_paths || [];
     const infra = this.rawFarmData.infrastructure_3d || {};
 
-    // 2. Đường giao thông ngoài chạy dọc cạnh Tây đúng bản vẽ tay
+    // 2. Đường nhựa ngoài chạy dọc cạnh Tây + Đường nhựa mặt tiền phía trước trang trại
     const roadPts = [[-98, -104], [-96, -40], [-95, 25], [-92, 70], [-88, 118]];
-    ctx.beginPath();
-    roadPts.forEach(([rx, rz], idx) => {
-      const p = this.projectFallbackPoint(rx, this.getTerrainHeight(rx, rz), rz, w, h);
-      if (idx === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-    });
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 14.2 * c.zoom;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 12 * c.zoom;
-    ctx.lineCap = 'round';
-    ctx.stroke();
+    const drawAsphalt = (pts, widthScale = 1.0) => {
+      ctx.beginPath();
+      pts.forEach(([rx, rz], idx) => {
+        const p = this.projectFallbackPoint(rx, this.getTerrainHeight(rx, rz), rz, w, h);
+        if (idx === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      });
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 14.2 * widthScale * c.zoom;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 12 * widthScale * c.zoom;
+      ctx.stroke();
+      ctx.save();
+      ctx.setLineDash([7 * c.zoom, 7 * c.zoom]);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = Math.max(1.2, 1.4 * c.zoom);
+      ctx.stroke();
+      ctx.restore();
+    };
+    drawAsphalt(roadPts, 1.0);
+    drawAsphalt([[-104, 119], [-88, 118], [-55, 116], [-26, 114], [10, 113], [52, 113], [108, 118]], 1.08);
+    drawAsphalt([[-26, 114], [-26, 98]], 0.72);
 
     // 3. Vẽ vách sườn đồi dưới ranh cam để thấy rõ khối đồi nghiêng 3D
     if (activeBoundary.length >= 3) {
@@ -3377,11 +3471,19 @@ export class Farm3DEngine {
       for (let px = x1; px <= x2 + 0.1; px += 1.6) { drawPost(px, z1); drawPost(px, z2); }
       for (let pz = z1 + 1.2; pz < z2; pz += 1.2) { drawPost(x1, pz); drawPost(x2, pz); }
       drawExtruded({ center: { x: cc.center.x - 4.2, z: cc.center.z }, size: { width: 4.0, depth: 3.4 } }, '#4b7f52', '#9a3412', '#c2410c', { h: 1.9, roofH: 0.7 });
-      for (let g = 0; g < 3; g++) {
-        const dz = Math.sin(elapsed * 1.4 + g * 2.1) * 1.0;
-        const p = this.projectFallbackPoint(cc.center.x + 2.2 + g * 2.2, gy + 0.3, cc.center.z + dz, w, h);
-        ctx.fillStyle = g === 1 ? '#fde047' : '#ffffff';
-        ctx.beginPath(); ctx.arc(p.x, p.y, 1.9, 0, Math.PI * 2); ctx.fill();
+      const chColors = ['#ffffff', '#fbbf24', '#fffbeb', '#fde047', '#d97706', '#f5f5f4', '#fef08a', '#f59e0b', '#ffffff', '#fef3c7'];
+      for (let g = 0; g < 10; g++) {
+        const minX = cc.center.x - 1.5, maxX = cc.center.x + hw - 0.9;
+        const t = elapsed * (0.45 + (g % 4) * 0.14) + g * 1.37;
+        const px = Math.max(minX, Math.min(maxX, cc.center.x + 3.2 + Math.sin(t) * (2.2 + (g % 3) * 0.8)));
+        const pz = cc.center.z + Math.cos(t * 1.25 + g) * (hd - 0.8);
+        const hop = Math.abs(Math.sin(t * 4.5)) * 0.18;
+        const p = this.projectFallbackPoint(px, gy + 0.3 + hop, pz, w, h);
+        const rad = (g % 3 === 0 ? 1.7 : 2.15) * Math.max(0.85, Math.min(1.4, c.zoom));
+        ctx.fillStyle = chColors[g];
+        ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath(); ctx.arc(p.x + (Math.cos(t) >= 0 ? rad * 0.5 : -rad * 0.5), p.y - rad * 0.75, rad * 0.42, 0, Math.PI * 2); ctx.fill();
       }
     }
 
@@ -3793,6 +3895,21 @@ export class Farm3DEngine {
       this.waterMeshes.forEach((w, idx) => {
         w.mesh.position.y = w.baseY + Math.sin(elapsed * 2.0 + idx) * 0.03;
       });
+
+      // Cập nhật 10 chú gà di chuyển tự nhiên trong chuồng gà (WebGL 3D)
+      if (this.coopChickens3D?.length) {
+        this.coopChickens3D.forEach((ch) => {
+          const t = elapsed * ch.spdX + ch.phase;
+          const tz = elapsed * ch.spdZ + ch.phase * 1.3;
+          const nx = Math.max(ch.minX, Math.min(ch.maxX, ch.homeX + Math.sin(t) * ch.ampX));
+          const nz = Math.max(ch.minZ, Math.min(ch.maxZ, ch.homeZ + Math.cos(tz) * ch.ampZ));
+          const vx = Math.cos(t) * ch.ampX * ch.spdX;
+          const vz = -Math.sin(tz) * ch.ampZ * ch.spdZ;
+          const hop = Math.abs(Math.sin(elapsed * 5.2 + ch.phase)) * 0.09;
+          ch.mesh.position.set(nx, this.getTerrainHeight(nx, nz) + 0.18 + hop, nz);
+          if (Math.hypot(vx, vz) > 0.01) ch.mesh.rotation.y = Math.atan2(-vz, vx);
+        });
+      }
 
       if (typeof this.onBeforeRenderTick === 'function') {
         this.onBeforeRenderTick(elapsed);
