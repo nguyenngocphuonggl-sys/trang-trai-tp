@@ -175,11 +175,11 @@ export class FarmStreetView {
     const camX = f3d.walkPos?.x ?? -26;
     const camZ = f3d.walkPos?.z ?? 108;
     const rowMode = this.getRowMode();
-    // Dùng cao độ dịu nhẹ 0.22× trong góc mắt người để đỉnh đồi thoai thoải tự nhiên & ao/hàng cây không uốn ngược hay xuyên nhau!
+    // Camera cao ngang mắt người đúng 1,6 m so với mặt đất ngay dưới chân, bám sát độ dốc (không bay, không chui đất)
     const svElev = (wx, wz) => f3d.getTerrainHeight(wx, wz) * 0.22;
-    const camY = svElev(camX, camZ) + (rowMode ? 1.65 : 2.3);
+    const camY = svElev(camX, camZ) + 1.6;
     const yaw = f3d.walkYaw || 0;
-    const pitch = f3d.walkPitch || (rowMode ? -0.02 : -0.015);
+    const pitch = Math.max(-0.32, Math.min(0.32, f3d.walkPitch ?? (rowMode ? -0.02 : -0.015)));
     const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
     const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
     const fLen = Math.min(w, h) * 0.85;

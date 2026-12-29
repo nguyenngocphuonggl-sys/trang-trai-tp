@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.18.2';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.19.0';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -442,7 +442,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.18.2' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.19.0' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -756,7 +756,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.18.2'}`;
+  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.19.0'}`;
   const pondBadge = document.getElementById('kpi-pond-area-badge');
   if (pondBadge && state.data?.pond_areas) {
     const pa = state.data.pond_areas;
@@ -3441,15 +3441,22 @@ function bindUiEvents() {
   btnWalk?.addEventListener('click', () => {
     setV(btnWalk);
     state.farm3d?.selectPlot(null);
-    state.farm3d?.startWalkMode('GATE');
-    showToast('Chế độ Street View 5D: kéo chuột nhìn 360°, bấm mũi tên xanh trên đường hoặc phím W/A/S/D!');
+    if (typeof window.__tpEnterWalk5D === 'function') {
+      window.__tpEnterWalk5D();
+    } else {
+      state.farm3d?.startWalkMode('GATE');
+    }
   });
   btnRows?.addEventListener('click', () => {
     setV(btnRows);
     state.farm3d?.selectPlot(null);
     const pId = document.getElementById('nav5d-plot')?.value || (state.data?.plots?.[0]?.id);
     const rNo = Number(document.getElementById('nav5d-row')?.value || 1);
-    if (pId) state.farm3d?.goToTreeRow(pId, rNo);
+    if (typeof window.__tpEnterRow5D === 'function') {
+      window.__tpEnterRow5D(pId, rNo, 1);
+    } else if (pId) {
+      state.farm3d?.goToTreeRow(pId, rNo);
+    }
   });
   btnTerrain?.addEventListener('click', (e) => {
     const n = !state.farm3d.useGoogleTerrain;
@@ -3459,26 +3466,13 @@ function bindUiEvents() {
   });
   document.getElementById('btn-exit-5d')?.addEventListener('click', () => {
     setV(btnIso);
-    state.farm3d?.stopWalkMode(true);
+    if (typeof window.__tpExitWalk5D === 'function') window.__tpExitWalk5D();
+    else state.farm3d?.stopWalkMode(true);
   });
   document.querySelectorAll('[data-walk-spot]').forEach(btn => {
     btn.addEventListener('click', () => {
       setV(btnWalk);
-      state.farm3d?.jumpToWalkSpot(btn.dataset.walkSpot);
-    });
-  });
-  document.getElementById('btn-tour-prev')?.addEventListener('click', () => {
-    setV(btnWalk);
-    state.farm3d?.stepAlongTour(-1);
-  });
-  document.getElementById('btn-tour-next')?.addEventListener('click', () => {
-    setV(btnWalk);
-    state.farm3d?.stepAlongTour(1);
-  });
-  document.querySelectorAll('[data-walk-dir]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      setV(btnWalk);
-      state.farm3d?.stepWalk(btn.dataset.walkDir, 7.0);
+      if (typeof window.__tpJump5DSpot === 'function') window.__tpJump5DSpot(btn.dataset.walkSpot);
     });
   });
   document.getElementById('nav5d-plot')?.addEventListener('change', (e) => {

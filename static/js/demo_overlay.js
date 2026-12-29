@@ -7,7 +7,7 @@
 // =========================================================================
 
 import * as THREE from 'three';
-import { FarmStreetView } from './streetview_2d.js?v=6.18.0';
+import { FarmStreetView } from './streetview_2d.js?v=6.19.0';
 
 const UNIT_PRICES = {
   PIPE_MAIN: { PVC: 22000, HDPE: 28000, PE: 16000 },
@@ -1272,10 +1272,10 @@ function switchBranch(branchId, targetX, targetZ, dir = 1, customYaw = null) {
   if (f3d.controls) f3d.controls.enabled = false;
   if (f3d.camera && f3d.webglReady && f3d.camera.fov !== 56) { f3d.camera.fov = 56; f3d.camera.updateProjectionMatrix(); }
   if (f3d.walkPos && typeof f3d.walkPos.set === 'function') {
-    f3d.walkPos.set(cur.x, f3d.getTerrainHeight(cur.x, cur.z) + 2.6, cur.z);
+    f3d.walkPos.set(cur.x, f3d.getTerrainHeight(cur.x, cur.z) + 1.6, cur.z);
   }
   f3d.walkYaw = yaw;
-  f3d.walkPitch = -0.02;
+  f3d.walkPitch = -0.015;
   if (!f3d.webglReady && f3d.fbCamera) {
     f3d.fbCamera.targetPanX = cur.x; f3d.fbCamera.targetPanZ = cur.z;
     f3d.fbCamera.targetZoom = Math.max(1.55, f3d.fbCamera.targetZoom || 1.55);
@@ -1310,7 +1310,7 @@ function walkToGroundPoint(wx, wz) {
   const fb = document.getElementById('hk-fly-btn');
   if (fb) fb.textContent = '▶ Bay ngắm';
   const curX = f3d.walkPos?.x ?? wx, curZ = f3d.walkPos?.z ?? wz;
-  const eyeH = hike.rowMode ? 1.75 : 2.6;
+  const eyeH = 1.6;
   f3d.walkAnim = null;
   f3d.walkMode = true; f3d.viewMode = 'WALK';
   if (f3d.walkPos && typeof f3d.walkPos.set === 'function') {
@@ -1461,28 +1461,23 @@ function moveToHikeProgress(f, snap = true, preserveYaw = false) {
 
   f3d.walkMode = true; f3d.viewMode = 'WALK';
   f3d._externalWalkLoop = true;
-  if (f3d.walkWaypointsGroup) f3d.walkWaypointsGroup.visible = true;
+  if (f3d.walkWaypointsGroup) f3d.walkWaypointsGroup.visible = false;
   if (f3d.controls) f3d.controls.enabled = false;
-  if (f3d.camera && f3d.webglReady && f3d.camera.fov !== 56) { f3d.camera.fov = 56; f3d.camera.updateProjectionMatrix(); }
   const gy = f3d.getTerrainHeight(cur.x, cur.z);
 
-  if (snap && f3d.webglReady) {
-    f3d.moveWalkCameraSmooth(cur.x, cur.z, yaw, -0.02, cur.name);
-  } else {
-    f3d.walkAnim = null;
-    if (f3d.walkPos && typeof f3d.walkPos.set === 'function') {
-      f3d.walkPos.set(cur.x, gy + 2.6, cur.z);
-    }
-    if (!preserveYaw) {
-      f3d.walkYaw = yaw;
-      f3d.walkPitch = -0.02;
-    }
-    if (!f3d.webglReady && f3d.fbCamera) {
-      f3d.fbCamera.targetPanX = cur.x;
-      f3d.fbCamera.targetPanZ = cur.z;
-      f3d.fbCamera.targetZoom = Math.max(1.55, f3d.fbCamera.targetZoom || 1.55);
-      f3d.fbCamera.targetPitch = 0.72;
-    }
+  f3d.walkAnim = null;
+  if (f3d.walkPos && typeof f3d.walkPos.set === 'function') {
+    f3d.walkPos.set(cur.x, gy + 1.6, cur.z);
+  }
+  if (!preserveYaw) {
+    f3d.walkYaw = yaw;
+    f3d.walkPitch = -0.015;
+  }
+  if (!f3d.webglReady && f3d.fbCamera) {
+    f3d.fbCamera.targetPanX = cur.x;
+    f3d.fbCamera.targetPanZ = cur.z;
+    f3d.fbCamera.targetZoom = Math.max(1.55, f3d.fbCamera.targetZoom || 1.55);
+    f3d.fbCamera.targetPitch = 0.72;
   }
   syncBranchPills();
   updateJunctionBar();
@@ -1506,7 +1501,7 @@ function stepWalkerFree(fwd, turn, dt) {
   }
   f3d.walkAnim = null;
   f3d.walkMode = true; f3d.viewMode = 'WALK';
-  const eyeH = hike.rowMode ? 1.75 : 2.6;
+  const eyeH = 1.6;
   f3d.walkPos.set(nx, f3d.getTerrainHeight(nx, nz) + eyeH, nz);
   if (!f3d.webglReady && f3d.fbCamera) {
     f3d.fbCamera.targetPanX = nx;
@@ -1609,11 +1604,17 @@ function enterPewai5D() {
       });
     }
   }
-  if (hike.sv) hike.sv.setVisible(!getEngine()?.webglReady || !!hike.forceSV);
+  // Dùng DUY NHẤT engine FarmStreetView đã chạy đúng ở bản demo trên MỌI trình duyệt (WebGL & không WebGL)!
+  if (hike.sv) hike.sv.setVisible(true);
   const f3dEnter = getEngine();
   if (f3dEnter) {
     f3dEnter._externalWalkLoop = true;
-    if (f3dEnter.camera && f3dEnter.webglReady) { f3dEnter.camera.fov = 56; f3dEnter.camera.updateProjectionMatrix(); }
+    f3dEnter.walkMode = true;
+    f3dEnter.viewMode = 'WALK';
+    f3dEnter.walkAnim = null;
+    f3dEnter.walkKeys = {};
+    if (f3dEnter.walkWaypointsGroup) f3dEnter.walkWaypointsGroup.visible = false;
+    if (f3dEnter.controls) f3dEnter.controls.enabled = false;
   }
   moveToHikeProgress(hike.progress || 0, false);
   if (hike.sv) hike.sv.render();
@@ -1621,17 +1622,25 @@ function enterPewai5D() {
 }
 
 function exitPewai5D() {
-  hike.active = false; hike.flying = false;
+  hike.active = false; hike.flying = false; hike.holdFwd = 0; hike.holdTurn = 0; hike.keys = {};
+  document.getElementById('ov-tree-card')?.classList.remove('open');
   if (hike.raf) { cancelAnimationFrame(hike.raf); hike.raf = null; }
   if (hike.sv) hike.sv.setVisible(false);
   const f3dExit = getEngine();
   if (f3dExit) {
     f3dExit._externalWalkLoop = false;
-    if (f3dExit.camera && f3dExit.webglReady) { f3dExit.camera.fov = 45; f3dExit.camera.updateProjectionMatrix(); }
+    f3dExit.walkMode = false;
+    f3dExit.walkAnim = null;
+    f3dExit.walkKeys = {};
+    if (f3dExit.walkWaypointsGroup) f3dExit.walkWaypointsGroup.visible = false;
+    if (f3dExit.controls) f3dExit.controls.enabled = true;
+    if (typeof f3dExit.setViewMode === 'function') f3dExit.setViewMode('DEFAULT');
   }
   document.body.classList.remove('ov-hike-active');
   set5DMood('NOON');
-  document.getElementById('btn-exit-5d')?.click();
+  ['btn-view-iso', 'btn-view-walk', 'btn-view-rows', 'btn-view-slope', 'btn-view-top'].forEach(id => {
+    document.getElementById(id)?.classList.toggle('active', id === 'btn-view-iso');
+  });
 }
 
 function syncHikeTreePickers() {
@@ -1679,6 +1688,7 @@ function injectPewai5DHud() {
         <button type="button" class="hk-pill" id="hk-prev-btn">⏮</button>
         <button type="button" class="hk-pill" id="hk-next-btn">⏭</button>
         <button type="button" class="hk-pill" id="hk-flip-btn" title="Quay đầu 180°">🔄 180°</button>
+        <button type="button" class="hk-pill" data-hk-spd="0.5">0.5×</button>
         <button type="button" class="hk-pill active" data-hk-spd="1">1×</button>
         <button type="button" class="hk-pill" data-hk-spd="2">2×</button>
         <button type="button" class="hk-pill stamp" id="hk-stamp-btn">📍 Điểm 1/7</button>
@@ -1772,6 +1782,9 @@ function injectPewai5DHud() {
     }
   });
   window.addEventListener('keyup', (e) => { if (hike.keys) delete hike.keys[e.key.toLowerCase()]; });
+  window.addEventListener('blur', () => { hike.holdFwd = 0; hike.holdTurn = 0; hike.keys = {}; });
+  window.addEventListener('pointerup', () => { hike.holdFwd = 0; hike.holdTurn = 0; });
+  window.addEventListener('pointercancel', () => { hike.holdFwd = 0; hike.holdTurn = 0; });
 
   document.getElementById('hk-fly-btn').addEventListener('click', (e) => {
     hike.flying = !hike.flying;
@@ -1918,15 +1931,33 @@ function injectPewai5DHud() {
     }
   });
 
-  // Kết nối với nút Đi dạo 5D / Tới hàng cây / thoát của app gốc
-  document.getElementById('btn-view-walk')?.addEventListener('click', () => setTimeout(() => { hike.rowMode = null; enterPewai5D(); }, 40));
-  document.getElementById('btn-view-rows')?.addEventListener('click', () => setTimeout(() => {
+  // Một đầu mối DUY NHẤT điều khiển Đi dạo 5D (không còn hàm đi dạo cũ trong app.js / farm3d.js chạy đè!)
+  window.__tpEnterWalk5D = () => {
+    hike.rowMode = null;
     enterPewai5D();
-    setTimeout(() => goToRowTree(document.getElementById('hk-pick-plot')?.value || 'LOT-CF-GIA', 1, 1), 80);
-  }, 40));
+  };
+  window.__tpEnterRow5D = (plotId, rowNo, treeNo = 1) => {
+    enterPewai5D();
+    setTimeout(() => goToRowTree(plotId || document.getElementById('hk-pick-plot')?.value || 'LOT-CF-GIA', Number(rowNo || 1), Number(treeNo || 1)), 40);
+  };
+  window.__tpExitWalk5D = () => {
+    exitPewai5D();
+  };
+  window.__tpJump5DSpot = (spotKey) => {
+    enterPewai5D();
+    if (spotKey === 'PONDS') switchBranch('CROSS_PONDS', -22, -6, 1);
+    else if (spotKey === 'ARECA') switchBranch('MAIN', -24, 14, 1);
+    else if (spotKey === 'TRUNG') switchBranch('EAST_NORTH', 24, -8, 1);
+    else switchBranch('MAIN', -26, 108, 1, 0);
+  };
   ['btn-view-iso', 'btn-view-top', 'btn-view-slope'].forEach(id => {
     document.getElementById(id)?.addEventListener('click', () => {
-      if (hike.active) { hike.active = false; hike.flying = false; if (hike.sv) hike.sv.setVisible(false); document.body.classList.remove('ov-hike-active'); set5DMood('NOON'); }
+      if (hike.active) {
+        hike.active = false; hike.flying = false; hike.holdFwd = 0; hike.holdTurn = 0; hike.keys = {};
+        if (hike.sv) hike.sv.setVisible(false);
+        const f3dX = getEngine(); if (f3dX) { f3dX._externalWalkLoop = false; f3dX.walkMode = false; if (f3dX.controls) f3dX.controls.enabled = true; }
+        document.body.classList.remove('ov-hike-active'); set5DMood('NOON');
+      }
     });
   });
 }

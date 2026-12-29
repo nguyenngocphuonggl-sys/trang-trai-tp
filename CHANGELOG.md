@@ -4,6 +4,20 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.19.0] - 2026-12-29 (`2027_01`)
+### Hợp Nhất Triệt Để `Đi Dạo 5D` Bằng Engine `FarmStreetView` Duy Nhất (Bỏ Mã WebGL Cũ Chạy Đè)
+- **Nguyên nhân gốc rễ đã xác minh:**
+  1. `demo_overlay.js` có điều kiện `hike.sv.setVisible(!getEngine()?.webglReady || !!hike.forceSV)`: ở bản demo (tắt WebGL) thì chạy `FarmStreetView` (`streetview_2d.js`), còn trên **Google Chrome thật** (`webglReady === true`) lại **tắt `FarmStreetView`** và rơi về camera WebGL 3D cũ trong `farm3d.js`.
+  2. `app.js` vẫn giữ listener cũ trên `#btn-view-walk` (`startWalkMode('GATE')` → `jumpToWalkSpot` tọa độ cũ `(6.5, 78.0)`), `[data-walk-spot]`, `#btn-tour-prev/next`, `[data-walk-dir]` chạy đè lên `demo_overlay.js`.
+  3. `app.py` giữ whitelist cũ trong `Clear-Site-Data` khiến tab Chrome cũ không tự xả cache.
+- **Giải pháp triệt để ([streetview_2d.js](static/js/streetview_2d.js), [demo_overlay.js](static/js/demo_overlay.js), [farm3d.js](static/js/farm3d.js), [app.js](static/js/app.js), [app.py](app.py)):**
+  - Bật **`FarmStreetView` duy nhất trên MỌI trình duyệt** (`hike.sv.setVisible(true)`), gỡ bỏ logic camera/phím/vòng chỉ đường `WALK` cũ chạy đè trong `farm3d.js` và ủy quyền 1 đầu mối duy nhất qua `window.__tpEnterWalk5D / __tpEnterRow5D / __tpExitWalk5D / __tpJump5DSpot`.
+  - Chuẩn hóa **tầm mắt đúng `1,6 m`** so với mặt đất ngay dưới chân (`camY = svElev + 1.6`), bám dốc mượt, không bay / không chui đất.
+  - Bổ sung tốc độ **`0.5× / 1× / 2×`**, đảm bảo nhấn là chạy / thả là dừng ngay (bổ sung reset `blur`/`pointerup`/`pointercancel`), tự đóng `#ov-tree-card` khi thoát 5D, giới hạn rộng `#ov-hike-telemetry` trên Mobile tránh đè minimap.
+  - Tăng phiên bản **`v6.19.0`**, thu hẹp `Clear-Site-Data: "cache"` cho mọi client chưa gửi `X-TP-Fresh: 6.19.0`.
+
+---
+
 ## [v6.18.2] - 2026-12-29 (`2027_01`)
 ### Thu Gọn KPI Mọi Tab, Làm Đẹp Menu Trái, Xóa Sạch Nền Đen Chế Độ Sáng & Cải Tiến Đi Dạo 5D
 - **Thu gọn ô KPI trên tất cả các tab ([styles.css](static/css/styles.css)):** chuyển `#kpi-strip .kpi-card` sang bố cục ngang **`58 px`** (giảm ~40–45 px chiều cao ở `Khu Cà`, `Chi phí`, `Sâu bệnh`, `Danh mục`) và gọn hóa `.hv-kpi-big` trên `Thu Hoạch & Lãi/Lỗ` (`font-size: 18px`, `white-space: nowrap` không rớt ký hiệu `₫`).

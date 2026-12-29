@@ -2339,14 +2339,15 @@ export class Farm3DEngine {
     this.exposeState();
   }
 
-  startWalkMode(spotKey = 'GATE') {
+  startWalkMode() {
     this.walkMode = true;
     this.viewMode = 'WALK';
     this.cameraAnim = null;
-    if (this.walkWaypointsGroup) this.walkWaypointsGroup.visible = true;
+    this.walkAnim = null;
+    this.walkKeys = {};
+    if (this.walkWaypointsGroup) this.walkWaypointsGroup.visible = false;
     if (this.controls) this.controls.enabled = false;
     this.onModeChange('WALK', this.activeRowInfo);
-    this.jumpToWalkSpot(spotKey);
     this.exposeState();
   }
 
@@ -3767,42 +3768,9 @@ export class Farm3DEngine {
 
     if (this.webglReady) {
       if (this.walkMode) {
-        if (this.walkAnim) {
-          this.walkAnim.progress = Math.min(1, this.walkAnim.progress + 0.045);
-          const t = 1 - Math.pow(1 - this.walkAnim.progress, 3);
-          this.walkPos.lerpVectors(this.walkAnim.startPos, this.walkAnim.endPos, t);
-          this.walkYaw = this.walkAnim.startYaw + (this.walkAnim.endYaw - this.walkAnim.startYaw) * t;
-          this.walkPitch = this.walkAnim.startPitch + (this.walkAnim.endPitch - this.walkAnim.startPitch) * t;
-          if (this.walkAnim.progress >= 1) this.walkAnim = null;
-        }
-        if (!this._externalWalkLoop) {
-          // Phím W/A/S/D hoặc mũi tên chỉ chạy nội bộ khi không có controller Đi dạo 5D ngoài
-          const moveSpd = 0.52;
-          const fwdX = -Math.sin(this.walkYaw);
-          const fwdZ = -Math.cos(this.walkYaw);
-          let moved = false;
-          if (this.walkKeys.w || this.walkKeys.arrowup) { this.walkPos.x += fwdX * moveSpd; this.walkPos.z += fwdZ * moveSpd; moved = true; }
-          if (this.walkKeys.s || this.walkKeys.arrowdown) { this.walkPos.x -= fwdX * moveSpd; this.walkPos.z -= fwdZ * moveSpd; moved = true; }
-          if (this.walkKeys.a || this.walkKeys.arrowleft || this.walkKeys.q) { this.walkAnim = null; this.walkYaw += 0.032; }
-          if (this.walkKeys.d || this.walkKeys.arrowright || this.walkKeys.e) { this.walkAnim = null; this.walkYaw -= 0.032; }
-          if (moved) {
-            this.walkAnim = null;
-            this.walkPos.x = Math.max(-135, Math.min(125, this.walkPos.x));
-            this.walkPos.z = Math.max(-135, Math.min(125, this.walkPos.z));
-            this.walkPos.y = this.getTerrainHeight(this.walkPos.x, this.walkPos.z) + 2.05;
-            this.checkNearbyJunction(this.walkPos.x, this.walkPos.z);
-            if (Math.floor(elapsed * 8) !== this._lastMetaTick) {
-              this._lastMetaTick = Math.floor(elapsed * 8);
-              this.updateWalkMetaDisplay(this.walkPos.x, this.walkPos.z, '');
-            }
-          }
-        }
-        this.camera.position.copy(this.walkPos);
-        const lookDist = 18;
-        const lx = this.walkPos.x - Math.sin(this.walkYaw) * Math.cos(this.walkPitch) * lookDist;
-        const ly = this.walkPos.y + Math.sin(this.walkPitch) * lookDist;
-        const lz = this.walkPos.z - Math.cos(this.walkYaw) * Math.cos(this.walkPitch) * lookDist;
-        this.camera.lookAt(lx, ly, lz);
+        // Chế độ Đi dạo 5D được điều khiển DUY NHẤT bởi FarmStreetView (streetview_2d.js)
+        // Không chạy camera/phím/vòng chỉ đường WebGL cũ đè lên!
+        if (this.walkWaypointsGroup) this.walkWaypointsGroup.visible = false;
       } else {
         if (this.cameraAnim) {
           this.cameraAnim.progress = Math.min(1, this.cameraAnim.progress + 0.045);
@@ -3812,25 +3780,6 @@ export class Farm3DEngine {
           if (this.cameraAnim.progress >= 1) this.cameraAnim = null;
         }
         this.controls.update();
-      }
-
-      if (this.walkWaypointsGroup && this.walkWaypointsGroup.visible) {
-        const pulseScale = 1 + Math.sin(elapsed * 3.0) * 0.06;
-        const fx = -Math.sin(this.walkYaw || 0);
-        const fz = -Math.cos(this.walkYaw || 0);
-        this.walkWaypointsGroup.children.forEach(ch => {
-          const wx = ch.userData?.wx;
-          const wz = ch.userData?.wz;
-          if (typeof wx === 'number' && typeof wz === 'number' && this.walkPos) {
-            const dx = wx - this.walkPos.x;
-            const dz = wz - this.walkPos.z;
-            const dist = Math.hypot(dx, dz);
-            const ahead = dx * fx + dz * fz;
-            // Chỉ hiện mũi tên gọn ở phía trước trong bán kính 42m (không xếp chồng kín mặt đường!)
-            ch.visible = dist >= 2.2 && dist <= 42.0 && (ahead >= -2.0 || ch.userData.isJunction);
-          }
-          if (ch.visible) ch.scale.set(pulseScale, 1, pulseScale);
-        });
       }
 
       this.plotMeshes.forEach((mesh, id) => {
@@ -3853,6 +3802,8 @@ export class Farm3DEngine {
       this.renderFallback25DFrame(elapsed);
     }
 
-    this.updateProjectedLabels();
+    if (!this.walkMode) {
+      this.updateProjectedLabels();
+    }
   }
 }

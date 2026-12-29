@@ -331,6 +331,9 @@ body.ov-hike-active #ov-hike-telemetry { display: inline-flex; align-items: cent
   backdrop-filter: blur(10px);
   box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.42);
 }
+body.ov-hike-active #walk-5d-panel {
+  display: none !important;
+}
 body.ov-hike-active #ov-hike-dock { display: flex; }
 
 .hk-row {
@@ -405,7 +408,7 @@ body.ov-hike-active .hud-compass {
 
 @media (max-width: 900px) {
   body.ov-hike-active .hud-compass { display: none !important; }
-  #ov-hike-telemetry { top: 92px; left: 8px; font-size: 11px; padding: 4px 10px; }
+  #ov-hike-telemetry { top: 92px; left: 8px; max-width: calc(100% - 148px); font-size: 11px; padding: 4px 10px; }
   #ov-sv-hint { display: none !important; }
   .hk-profile-wrap { height: 62px; }
   .hk-pill { min-height: 28px; padding: 0 8px; font-size: 11px; }
