@@ -1267,13 +1267,15 @@ function switchBranch(branchId, targetX, targetZ, dir = 1, customYaw = null) {
 
   f3d.walkAnim = null;
   f3d.walkMode = true; f3d.viewMode = 'WALK';
+  f3d._externalWalkLoop = true;
   if (f3d.walkWaypointsGroup) f3d.walkWaypointsGroup.visible = true;
   if (f3d.controls) f3d.controls.enabled = false;
+  if (f3d.camera && f3d.webglReady && f3d.camera.fov !== 56) { f3d.camera.fov = 56; f3d.camera.updateProjectionMatrix(); }
   if (f3d.walkPos && typeof f3d.walkPos.set === 'function') {
-    f3d.walkPos.set(cur.x, f3d.getTerrainHeight(cur.x, cur.z) + 2.2, cur.z);
+    f3d.walkPos.set(cur.x, f3d.getTerrainHeight(cur.x, cur.z) + 2.05, cur.z);
   }
   f3d.walkYaw = yaw;
-  f3d.walkPitch = -0.03;
+  f3d.walkPitch = -0.05;
   if (!f3d.webglReady && f3d.fbCamera) {
     f3d.fbCamera.targetPanX = cur.x; f3d.fbCamera.targetPanZ = cur.z;
     f3d.fbCamera.targetZoom = Math.max(1.55, f3d.fbCamera.targetZoom || 1.55);
@@ -1457,20 +1459,22 @@ function moveToHikeProgress(f, snap = true, preserveYaw = false) {
   }
 
   f3d.walkMode = true; f3d.viewMode = 'WALK';
+  f3d._externalWalkLoop = true;
   if (f3d.walkWaypointsGroup) f3d.walkWaypointsGroup.visible = true;
   if (f3d.controls) f3d.controls.enabled = false;
+  if (f3d.camera && f3d.webglReady && f3d.camera.fov !== 56) { f3d.camera.fov = 56; f3d.camera.updateProjectionMatrix(); }
   const gy = f3d.getTerrainHeight(cur.x, cur.z);
 
   if (snap && f3d.webglReady) {
-    f3d.moveWalkCameraSmooth(cur.x, cur.z, yaw, -0.04, cur.name);
+    f3d.moveWalkCameraSmooth(cur.x, cur.z, yaw, -0.05, cur.name);
   } else {
     f3d.walkAnim = null;
     if (f3d.walkPos && typeof f3d.walkPos.set === 'function') {
-      f3d.walkPos.set(cur.x, gy + 2.2, cur.z);
+      f3d.walkPos.set(cur.x, gy + 2.05, cur.z);
     }
     if (!preserveYaw) {
       f3d.walkYaw = yaw;
-      f3d.walkPitch = -0.02;
+      f3d.walkPitch = -0.05;
     }
     if (!f3d.webglReady && f3d.fbCamera) {
       f3d.fbCamera.targetPanX = cur.x;
@@ -1604,6 +1608,11 @@ function enterPewai5D() {
     }
   }
   if (hike.sv) hike.sv.setVisible(!getEngine()?.webglReady || !!hike.forceSV);
+  const f3dEnter = getEngine();
+  if (f3dEnter) {
+    f3dEnter._externalWalkLoop = true;
+    if (f3dEnter.camera && f3dEnter.webglReady) { f3dEnter.camera.fov = 56; f3dEnter.camera.updateProjectionMatrix(); }
+  }
   moveToHikeProgress(hike.progress || 0, false);
   if (hike.sv) hike.sv.render();
   if (!hike.raf) hike.raf = requestAnimationFrame(tickHike);
@@ -1613,6 +1622,11 @@ function exitPewai5D() {
   hike.active = false; hike.flying = false;
   if (hike.raf) { cancelAnimationFrame(hike.raf); hike.raf = null; }
   if (hike.sv) hike.sv.setVisible(false);
+  const f3dExit = getEngine();
+  if (f3dExit) {
+    f3dExit._externalWalkLoop = false;
+    if (f3dExit.camera && f3dExit.webglReady) { f3dExit.camera.fov = 45; f3dExit.camera.updateProjectionMatrix(); }
+  }
   document.body.classList.remove('ov-hike-active');
   set5DMood('NOON');
   document.getElementById('btn-exit-5d')?.click();
@@ -1712,8 +1726,14 @@ function injectPewai5DHud() {
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); fn(true); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => fn(false)));
   };
-  bindHold('hk-hold-fwd', on => { hike.holdFwd = on ? 1 : 0; });
-  bindHold('hk-hold-back', on => { hike.holdFwd = on ? -1 : 0; });
+  bindHold('hk-hold-fwd', on => {
+    hike.holdFwd = on ? 1 : 0;
+    if (on) stepWalkerFree(1, 0, 0.28);
+  });
+  bindHold('hk-hold-back', on => {
+    hike.holdFwd = on ? -1 : 0;
+    if (on) stepWalkerFree(-1, 0, 0.28);
+  });
   bindHold('hk-hold-left', on => {
     hike.holdTurn = on ? -1 : 0;
     if (on) { const f3d = getEngine(); if (f3d) { f3d.walkYaw = (f3d.walkYaw || 0) + 0.28; updateJunctionBar(); if (hike.sv) hike.sv.render(); } }

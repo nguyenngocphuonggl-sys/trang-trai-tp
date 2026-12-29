@@ -4,6 +4,19 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.18.1] - 2026-12-29 (`2027_01`)
+### Sửa Lỗi Đi Dạo 5D WebGL 3D & Nâng Cấp Bảng Màu Sắc Nét Theo PC Lâm Đồng
+- **Sửa triệt để chế độ `Đi dạo 5D` trên Google Chrome WebGL ([farm3d.js](static/js/farm3d.js), [demo_overlay.js](static/js/demo_overlay.js)):**
+  - **Thu nhỏ & làm phẳng mũi tên chỉ đường:** giảm đường kính vòng từ `5.3 m` xuống `~1.5 m`, hạ sát mặt đường (`y + 0.18`, bật `depthTest: true` để không xuyên qua cổng sắt), thưa mỗi `16.5 m` (thay vì `9.5 m`), chỉ hiện các mũi tên phía trước trong `42 m`, và đồng bộ `mainTourRoute` + `junctionDefs` theo bản vẽ mới (`Ngã 3 Ao 1 (-22, -6)`, `Ngã 3 Ao 2 (24, -8)`).
+  - **Loại bỏ tường xanh đen lơ lửng chắn `Nhà ở`:** chuyển sân cỏ `yard` sang lưới bám độ dốc đồi `buildSlopedPolygonGeometry` và thêm chân móng đá cho `Nhà ở` để không hở gầm trên sườn dốc.
+  - **Đồng bộ di chuyển & góc nhìn:** sửa ngược dấu kéo chuột (`walkYaw -= dx * 0.0045`), tắt vòng lặp bàn phím trùng trong `farm3d.js` khi `_externalWalkLoop` hoạt động, thêm bước ngay khi **bấm nhấp** `▲ Tới`/`▼ Lùi`/`↺ Trái`/`↻ Phải` (vẫn hỗ trợ nhấn giữ), đặt `FOV = 56`, `walkPitch = -0.05`, `eyeH = 2.05`, và ẩn nhãn khu/mốc xa khi đang đi bộ 5D.
+- **Bảng màu sinh động lấy cảm hứng từ hệ thống Đối soát PC Lâm Đồng (qua `pcld-inspector` MCP) ([styles.css](static/css/styles.css), [demo_overlay.css](static/css/demo_overlay.css)):**
+  - Dải tiêu đề liền mạch xanh dương đậm-tươi **`#1e3a8a → #2563eb`** chữ trắng, nút **`+ Thêm`** xanh ngọc **`#10b981 → #059669`**, nền trang **`#f1f5f9`**, khung nội dung trắng tinh nổi khối.
+  - Sidebar trắng sạch, mục đang chọn gradient xanh dương **`#1d4ed8 → #2563eb`** kèm vạch nhấn vàng `#fbbf24`.
+  - Thẻ KPI nền trắng gradient nhẹ với **viền đỉnh màu đậm 4px** (Xanh lá / Cam / Xanh dương / Tím / Đỏ), tiêu đề bảng xanh navy đậm **`#1e3a8a → #1e40af`** chữ trắng, giữ nguyên đầy đủ chế độ Tối.
+
+---
+
 ## [v6.18.0] - 2026-12-29 (`2027_01`)
 ### Nâng Cấp Bản Đồ 3D/5D Theo Bản Vẽ Tay, Thiết Kế Tưới, Nhà Ở Xoay Dọc & Đi Dạo 5D Đa Nhánh
 - **Tổng quan & Bố cục gọn ([demo_overlay.css](static/css/demo_overlay.css), [demo_overlay.js](static/js/demo_overlay.js), [index.html](static/index.html)):**

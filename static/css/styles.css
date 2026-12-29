@@ -4993,3 +4993,241 @@ html[data-theme="light"] tr.tp-total-row td {
 tr.tp-total-row td strong {
   color: inherit !important;
 }
+
+/* ============================================================================
+   PC LÂM ĐỒNG INSPIRED VIVID EXECUTIVE PALETTE (LIGHT MODE — v6.18.1)
+   Tham khảo trực tiếp qua pcld-inspector MCP: #1e3a8a -> #2563eb, #0f172a,
+   #f1f5f9, thẻ KPI viền đỉnh màu đậm 4px + nền trắng nổi khối rõ nét!
+   ============================================================================ */
+html[data-theme="light"] {
+  --bg-main: #f1f5f9;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --primary: #2563eb;
+  --primary-dark: #1d4ed8;
+  --primary-light: #dbeafe;
+  --success: #16a34a;
+  --danger: #dc2626;
+  --warning: #d97706;
+  --tp-link: #1d4ed8;
+  --tp-link-hover-bg: #eff6ff;
+}
+
+html[data-theme="light"],
+html[data-theme="light"] body,
+html[data-theme="light"] .main-area,
+html[data-theme="light"] .content-viewport {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+/* Dải tiêu đề liền mạch xanh dương đậm PC Lâm Đồng */
+html[data-theme="light"] .brand-box,
+html[data-theme="light"] header.topbar {
+  background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%) !important;
+  border-bottom: 3px solid #1d4ed8 !important;
+  box-shadow: 0 4px 14px rgba(30, 58, 138, 0.22) !important;
+  color: #ffffff !important;
+}
+html[data-theme="light"] .brand-title,
+html[data-theme="light"] header.topbar h1,
+html[data-theme="light"] #page-heading {
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.01em;
+}
+html[data-theme="light"] .brand-sub {
+  color: rgba(255, 255, 255, 0.86) !important;
+  font-weight: 600 !important;
+}
+html[data-theme="light"] .brand-icon {
+  background: rgba(255, 255, 255, 0.18) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.35) !important;
+  color: #ffffff !important;
+}
+html[data-theme="light"] .gps-pill {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border: 1px solid rgba(255, 255, 255, 0.30) !important;
+  color: #ffffff !important;
+}
+html[data-theme="light"] .gps-pill strong {
+  color: #fde68a !important;
+}
+html[data-theme="light"] header.topbar .filter-group,
+html[data-theme="light"] header.topbar .filter-select {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid rgba(255, 255, 255, 0.5) !important;
+  color: #0f172a !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12) !important;
+}
+html[data-theme="light"] header.topbar .filter-group label {
+  color: #1e3a8a !important;
+  font-weight: 800 !important;
+}
+html[data-theme="light"] header.topbar .mobile-menu-btn,
+html[data-theme="light"] header.topbar .sidebar-close-btn {
+  background: rgba(255, 255, 255, 0.18) !important;
+  border: 1px solid rgba(255, 255, 255, 0.38) !important;
+  color: #ffffff !important;
+}
+html[data-theme="light"] header.topbar #btn-global-add,
+html[data-theme="light"] header.topbar .btn-add-green {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.3) !important;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.38) !important;
+}
+html[data-theme="light"] header.topbar #btn-global-more,
+html[data-theme="light"] header.topbar #btn-theme-toggle {
+  background: rgba(255, 255, 255, 0.18) !important;
+  border: 1px solid rgba(255, 255, 255, 0.36) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+html[data-theme="light"] header.topbar #btn-global-more:hover,
+html[data-theme="light"] header.topbar #btn-theme-toggle:hover {
+  background: rgba(255, 255, 255, 0.28) !important;
+}
+
+/* Sidebar trắng sạch + mục đang chọn xanh dương nổi bật PC Lâm Đồng */
+html[data-theme="light"] .sidebar {
+  background: #ffffff !important;
+  border-right: 1.5px solid #cbd5e1 !important;
+  box-shadow: 2px 0 14px rgba(15, 23, 42, 0.06) !important;
+}
+html[data-theme="light"] .nav-section-label {
+  color: #64748b !important;
+  font-weight: 800 !important;
+}
+html[data-theme="light"] .nav-btn {
+  color: #1e293b !important;
+  font-weight: 600 !important;
+  border: 1px solid transparent !important;
+}
+html[data-theme="light"] .nav-btn:hover {
+  background: #eff6ff !important;
+  color: #1d4ed8 !important;
+}
+html[data-theme="light"] .nav-btn.active {
+  background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%) !important;
+  color: #ffffff !important;
+  border-left: 4px solid #fbbf24 !important;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.32) !important;
+  font-weight: 800 !important;
+}
+html[data-theme="light"] .nav-btn.active .nav-badge {
+  background: rgba(255, 255, 255, 0.24) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+
+/* Khung nội dung trắng tinh nổi khối */
+html[data-theme="light"] .panel-card,
+html[data-theme="light"] .plot-card,
+html[data-theme="light"] .guide-step-card,
+html[data-theme="light"] .modal-card,
+html[data-theme="light"] .cost-drawer-panel,
+html[data-theme="light"] .supply-card-item,
+html[data-theme="light"] .est-sandbox-box,
+html[data-theme="light"] .overview-farm-card {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06) !important;
+  color: #0f172a !important;
+}
+
+/* Thẻ KPI phong cách PC Lâm Đồng: nền trắng gradient + vạch đỉnh đậm 4px */
+html[data-theme="light"] .kpi-card,
+html[data-theme="light"] .hv-kpi-big,
+html[data-theme="light"] .est-sum-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.07) !important;
+  transition: transform 0.14s ease, box-shadow 0.14s ease !important;
+}
+html[data-theme="light"] .kpi-card:hover,
+html[data-theme="light"] .hv-kpi-big:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.14) !important;
+}
+html[data-theme="light"] .kpi-card.kpi-revenue,
+html[data-theme="light"] .hv-kpi-big.rev {
+  background: linear-gradient(180deg, #ffffff 0%, #dcfce7 100%) !important;
+  border-top: 4px solid #16a34a !important;
+}
+html[data-theme="light"] .kpi-card.kpi-cost,
+html[data-theme="light"] .hv-kpi-big.cost {
+  background: linear-gradient(180deg, #ffffff 0%, #ffedd5 100%) !important;
+  border-top: 4px solid #ea580c !important;
+}
+html[data-theme="light"] .kpi-card.kpi-profit,
+html[data-theme="light"] .hv-kpi-big.profit {
+  background: linear-gradient(180deg, #ffffff 0%, #dbeafe 100%) !important;
+  border-top: 4px solid #2563eb !important;
+}
+html[data-theme="light"] .kpi-card.kpi-profit.is-loss,
+html[data-theme="light"] .hv-kpi-big.loss {
+  background: linear-gradient(180deg, #ffffff 0%, #fee2e2 100%) !important;
+  border-top: 4px solid #dc2626 !important;
+}
+html[data-theme="light"] .kpi-value,
+html[data-theme="light"] .est-sum-val {
+  color: #0f172a !important;
+  font-weight: 800 !important;
+}
+html[data-theme="light"] .kpi-revenue .kpi-value,
+html[data-theme="light"] .hv-val-rev { color: #15803d !important; }
+html[data-theme="light"] .kpi-cost .kpi-value,
+html[data-theme="light"] .hv-val-cost { color: #c2410c !important; }
+html[data-theme="light"] .kpi-profit .kpi-value,
+html[data-theme="light"] .hv-val-profit { color: #1d4ed8 !important; }
+html[data-theme="light"] .kpi-profit.is-loss .kpi-value,
+html[data-theme="light"] .hv-val-loss { color: #b91c1c !important; }
+
+/* Bảng dữ liệu: Tiêu đề xanh dương đậm PC Lâm Đồng + sọc nhẹ + hover sáng */
+html[data-theme="light"] table thead th,
+html[data-theme="light"] .data-table th {
+  background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  border-bottom: 2px solid #1d4ed8 !important;
+}
+html[data-theme="light"] table tbody tr:nth-child(even) td {
+  background: #f8fafc;
+}
+html[data-theme="light"] table tbody tr:hover td {
+  background: #eff6ff !important;
+}
+
+/* Nút Tab & Nút Lọc nổi bật sinh động */
+html[data-theme="light"] .cost-tab-btn.active,
+html[data-theme="light"] #subtab-btn-overview.active,
+html[data-theme="light"] #subtab-btn-ledger.active,
+html[data-theme="light"] #subtab-btn-expenses.active,
+html[data-theme="light"] #subtab-btn-carelogs.active,
+html[data-theme="light"] #subtab-btn-estimate.active,
+html[data-theme="light"] #asset-status-filter .asset-pill-btn.active,
+html[data-theme="light"] .hv-seg-btn.active,
+html[data-theme="light"] .cost-segmented button.active,
+html[data-theme="light"] .drawer-subtab.active {
+  background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%) !important;
+  color: #ffffff !important;
+  border-color: #1d4ed8 !important;
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.28) !important;
+}
+html[data-theme="light"] .btn-primary {
+  background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%) !important;
+  color: #ffffff !important;
+  border-color: #1d4ed8 !important;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25) !important;
+}
+html[data-theme="light"] .btn-primary:hover {
+  background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%) !important;
+}
+html[data-theme="light"] tr.tp-total-row td {
+  background: #dbeafe !important;
+  border-top: 2px solid #2563eb !important;
+  color: #1e3a8a !important;
+}
