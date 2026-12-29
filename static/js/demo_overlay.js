@@ -1272,10 +1272,10 @@ function switchBranch(branchId, targetX, targetZ, dir = 1, customYaw = null) {
   if (f3d.controls) f3d.controls.enabled = false;
   if (f3d.camera && f3d.webglReady && f3d.camera.fov !== 56) { f3d.camera.fov = 56; f3d.camera.updateProjectionMatrix(); }
   if (f3d.walkPos && typeof f3d.walkPos.set === 'function') {
-    f3d.walkPos.set(cur.x, f3d.getTerrainHeight(cur.x, cur.z) + 2.05, cur.z);
+    f3d.walkPos.set(cur.x, f3d.getTerrainHeight(cur.x, cur.z) + 2.6, cur.z);
   }
   f3d.walkYaw = yaw;
-  f3d.walkPitch = -0.05;
+  f3d.walkPitch = -0.02;
   if (!f3d.webglReady && f3d.fbCamera) {
     f3d.fbCamera.targetPanX = cur.x; f3d.fbCamera.targetPanZ = cur.z;
     f3d.fbCamera.targetZoom = Math.max(1.55, f3d.fbCamera.targetZoom || 1.55);
@@ -1310,7 +1310,7 @@ function walkToGroundPoint(wx, wz) {
   const fb = document.getElementById('hk-fly-btn');
   if (fb) fb.textContent = '▶ Bay ngắm';
   const curX = f3d.walkPos?.x ?? wx, curZ = f3d.walkPos?.z ?? wz;
-  const eyeH = hike.rowMode ? 1.65 : 2.2;
+  const eyeH = hike.rowMode ? 1.75 : 2.6;
   f3d.walkAnim = null;
   f3d.walkMode = true; f3d.viewMode = 'WALK';
   if (f3d.walkPos && typeof f3d.walkPos.set === 'function') {
@@ -1382,19 +1382,20 @@ function drawHikeProfile() {
   const sx = (f) => padL + f * (w - padL - padR);
   const sy = (e) => h - padB - ((e - minE) / Math.max(1, maxE - minE)) * (h - padT - padB);
 
-  // Lưới ngang nhẹ
-  ctx.strokeStyle = 'rgba(255,255,255,0.09)'; ctx.lineWidth = 1;
+  // Lưới ngang nhẹ (đổi màu theo Light / Dark mode)
+  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+  ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.10)' : 'rgba(255,255,255,0.09)'; ctx.lineWidth = 1;
   [minE + 2, Math.round((minE + maxE) * 0.5), maxE - 3].forEach(ev => {
     const yy = sy(ev);
     ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
-    ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 9.5px "Segoe UI", sans-serif'; ctx.textAlign = 'right';
+    ctx.fillStyle = isLight ? '#475569' : '#94a3b8'; ctx.font = 'bold 9.5px "Segoe UI", sans-serif'; ctx.textAlign = 'right';
     ctx.fillText(`${ev}m`, padL - 5, yy + 3);
   });
 
-  // Tô gradient vàng cam dưới đường độ cao (phong cách Pewai)
+  // Tô gradient dưới đường độ cao
   const grad = ctx.createLinearGradient(0, padT, 0, h - padB);
-  grad.addColorStop(0, 'rgba(255, 176, 0, 0.48)');
-  grad.addColorStop(1, 'rgba(255, 176, 0, 0.03)');
+  grad.addColorStop(0, isLight ? 'rgba(37, 99, 235, 0.30)' : 'rgba(255, 176, 0, 0.48)');
+  grad.addColorStop(1, isLight ? 'rgba(37, 99, 235, 0.03)' : 'rgba(255, 176, 0, 0.03)');
   ctx.beginPath();
   hike.route.forEach((p, i) => {
     const x = sx(i / (hike.route.length - 1)), y = sy(p.el);
@@ -1403,13 +1404,13 @@ function drawHikeProfile() {
   ctx.lineTo(sx(1), h - padB); ctx.lineTo(sx(0), h - padB); ctx.closePath();
   ctx.fillStyle = grad; ctx.fill();
 
-  // Đường cong độ cao vàng cam
+  // Đường cong độ cao
   ctx.beginPath();
   hike.route.forEach((p, i) => {
     const x = sx(i / (hike.route.length - 1)), y = sy(p.el);
     if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   });
-  ctx.strokeStyle = '#ffb000'; ctx.lineWidth = 2.4; ctx.stroke();
+  ctx.strokeStyle = isLight ? '#2563eb' : '#ffb000'; ctx.lineWidth = 2.4; ctx.stroke();
 
   // Các chấm mốc Checkpoint xanh dương / xanh lá (đã đi qua)
   hike.route.forEach((p, i) => {
@@ -1418,8 +1419,8 @@ function drawHikeProfile() {
     const done = hike.visited.has(p.cp.id);
     ctx.fillStyle = done ? '#10b981' : '#38bdf8';
     ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.2; ctx.stroke();
-    ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 9.5px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+    ctx.strokeStyle = isLight ? '#ffffff' : '#0f172a'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = isLight ? '#0f172a' : '#e2e8f0'; ctx.font = 'bold 9.5px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
     const shortLbl = p.cp.id === 'GATE' ? 'Cổng' : (p.cp.id === 'HOUSE' ? 'Nhà ở' : (p.cp.id === 'WH' ? 'Kho' : (p.cp.id === 'J1' ? 'Ngã 3 Ao 1' : (p.cp.id === 'SUMMIT' ? 'Đỉnh' : (p.cp.id === 'J2' ? 'Ngã 3 Ao 2' : 'Đỉnh Đông')))));
     ctx.fillText(shortLbl, x, h - 5);
   });
@@ -1466,15 +1467,15 @@ function moveToHikeProgress(f, snap = true, preserveYaw = false) {
   const gy = f3d.getTerrainHeight(cur.x, cur.z);
 
   if (snap && f3d.webglReady) {
-    f3d.moveWalkCameraSmooth(cur.x, cur.z, yaw, -0.05, cur.name);
+    f3d.moveWalkCameraSmooth(cur.x, cur.z, yaw, -0.02, cur.name);
   } else {
     f3d.walkAnim = null;
     if (f3d.walkPos && typeof f3d.walkPos.set === 'function') {
-      f3d.walkPos.set(cur.x, gy + 2.05, cur.z);
+      f3d.walkPos.set(cur.x, gy + 2.6, cur.z);
     }
     if (!preserveYaw) {
       f3d.walkYaw = yaw;
-      f3d.walkPitch = -0.05;
+      f3d.walkPitch = -0.02;
     }
     if (!f3d.webglReady && f3d.fbCamera) {
       f3d.fbCamera.targetPanX = cur.x;
@@ -1505,7 +1506,7 @@ function stepWalkerFree(fwd, turn, dt) {
   }
   f3d.walkAnim = null;
   f3d.walkMode = true; f3d.viewMode = 'WALK';
-  const eyeH = hike.rowMode ? 1.65 : 2.2;
+  const eyeH = hike.rowMode ? 1.75 : 2.6;
   f3d.walkPos.set(nx, f3d.getTerrainHeight(nx, nz) + eyeH, nz);
   if (!f3d.webglReady && f3d.fbCamera) {
     f3d.fbCamera.targetPanX = nx;
@@ -1574,7 +1575,8 @@ function set5DMood(mood) {
 
 function enterPewai5D() {
   buildHikeRoute();
-  hike.active = true; hike.lastT = 0;
+  hike.active = true; hike.lastT = 0; hike.rowMode = null;
+  document.getElementById('ov-tree-card')?.classList.remove('open');
   document.body.classList.add('ov-hike-active');
   document.getElementById('ov-slope-card')?.style.setProperty('display', 'none');
   // Đồng bộ danh sách khu/hàng/cây bên trong dock
@@ -1692,12 +1694,15 @@ function injectPewai5DHud() {
       <canvas id="ov-hike-canvas"></canvas>
     </div>
     <div class="hk-row" style="justify-content:flex-start;">
-      <span style="font-size:11.5px;font-weight:800;color:#fde68a;white-space:nowrap;">Nhánh:</span>
-      <button type="button" class="hk-branch-pill active" data-hk-branch="MAIN">Trục chính</button>
-      <button type="button" class="hk-branch-pill" data-hk-branch="CROSS_PONDS">Ao 1 &amp; Ao 2</button>
+      <span style="font-size:11.5px;font-weight:800;" class="hk-lbl">Đi nhanh:</span>
+      <button type="button" class="hk-branch-pill active" data-hk-branch="MAIN">Cổng</button>
+      <button type="button" class="hk-branch-pill" data-hk-jump="HOUSE">Nhà ở</button>
+      <button type="button" class="hk-branch-pill" data-hk-jump="WH">Kho</button>
+      <button type="button" class="hk-branch-pill" data-hk-branch="CROSS_PONDS">Ao 1 &amp; 2</button>
       <button type="button" class="hk-branch-pill" data-hk-branch="EAST_NORTH">Đường Đông</button>
-      <span style="width:1px;height:16px;background:rgba(255,255,255,0.22);margin:0 2px;flex-shrink:0;"></span>
-      <span style="font-size:11.5px;font-weight:800;color:#fde68a;white-space:nowrap;">Tới cây:</span>
+      <button type="button" class="hk-branch-pill" data-hk-jump="PEAK">Đỉnh</button>
+      <span class="hk-sep"></span>
+      <span style="font-size:11.5px;font-weight:800;" class="hk-lbl">Tới cây:</span>
       <select id="hk-pick-plot" class="hk-select"></select>
       <select id="hk-pick-row" class="hk-select"></select>
       <select id="hk-pick-tree" class="hk-select"></select>
@@ -1745,9 +1750,17 @@ function injectPewai5DHud() {
   dock.querySelectorAll('[data-hk-branch]').forEach(btn => {
     btn.addEventListener('click', () => {
       const bId = btn.dataset.hkBranch;
-      if (bId === 'MAIN') switchBranch('MAIN', -24, 16, 1);
+      if (bId === 'MAIN') switchBranch('MAIN', -26, 108, 1, 0);
       else if (bId === 'CROSS_PONDS') switchBranch('CROSS_PONDS', -22, -6, 1);
       else if (bId === 'EAST_NORTH') switchBranch('EAST_NORTH', 24, -8, 1);
+    });
+  });
+  dock.querySelectorAll('[data-hk-jump]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const spot = btn.dataset.hkJump;
+      if (spot === 'HOUSE') switchBranch('MAIN', -26, 52, 1, Math.atan2(-20, 2));
+      else if (spot === 'WH') switchBranch('MAIN', -24, 24.5, 1, Math.atan2(-13.5, 0));
+      else if (spot === 'PEAK') switchBranch('EAST_NORTH', 18, -74, -1, Math.atan2(2, 18));
     });
   });
   hike.keys = {};

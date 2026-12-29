@@ -594,3 +594,90 @@ body.ov-hike-active #hk-junction-bar.open { display: flex; }
     padding: 5px 8px !important;
   }
 }
+
+/* ==================== CHẾ ĐỘ SÁNG CHO ĐI DẠO 5D & HUD (XÓA NỀN ĐEN — v6.18.2) ==================== */
+html[data-theme="light"] #ov-hike-dock {
+  background: rgba(255, 255, 255, 0.96) !important;
+  color: #0f172a !important;
+  border-top: 2.5px solid #2563eb !important;
+  box-shadow: 0 -8px 26px rgba(15, 23, 42, 0.14) !important;
+}
+html[data-theme="light"] #ov-sv-hint {
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #1e3a8a !important;
+  border: 1px solid #93c5fd !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.10) !important;
+}
+html[data-theme="light"] #ov-hike-telemetry {
+  background: rgba(255, 255, 255, 0.95) !important;
+  color: #0f172a !important;
+  border: 1.5px solid #2563eb !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14) !important;
+}
+html[data-theme="light"] .hk-pill {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+}
+html[data-theme="light"] .hk-pill:hover { background: #e0ecff !important; color: #1d4ed8 !important; }
+html[data-theme="light"] .hk-pill.primary { background: #2563eb !important; border-color: #1d4ed8 !important; color: #ffffff !important; }
+html[data-theme="light"] .hk-pill.active { background: #16a34a !important; border-color: #15803d !important; color: #ffffff !important; }
+html[data-theme="light"] .hk-pill.danger { background: #dc2626 !important; border-color: #b91c1c !important; color: #ffffff !important; }
+html[data-theme="light"] .hk-pill.stamp { background: #fef3c7 !important; border-color: #f59e0b !important; color: #92400e !important; }
+html[data-theme="light"] .hk-select {
+  background: #ffffff !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+}
+html[data-theme="light"] .hk-profile-wrap {
+  background: #f8fafc !important;
+  border: 1px solid #cbd5e1 !important;
+}
+html[data-theme="light"] .hk-branch-pill {
+  background: #eff6ff !important;
+  border: 1px solid #93c5fd !important;
+  color: #1e3a8a !important;
+}
+html[data-theme="light"] .hk-branch-pill.active {
+  background: #2563eb !important;
+  border-color: #1d4ed8 !important;
+  color: #ffffff !important;
+}
+.hk-lbl { color: #fde68a; white-space: nowrap; }
+html[data-theme="light"] .hk-lbl { color: #1e3a8a !important; }
+.hk-sep { width: 1px; height: 16px; background: rgba(255,255,255,0.22); margin: 0 2px; flex-shrink: 0; }
+html[data-theme="light"] .hk-sep { background: #cbd5e1 !important; }
+html[data-theme="light"] #hk-junction-bar,
+html[data-theme="light"] #hk-junction-bar span,
+html[data-theme="light"] .hk-junc-lbl {
+  color: #1e3a8a !important;
+}
+html[data-theme="light"] #hk-junction-bar {
+  background: #eff6ff !important;
+  border: 1.5px solid #2563eb !important;
+}
+html[data-theme="light"] .hk-junc-btn {
+  background: #ffffff !important;
+  border-color: #93c5fd !important;
+  color: #1e3a8a !important;
+}
+html[data-theme="light"] .hk-junc-btn:hover,
+html[data-theme="light"] .hk-junc-btn.is-turn {
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+html[data-theme="light"] #ov-slope-card {
+  background: rgba(255, 255, 255, 0.96) !important;
+  color: #0f172a !important;
+  border: 1.5px solid #2563eb !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14) !important;
+}
+html[data-theme="light"] .hud-compass {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1.5px solid #93c5fd !important;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14) !important;
+}
+html[data-theme="light"] #compass-heading-text {
+  color: #1e3a8a !important;
+  font-weight: 800 !important;
+}

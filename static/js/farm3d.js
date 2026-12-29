@@ -1657,59 +1657,72 @@ export class Farm3DEngine {
       this.farmRoot.add(lawn, curbLine);
     }
 
-    // Nhà kho nhỏ gọn (phía Bắc sân cỏ, ngay trên Chuồng gà)
+    // Nhà kho nhỏ gọn (phía Bắc sân cỏ, ngay trên Chuồng gà) — có chân móng đá ăn sâu xuống dốc đồi
     if (infra.warehouse) {
       const wh = infra.warehouse;
       const gy = this.getTerrainHeight(wh.center.x, wh.center.z);
       const ww = wh.size.width || 5.0, wd = wh.size.depth || 5.6;
       const whGroup = new THREE.Group();
       whGroup.position.set(wh.center.x, gy, wh.center.z);
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.35, 3.0, wd + 0.35), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.92 }));
+      skirt.position.y = -1.35;
       const body = new THREE.Mesh(new THREE.BoxGeometry(ww, 2.5, wd), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 }));
       body.position.y = 1.35;
       const door = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.8, 0.25), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 }));
       door.position.set(0, 0.95, wd * 0.5 + 0.05);
       const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(ww, wd) * 0.72, 1.5, 4), new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 }));
       roof.position.y = 3.35; roof.rotation.y = Math.PI / 4; roof.scale.set(0.96, 1, 1.05);
-      whGroup.add(body, door, roof); this.farmRoot.add(whGroup);
+      whGroup.add(skirt, body, door, roof); this.farmRoot.add(whGroup);
     }
 
-    // Chuồng gà có hàng rào gỗ nằm ngang phía Bắc sân (ngay dưới Nhà kho)
+    // Chuồng gà có hàng rào gỗ — TỪNG CỘT RÀO & CHUỒNG BÁM ĐÚNG CAO ĐỘ ĐỒI (0 lơ lửng!)
     if (infra.chicken_coop) {
-      const cc = infra.chicken_coop, gy = this.getTerrainHeight(cc.center.x, cc.center.z);
-      const cg = new THREE.Group(); cg.position.set(cc.center.x, gy + 0.45, cc.center.z);
+      const cc = infra.chicken_coop, cx = cc.center.x, cz = cc.center.z;
+      const cg = new THREE.Group();
       const fw = cc.size.width, fd = cc.size.depth;
       const postMat = new THREE.MeshStandardMaterial({ color: 0x7c4a21, roughness: 0.9 });
       const addPost = (px, pz) => {
-        const pm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.35, 0.22), postMat);
-        pm.position.set(px, 0.68, pz); cg.add(pm);
+        const wx = cx + px, wz = cz + pz;
+        const wy = this.getTerrainHeight(wx, wz);
+        const pm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.8, 0.22), postMat);
+        pm.position.set(wx, wy + 0.62, wz); cg.add(pm);
       };
       for (let px = -fw * 0.5; px <= fw * 0.5 + 0.01; px += 1.6) { addPost(px, -fd * 0.5); addPost(px, fd * 0.5); }
       for (let pz = -fd * 0.5 + 1.2; pz < fd * 0.5; pz += 1.2) { addPost(-fw * 0.5, pz); addPost(fw * 0.5, pz); }
-      // Chuồng gà nhỏ tường xanh mái đỏ nằm gọn bên trái rào
+      const coopX = cx - 4.2, coopZ = cz, coopY = this.getTerrainHeight(coopX, coopZ);
+      const coopSkirt = new THREE.Mesh(new THREE.BoxGeometry(3.9, 2.2, 3.3), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.95 }));
+      coopSkirt.position.set(coopX, coopY - 0.9, coopZ);
       const coopBody = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.85, 3.2), new THREE.MeshStandardMaterial({ color: 0x4b7f52, roughness: 0.85 }));
-      coopBody.position.set(-4.2, 0.92, 0);
+      coopBody.position.set(coopX, coopY + 1.0, coopZ);
       const coopRoof = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.35, 3.7), new THREE.MeshStandardMaterial({ color: 0xb93822, roughness: 0.6 }));
-      coopRoof.position.set(-4.2, 2.02, 0);
-      cg.add(coopBody, coopRoof);
+      coopRoof.position.set(coopX, coopY + 2.1, coopZ);
+      cg.add(coopSkirt, coopBody, coopRoof);
       [[2.5, -0.8, 0xffffff], [4.6, 0.9, 0xfde047], [6.4, -0.3, 0xffffff]].forEach(([gx, gz, col]) => {
         const ch = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshStandardMaterial({ color: col }));
-        ch.position.set(gx, 0.32, gz); cg.add(ch);
+        ch.position.set(cx + gx, this.getTerrainHeight(cx + gx, cz + gz) + 0.42, cz + gz); cg.add(ch);
       });
       this.farmRoot.add(cg);
     }
 
-    // Luống vườn rau nằm ngang (giữa chuồng gà và nhà ở)
+    // Luống vườn rau bám sát mặt đất (đế đất sâu, KHÔNG nhô lơ lửng!)
     if (infra.vegetable_bed) {
-      const vb = infra.vegetable_bed, gy = this.getTerrainHeight(vb.center.x, vb.center.z);
-      const vg = new THREE.Group(); vg.position.set(vb.center.x, gy + 0.45, vb.center.z);
-      const soil = new THREE.Mesh(new THREE.BoxGeometry(vb.size.width, 0.42, vb.size.depth), new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.96 }));
-      soil.position.y = 0.21; vg.add(soil);
-      const leafMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.8 });
+      const vb = infra.vegetable_bed, cx = vb.center.x, cz = vb.center.z;
+      const hx = vb.size.width * 0.5, hz = vb.size.depth * 0.5;
+      const bedPoly = [[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]];
+      const vg = new THREE.Group();
+      const soilMesh = new THREE.Mesh(
+        buildSlopedPolygonGeometry(bedPoly, (px, pz) => this.getTerrainHeight(px, pz), 2.5, 0.24),
+        new THREE.MeshStandardMaterial({ color: 0x7c4f2b, roughness: 0.95, side: THREE.DoubleSide })
+      );
+      vg.add(soilMesh);
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.8 });
       const leafGeo = new THREE.BoxGeometry(0.48, 0.36, 0.48);
       for (let cl = 0; cl < 10; cl++) {
         for (let r = 0; r < 4; r++) {
+          const lx = cx - vb.size.width * 0.44 + cl * (vb.size.width * 0.098);
+          const lz = cz - vb.size.depth * 0.34 + r * (vb.size.depth * 0.225);
           const lf = new THREE.Mesh(leafGeo, leafMat);
-          lf.position.set(-vb.size.width * 0.44 + cl * (vb.size.width * 0.098), 0.56, -vb.size.depth * 0.34 + r * (vb.size.depth * 0.225));
+          lf.position.set(lx, this.getTerrainHeight(lx, lz) + 0.42, lz);
           vg.add(lf);
         }
       }
@@ -1727,10 +1740,10 @@ export class Farm3DEngine {
 
       // Bệ đá nền nhà ăn sâu xuống dốc đồi để không bị hở gầm
       const skirt = new THREE.Mesh(
-        new THREE.BoxGeometry(hw + 0.6, 2.2, hd + 0.6),
-        new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.95 })
+        new THREE.BoxGeometry(hw + 0.6, 3.6, hd + 0.6),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.94 })
       );
-      skirt.position.set(0, -1.1, 0);
+      skirt.position.set(0, -1.75, 0);
       hg.add(skirt);
 
       // Nền hiên gạch hồng đào phía trước & góc rửa nước lát gạch xanh bên phải
@@ -1807,33 +1820,42 @@ export class Farm3DEngine {
       this.farmRoot.add(hg);
     }
 
-    // Luống vườn hoa nằm ngang rực rỡ (phía Nam nhà ở)
+    // Luống vườn hoa bám sát mặt đất (KHÔNG nhô lơ lửng!)
     if (infra.flower_bed) {
-      const fb = infra.flower_bed, gy = this.getTerrainHeight(fb.center.x, fb.center.z);
-      const fg = new THREE.Group(); fg.position.set(fb.center.x, gy + 0.45, fb.center.z);
-      const soil = new THREE.Mesh(new THREE.BoxGeometry(fb.size.width, 0.42, fb.size.depth), new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.96 }));
-      soil.position.y = 0.21; fg.add(soil);
+      const fb = infra.flower_bed, cx = fb.center.x, cz = fb.center.z;
+      const hx = fb.size.width * 0.5, hz = fb.size.depth * 0.5;
+      const fPoly = [[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]];
+      const fg = new THREE.Group();
+      const soil = new THREE.Mesh(
+        buildSlopedPolygonGeometry(fPoly, (px, pz) => this.getTerrainHeight(px, pz), 2.5, 0.24),
+        new THREE.MeshStandardMaterial({ color: 0x7c4f2b, roughness: 0.95, side: THREE.DoubleSide })
+      );
+      fg.add(soil);
       const fCols = [0xef4444, 0xfacc15, 0xec4899];
       const fGeo = new THREE.BoxGeometry(0.46, 0.38, 0.46);
       for (let cl = 0; cl < 9; cl++) {
         for (let r = 0; r < 4; r++) {
+          const fx = cx - fb.size.width * 0.42 + cl * (fb.size.width * 0.105);
+          const fz = cz - fb.size.depth * 0.33 + r * (fb.size.depth * 0.22);
           const fl = new THREE.Mesh(fGeo, new THREE.MeshStandardMaterial({ color: fCols[(r + cl) % 3], roughness: 0.65 }));
-          fl.position.set(-fb.size.width * 0.42 + cl * (fb.size.width * 0.105), 0.57, -fb.size.depth * 0.33 + r * (fb.size.depth * 0.22));
+          fl.position.set(fx, this.getTerrainHeight(fx, fz) + 0.42, fz);
           fg.add(fl);
         }
       }
       this.farmRoot.add(fg);
     }
 
-    // WC ngoài nhỏ gắn phía sau góc phải Nhà ở (theo đúng bản vẽ!)
+    // WC ngoài nhỏ gắn phía sau góc phải Nhà ở (có chân móng sâu!)
     if (infra.wc) {
       const wc = infra.wc, gy = this.getTerrainHeight(wc.center.x, wc.center.z);
-      const wg = new THREE.Group(); wg.position.set(wc.center.x, gy + 0.45, wc.center.z);
+      const wg = new THREE.Group(); wg.position.set(wc.center.x, gy + 0.35, wc.center.z);
+      const wSk = new THREE.Mesh(new THREE.BoxGeometry(wc.size.width + 0.2, 2.8, wc.size.depth + 0.2), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.94 }));
+      wSk.position.y = -1.3;
       const b = new THREE.Mesh(new THREE.BoxGeometry(wc.size.width, 2.5, wc.size.depth), new THREE.MeshStandardMaterial({ color: 0xede9e0, roughness: 0.72 }));
       b.position.y = 1.25;
       const rf = new THREE.Mesh(new THREE.BoxGeometry(wc.size.width + 0.35, 0.32, wc.size.depth + 0.35), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 }));
       rf.position.y = 2.65;
-      wg.add(b, rf); this.farmRoot.add(wg);
+      wg.add(wSk, b, rf); this.farmRoot.add(wg);
     }
 
     // Giữ lại Giếng nước có mái che phía trước góc phải sân nhà!
@@ -2417,7 +2439,7 @@ export class Farm3DEngine {
 
   moveWalkCameraSmooth(x, z, yaw = null, pitch = null, label = '') {
     const gy = this.getTerrainHeight(x, z);
-    const targetPos = new THREE.Vector3(x, gy + 1.85, z);
+    const targetPos = new THREE.Vector3(x, gy + 2.6, z);
     const targetYaw = yaw !== null ? this.walkYaw + this.shortestAngleDelta(this.walkYaw, yaw) : this.walkYaw;
     const targetPitch = pitch !== null ? pitch : this.walkPitch;
     this.walkAnim = {
@@ -2779,15 +2801,30 @@ export class Farm3DEngine {
         }
         return;
       }
-      if (this.walkMode && this.walkWaypointMeshes.length) {
-        const wpHits = this.raycaster.intersectObjects(this.walkWaypointMeshes, false);
-        if (wpHits.length > 0) {
-          const wp = wpHits[0].object.userData.wp;
-          if (typeof wp.tourIdx === 'number') this.tourIndex = wp.tourIdx;
-          // Tự động xoay mượt theo hướng nhánh đường mới khi bấm mũi tên (không bị kẹt nhìn vào bờ ao/cây!)
-          this.moveWalkCameraSmooth(wp.x, wp.z, wp.yaw, this.walkPitch, wp.pathName);
-          return;
+      if (this.walkMode) {
+        if (this.walkWaypointMeshes.length) {
+          const wpHits = this.raycaster.intersectObjects(this.walkWaypointMeshes, false);
+          if (wpHits.length > 0) {
+            const wp = wpHits[0].object.userData.wp;
+            if (typeof wp.tourIdx === 'number') this.tourIndex = wp.tourIdx;
+            this.moveWalkCameraSmooth(wp.x, wp.z, wp.yaw, this.walkPitch, wp.pathName);
+            return;
+          }
         }
+        // Kiểu Google Street View: bấm thẳng lên bất kỳ vị trí đường/đồi 3D nào để bước mượt tới đó!
+        const walkTargets = [this.terrainMesh, ...Array.from(this.plotMeshes.values())].filter(Boolean);
+        const gHits = this.raycaster.intersectObjects(walkTargets, false);
+        if (gHits.length > 0) {
+          const p = gHits[0].point;
+          const nx = Math.max(-105, Math.min(100, p.x));
+          const nz = Math.max(-114, Math.min(114, p.z));
+          const dist = Math.hypot(nx - this.walkPos.x, nz - this.walkPos.z);
+          if (dist >= 1.2) {
+            this.moveWalkCameraSmooth(nx, nz, null, this.walkPitch, `Đi tới (${Math.round(nx)}, ${Math.round(nz)})`);
+            return;
+          }
+        }
+        return;
       }
       if (!this.walkMode && this.specialTreeMeshes.length) {
         const stHits = this.raycaster.intersectObjects(this.specialTreeMeshes, false);

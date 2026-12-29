@@ -4,6 +4,19 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.18.2] - 2026-12-29 (`2027_01`)
+### Thu Gọn KPI Mọi Tab, Làm Đẹp Menu Trái, Xóa Sạch Nền Đen Chế Độ Sáng & Cải Tiến Đi Dạo 5D
+- **Thu gọn ô KPI trên tất cả các tab ([styles.css](static/css/styles.css)):** chuyển `#kpi-strip .kpi-card` sang bố cục ngang **`58 px`** (giảm ~40–45 px chiều cao ở `Khu Cà`, `Chi phí`, `Sâu bệnh`, `Danh mục`) và gọn hóa `.hv-kpi-big` trên `Thu Hoạch & Lãi/Lỗ` (`font-size: 18px`, `white-space: nowrap` không rớt ký hiệu `₫`).
+- **Menu trái thanh thoát ([styles.css](static/css/styles.css)):** bỏ viền vàng lệch góc bo tròn trên mục đang chọn; dùng pill xanh dương mượt `#2563eb → #1d4ed8`, nền sidebar `#f8fafc`, rê chuột `#e0ecff`.
+- **Xóa sạch nền đen còn sót ở Chế độ Sáng ([styles.css](static/css/styles.css), [demo_overlay.css](static/css/demo_overlay.css)):**
+  - Chuyển toàn bộ tiêu đề bảng `Thu Hoạch & Lãi/Lỗ` (`--hv-pnl-head-bg`, `--hv-season-head-bg`, `--hv-harvest-head-bg`), modal header và drawer header từ `#1F2937` sang **xanh navy hoàng gia `#1e3a8a → #1e40af`** chữ trắng.
+  - Chuyển `#ov-hike-dock`, `#ov-hike-telemetry`, `#ov-sv-hint`, `#hk-junction-bar`, biểu đồ độ cao `.hk-profile-wrap`, `#ov-slope-card` và la bàn `.hud-compass` sang nền **trắng/xanh sáng** sạch sẽ (giữ nguyên nền trầm ở Chế độ Tối).
+- **Củng cố `Đi dạo 5D` trên mô hình 3D WebGL ([farm3d.js](static/js/farm3d.js), [demo_overlay.js](static/js/demo_overlay.js)):**
+  - Neo từng cột rào & nhà `Chuồng gà`, luống `Vườn rau`, `Vườn hoa` bám sát độ dốc đồi (`buildSlopedPolygonGeometry`) + thêm chân móng đá sâu cho `Nhà ở`, `Nhà kho`, `WC` để xóa sạch mảng đen lơ lửng dưới gầm.
+  - Bổ sung **bấm trực tiếp mặt đường/đồi 3D để đi mượt tới đó**, tự đóng `#ov-tree-card` khi vào `Đi dạo 5D`, nâng `eyeH = 2.6`, `walkPitch = -0.02`, và thêm dải **6 nút `Đi nhanh`** (`Cổng`, `Nhà ở`, `Kho`, `Ao 1 & 2`, `Đường Đông`, `Đỉnh`).
+
+---
+
 ## [v6.18.1] - 2026-12-29 (`2027_01`)
 ### Sửa Lỗi Đi Dạo 5D WebGL 3D & Nâng Cấp Bảng Màu Sắc Nét Theo PC Lâm Đồng
 - **Sửa triệt để chế độ `Đi dạo 5D` trên Google Chrome WebGL ([farm3d.js](static/js/farm3d.js), [demo_overlay.js](static/js/demo_overlay.js)):**
