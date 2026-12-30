@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=6.25.0" />
-  <link rel="stylesheet" href="/static/css/demo_overlay.css?v=6.25.0" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=6.26.0" />
+  <link rel="stylesheet" href="/static/css/demo_overlay.css?v=6.26.0" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -78,7 +78,7 @@
 
       <div class="sidebar-footer">
         <button class="version-pill-btn" id="btn-sidebar-version" title="Xem lịch sử phiên bản & bản sao lưu">
-          <span>🔖 <strong id="sidebar-version-label">v6.25.0</strong></span>
+          <span>🔖 <strong id="sidebar-version-label">v6.26.0</strong></span>
           <span id="sidebar-version-sub" style="font-size:10.5px;opacity:0.8;">Bản mới nhất</span>
         </button>
       </div>
@@ -1446,8 +1446,31 @@
       </div>
       <div class="modal-body">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:rgba(16,185,129,0.08);padding:10px 14px;border-radius:10px;border:1px solid var(--border-subtle);">
-          <div id="rows-modal-totals" style="font-size:13px;font-weight:700;color:var(--text-secondary);"></div>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-add-new-row">➕ Thêm hàng mới</button>
+          <div id="rows-modal-totals" style="font-size:13px;font-weight:600;color:var(--text-secondary);"></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-save-all-rows" style="display:none;background:#16a34a;color:#ffffff;border-color:#15803d;font-weight:600;">💾 Lưu tất cả (0)</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-add-new-row">➕ Thêm hàng mới</button>
+          </div>
+        </div>
+        <!-- Thanh nhập nhanh hàng loạt -->
+        <div id="rows-bulk-bar" style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;background:#eff6ff;padding:8px 12px;border-radius:10px;border:1px solid #bfdbfe;font-size:12.5px;color:#1e3a8a;">
+          <strong style="white-space:nowrap;">⚡ Nhập nhanh:</strong>
+          <select id="rows-bulk-field" class="form-control" style="width:auto;min-width:128px;height:30px;padding:2px 6px;font-size:12.5px;">
+            <option value="coffee_count">☕ Cà phê</option>
+            <option value="pepper_count" selected>🌶️ Tiêu</option>
+            <option value="durian_count">🌳 Sầu riêng</option>
+            <option value="areca_count">🌴 Cau</option>
+            <option value="other_fruit_count">🍊 Khác (Cam/Ổi)</option>
+          </select>
+          <span style="white-space:nowrap;">SL:</span>
+          <input type="number" min="0" id="rows-bulk-qty" class="form-control" value="40" style="width:66px;height:30px;padding:2px 6px;font-size:12.5px;text-align:center;" />
+          <span style="white-space:nowrap;">Từ hàng:</span>
+          <input type="number" min="1" id="rows-bulk-from" class="form-control" value="1" style="width:56px;height:30px;padding:2px 6px;font-size:12.5px;text-align:center;" />
+          <span style="white-space:nowrap;">đến</span>
+          <input type="number" min="1" id="rows-bulk-to" class="form-control" value="19" style="width:56px;height:30px;padding:2px 6px;font-size:12.5px;text-align:center;" />
+          <button type="button" class="btn btn-primary btn-sm" id="btn-rows-bulk-apply" style="height:30px;padding:0 10px;">⚡ Áp dụng</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-rows-bulk-save" style="height:30px;padding:0 10px;background:#065f46;color:#fff;border-color:#065f46;">💾 Áp dụng &amp; Lưu ngay</button>
+          <span style="font-size:11.5px;color:#334155;">(Mẹo: giữ <strong>Shift</strong> khi bấm −/+ để tăng giảm 5 cây)</span>
         </div>
         <div class="data-table-wrap" style="max-height:460px;overflow-y:auto;">
           <table class="data-table">
@@ -2281,6 +2304,25 @@
           <button type="button" class="btn btn-danger" id="btn-ta-delete">🗑️ Xóa cây</button>
         </div>
 
+        <!-- Xác nhận xóa tích hợp ngay trong bảng (KHÔNG bật popup trên đầu trình duyệt) -->
+        <div id="ta-confirm-delete" style="display:none;border:1.5px solid #dc2626;border-radius:10px;padding:10px 12px;background:#fef2f2;color:#7f1d1d;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <span id="ta-confirm-delete-msg" style="font-size:13.5px;font-weight:600;flex:1;">Bạn chắc chắn muốn xóa cây này khỏi bản đồ?</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-danger btn-sm" id="btn-ta-delete-ok">✓ OK, Xóa</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-ta-delete-cancel">Huỷ</button>
+          </div>
+        </div>
+
+        <!-- Khung nhập lý do báo cây chết tích hợp ngay trong bảng -->
+        <div id="ta-confirm-dead" style="display:none;border:1.5px solid #d97706;border-radius:10px;padding:10px 12px;background:#fffbeb;color:#78350f;flex-direction:column;gap:8px;">
+          <div style="font-size:13.5px;font-weight:600;">🍂 Xác nhận báo cây chết</div>
+          <input type="text" id="ta-dead-reason" class="form-control" value="Khô lá / chết gốc" placeholder="Ghi chú lý do chết (có thể bỏ trống)" />
+          <div style="display:flex;gap:6px;justify-content:flex-end;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-ta-dead-cancel">Huỷ</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-ta-dead-ok" style="background:#b45309;border-color:#92400e;">✓ OK, Báo chết</button>
+          </div>
+        </div>
+
         <!-- Khung phụ: Thay bằng cây khác / Trồng cây mới ngay tại chỗ -->
         <div id="ta-subform" style="display:none;border:1.5px solid #2563eb;border-radius:10px;padding:10px;background:#eff6ff;flex-direction:column;gap:8px;">
           <div id="ta-subform-title" style="font-weight:800;font-size:14px;color:#1e3a8a;">🔄 Thay bằng cây khác</div>
@@ -2325,7 +2367,7 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=6.25.0"></script>
-  <script type="module" src="/static/js/demo_overlay.js?v=6.25.0"></script>
+  <script type="module" src="/static/js/app.js?v=6.26.0"></script>
+  <script type="module" src="/static/js/demo_overlay.js?v=6.26.0"></script>
 </body>
 </html>

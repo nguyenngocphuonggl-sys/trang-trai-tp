@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.25.0';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.26.0';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -442,7 +442,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.25.0' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.26.0' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -756,7 +756,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.25.0'}`;
+  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.26.0'}`;
   const pondBadge = document.getElementById('kpi-pond-area-badge');
   if (pondBadge && state.data?.pond_areas) {
     const pa = state.data.pond_areas;
@@ -1050,14 +1050,113 @@ function openRowsEditorModal(plotId) {
 function renderRowsEditorModalContent(plotId) {
   const plot = (state.data?.plots || []).find(p => p.id === plotId);
   if (!plot) return;
+  const rowsArr = plot.plot_rows || [];
   const rt = plot.row_totals || {};
   document.getElementById('rows-modal-title').textContent = `🌿 Quản Lý Hàng Cây — ${plot.name}`;
-  document.getElementById('rows-modal-totals').textContent =
-    `Tổng: ${rt.rows || 0} hàng • ☕ ${fmtNum(rt.coffee)} cà phê • 🌶️ ${fmtNum(rt.pepper)} tiêu • 🌳 ${fmtNum(rt.durian)} sầu riêng • 🌴 ${fmtNum(rt.areca)} cau • 🍊 ${fmtNum(rt.other_fruit)} cam/ổi`;
+  const setTotalsText = (totalsObj) => {
+    document.getElementById('rows-modal-totals').textContent =
+      `Tổng: ${totalsObj.rows || 0} hàng • ☕ ${fmtNum(totalsObj.coffee)} cà phê • 🌶️ ${fmtNum(totalsObj.pepper)} tiêu • 🌳 ${fmtNum(totalsObj.durian)} sầu riêng • 🌴 ${fmtNum(totalsObj.areca)} cau • 🍊 ${fmtNum(totalsObj.other_fruit)} cam/ổi`;
+  };
+  setTotalsText(rt);
 
+  const bulkFrom = document.getElementById('rows-bulk-from');
+  const bulkTo = document.getElementById('rows-bulk-to');
+  if (bulkFrom && bulkTo && rowsArr.length) {
+    const nums = rowsArr.map(r => Number(r.row_number || 1));
+    bulkFrom.value = String(Math.min(...nums));
+    bulkTo.value = String(Math.max(...nums));
+  }
+
+  const dirtyIds = new Set();
   const tbody = document.getElementById('rows-editor-tbody');
-  tbody.innerHTML = (plot.plot_rows || []).map(rw => `
-    <tr data-row-id="${rw.id}">
+  const saveAllBtn = document.getElementById('btn-save-all-rows');
+  const syncDirtyUi = () => {
+    if (saveAllBtn) {
+      saveAllBtn.style.display = dirtyIds.size ? '' : 'none';
+      saveAllBtn.textContent = `💾 Lưu tất cả (${dirtyIds.size} hàng)`;
+    }
+    // Tính tổng tức thì 0 ms ngay trên giao diện không cần đợi máy chủ!
+    const sum = { rows: 0, coffee: 0, pepper: 0, durian: 0, areca: 0, other_fruit: 0 };
+    tbody.querySelectorAll('tr[data-row-id]').forEach(tr => {
+      const id = tr.dataset.rowId;
+      const v = (f) => Number(tr.querySelector(`input[data-row-id="${id}"][data-field="${f}"]`)?.value || 0);
+      sum.rows++;
+      sum.coffee += v('coffee_count');
+      sum.pepper += v('pepper_count');
+      sum.durian += v('durian_count');
+      sum.areca += v('areca_count');
+      sum.other_fruit += v('other_fruit_count');
+    });
+    setTotalsText(sum);
+  };
+  const markDirty = (rowId) => {
+    dirtyIds.add(Number(rowId));
+    tbody.querySelector(`tr[data-row-id="${rowId}"]`)?.classList.add('row-dirty');
+    syncDirtyUi();
+  };
+  const collectRowPayload = (rowId) => {
+    const g = (f) => Math.max(0, Number(tbody.querySelector(`input[data-row-id="${rowId}"][data-field="${f}"]`)?.value || 0));
+    return {
+      id: Number(rowId),
+      coffee_count: g('coffee_count'), pepper_count: g('pepper_count'), durian_count: g('durian_count'),
+      areca_count: g('areca_count'), other_fruit_count: g('other_fruit_count'),
+      note: tbody.querySelector(`input[data-row-note="${rowId}"]`)?.value || '',
+    };
+  };
+  const saveAllDirty = async (idsToSave = null) => {
+    const ids = idsToSave || Array.from(dirtyIds);
+    if (!ids.length) return showToast('Chưa có thay đổi nào cần lưu.');
+    const payloadRows = ids.map(id => collectRowPayload(id));
+    try {
+      if (saveAllBtn) { saveAllBtn.disabled = true; saveAllBtn.textContent = 'Đang lưu...'; }
+      const res = await apiCall(`/api/plots/${encodeURIComponent(plotId)}/rows/bulk`, 'PUT', { rows: payloadRows });
+      ids.forEach(id => {
+        dirtyIds.delete(id);
+        tbody.querySelector(`tr[data-row-id="${id}"]`)?.classList.remove('row-dirty');
+      });
+      syncDirtyUi();
+      showToast(res.message || `Đã lưu nhanh ${payloadRows.length} hàng cây!`);
+      await loadBootstrapData();
+    } catch (err) {
+      showToast(err.message || 'Không lưu được hàng cây!', true);
+    } finally {
+      if (saveAllBtn) saveAllBtn.disabled = false;
+    }
+  };
+  if (saveAllBtn) {
+    saveAllBtn.onclick = () => saveAllDirty();
+  }
+
+  const applyBulk = async (saveNow = false) => {
+    const field = document.getElementById('rows-bulk-field')?.value || 'pepper_count';
+    const qty = Math.max(0, Number(document.getElementById('rows-bulk-qty')?.value || 0));
+    const fromN = Math.max(1, Number(document.getElementById('rows-bulk-from')?.value || 1));
+    const toN = Math.max(fromN, Number(document.getElementById('rows-bulk-to')?.value || 999));
+    const matchedIds = [];
+    tbody.querySelectorAll('tr[data-row-id]').forEach(tr => {
+      const rn = Number(tr.dataset.rowNumber || 0);
+      if (rn < fromN || rn > toN) return;
+      const rid = Number(tr.dataset.rowId);
+      const inp = tr.querySelector(`input[data-row-id="${rid}"][data-field="${field}"]`);
+      if (inp) {
+        inp.value = String(qty);
+        dirtyIds.add(rid);
+        tr.classList.add('row-dirty');
+        matchedIds.push(rid);
+      }
+    });
+    if (!matchedIds.length) return showToast(`Không có hàng nào trong khoảng ${fromN}–${toN}!`, true);
+    syncDirtyUi();
+    if (saveNow) await saveAllDirty(matchedIds);
+    else showToast(`Đã điền ${qty} cho ${matchedIds.length} hàng — bấm "Lưu tất cả" để ghi nhận!`);
+  };
+  const bApply = document.getElementById('btn-rows-bulk-apply');
+  const bSave = document.getElementById('btn-rows-bulk-save');
+  if (bApply) bApply.onclick = () => applyBulk(false);
+  if (bSave) bSave.onclick = () => applyBulk(true);
+
+  tbody.innerHTML = rowsArr.map(rw => `
+    <tr data-row-id="${rw.id}" data-row-number="${rw.row_number}">
       <td style="white-space:nowrap;"><strong>${escapeHtml(rw.row_label)}</strong></td>
       <td>${makeQtyControl('coffee_count', rw.coffee_count, rw.id)}</td>
       <td>${makeQtyControl('pepper_count', rw.pepper_count, rw.id)}</td>
@@ -1065,21 +1164,42 @@ function renderRowsEditorModalContent(plotId) {
       <td>${makeQtyControl('areca_count', rw.areca_count, rw.id)}</td>
       <td>${makeQtyControl('other_fruit_count', rw.other_fruit_count, rw.id)}</td>
       <td><input type="text" class="form-control" data-row-note="${rw.id}" value="${(rw.note || '').replace(/"/g, '&quot;')}" style="padding:3px 6px;font-size:12px;min-width:120px;" /></td>
-      <td style="white-space:nowrap;">
-        <button class="btn btn-secondary btn-sm" data-walk-row="${rw.row_number}" title="Đi tới hàng này trên bản đồ 5D">🚶</button>
-        <button class="btn btn-primary btn-sm" data-save-row="${rw.id}">💾</button>
-        <button class="btn btn-danger btn-sm" data-del-row="${rw.id}">✕</button>
+      <td style="white-space:nowrap;" data-row-actions="${rw.id}">
+        <span class="row-act-main">
+          <button class="btn btn-secondary btn-sm" data-walk-row="${rw.row_number}" title="Đi tới hàng này trên bản đồ 5D">🚶</button>
+          <button class="btn btn-primary btn-sm" data-save-row="${rw.id}" title="Lưu hàng này">💾</button>
+          <button class="btn btn-danger btn-sm" data-del-row="${rw.id}" title="Xóa hàng này">✕</button>
+        </span>
+        <span class="row-act-confirm" style="display:none;gap:4px;align-items:center;">
+          <button class="btn btn-danger btn-sm" data-del-ok="${rw.id}" style="padding:2px 7px;font-size:11.5px;">OK</button>
+          <button class="btn btn-secondary btn-sm" data-del-cancel="${rw.id}" style="padding:2px 7px;font-size:11.5px;">Huỷ</button>
+        </span>
       </td>
     </tr>
   `).join('');
+  syncDirtyUi();
 
+  // Bấm −/+ cập nhật tức thì 0 ms (không giật/chậm mạng); giữ Shift để tăng/giảm 5 cây!
   tbody.querySelectorAll('[data-step-btn]').forEach(btn => {
-    btn.addEventListener('click', async () => {
+    btn.addEventListener('click', (e) => {
       const rowId = Number(btn.dataset.rowId);
       const input = tbody.querySelector(`input[data-row-id="${rowId}"][data-field="${btn.dataset.field}"]`);
       if (input) {
-        input.value = String(Math.max(0, Number(input.value || 0) + Number(btn.dataset.delta)));
-        await saveRowChanges(rowId, tbody);
+        const mult = e.shiftKey ? 5 : 1;
+        input.value = String(Math.max(0, Number(input.value || 0) + Number(btn.dataset.delta) * mult));
+        markDirty(rowId);
+      }
+    });
+  });
+  tbody.querySelectorAll('input.row-qty-input, input[data-row-note]').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const rid = Number(inp.dataset.rowId || inp.dataset.rowNote);
+      if (rid) markDirty(rid);
+    });
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        saveAllDirty();
       }
     });
   });
@@ -1093,10 +1213,22 @@ function renderRowsEditorModalContent(plotId) {
     syncNav5dRowOptions(plotId, rowNo);
     setTimeout(() => state.farm3d?.goToTreeRow(plotId, rowNo), 80);
   }));
-  tbody.querySelectorAll('[data-save-row]').forEach(btn => btn.addEventListener('click', () => saveRowChanges(Number(btn.dataset.saveRow), tbody)));
-  tbody.querySelectorAll('[data-del-row]').forEach(btn => btn.addEventListener('click', async () => {
-    if (!confirm('Chuyển hàng cây này vào Thùng rác? Tổng số cây của khu sẽ tự động tính lại.')) return;
-    const res = await apiCall(`/api/rows/${btn.dataset.delRow}`, 'DELETE');
+  tbody.querySelectorAll('[data-save-row]').forEach(btn => btn.addEventListener('click', () => saveAllDirty([Number(btn.dataset.saveRow)])));
+  // Xác nhận xóa hàng ngay TẠI DÒNG (KHÔNG tạo popup trên đầu trình duyệt!)
+  tbody.querySelectorAll('[data-del-row]').forEach(btn => btn.addEventListener('click', () => {
+    const cell = tbody.querySelector(`[data-row-actions="${btn.dataset.delRow}"]`);
+    if (!cell) return;
+    cell.querySelector('.row-act-main').style.display = 'none';
+    cell.querySelector('.row-act-confirm').style.display = 'inline-flex';
+  }));
+  tbody.querySelectorAll('[data-del-cancel]').forEach(btn => btn.addEventListener('click', () => {
+    const cell = tbody.querySelector(`[data-row-actions="${btn.dataset.delCancel}"]`);
+    if (!cell) return;
+    cell.querySelector('.row-act-confirm').style.display = 'none';
+    cell.querySelector('.row-act-main').style.display = '';
+  }));
+  tbody.querySelectorAll('[data-del-ok]').forEach(btn => btn.addEventListener('click', async () => {
+    const res = await apiCall(`/api/rows/${btn.dataset.delOk}`, 'DELETE');
     showToast(res.message);
     await loadBootstrapData();
   }));
@@ -3368,6 +3500,10 @@ function openTreeActionModal(tree) {
   state.taSubMode = null;
   const sub = document.getElementById('ta-subform');
   if (sub) sub.style.display = 'none';
+  const cfDel = document.getElementById('ta-confirm-delete');
+  if (cfDel) cfDel.style.display = 'none';
+  const cfDead = document.getElementById('ta-confirm-dead');
+  if (cfDead) cfDead.style.display = 'none';
   const titleEl = document.getElementById('tree-action-title');
   const infoEl = document.getElementById('tree-action-info');
   const isDead = tree.status === 'DEAD';
@@ -3455,10 +3591,19 @@ function bindTreeActionHandlers() {
     setPinModeUi(true);
     showToast(`↔️ Bấm vị trí mới trên bản đồ để di chuyển "${tr.name}"!`);
   });
-  document.getElementById('btn-ta-dead')?.addEventListener('click', async () => {
+  document.getElementById('btn-ta-dead')?.addEventListener('click', () => {
     const tr = state.selectedTreeAction; if (!tr) return;
-    const reason = prompt(`Ghi chú lý do chết cho "${tr.name}" (có thể bỏ trống):`, 'Khô lá / chết gốc');
-    if (reason === null) return;
+    const sub = document.getElementById('ta-subform'); if (sub) sub.style.display = 'none';
+    const cfDel = document.getElementById('ta-confirm-delete'); if (cfDel) cfDel.style.display = 'none';
+    const cfDead = document.getElementById('ta-confirm-dead');
+    if (cfDead) cfDead.style.display = 'flex';
+  });
+  document.getElementById('btn-ta-dead-cancel')?.addEventListener('click', () => {
+    const cfDead = document.getElementById('ta-confirm-dead'); if (cfDead) cfDead.style.display = 'none';
+  });
+  document.getElementById('btn-ta-dead-ok')?.addEventListener('click', async () => {
+    const tr = state.selectedTreeAction; if (!tr) return;
+    const reason = (document.getElementById('ta-dead-reason')?.value || '').trim();
     try {
       const res = await apiCall('/api/tree-overrides', 'PUT', { key: tr.key, status: 'DEAD', note: reason || 'Cây chết' });
       closeModal('modal-tree-action');
@@ -3531,9 +3676,20 @@ function bindTreeActionHandlers() {
     closeModal('modal-tree-action');
     openPinTreeModal(null, tr.rawTree);
   });
-  document.getElementById('btn-ta-delete')?.addEventListener('click', async () => {
+  document.getElementById('btn-ta-delete')?.addEventListener('click', () => {
     const tr = state.selectedTreeAction; if (!tr) return;
-    if (!confirm(`Bạn có chắc muốn xóa "${tr.name}" khỏi bản đồ?`)) return;
+    const sub = document.getElementById('ta-subform'); if (sub) sub.style.display = 'none';
+    const cfDead = document.getElementById('ta-confirm-dead'); if (cfDead) cfDead.style.display = 'none';
+    const cfDel = document.getElementById('ta-confirm-delete');
+    const msg = document.getElementById('ta-confirm-delete-msg');
+    if (msg) msg.textContent = `Bạn chắc chắn muốn xóa "${tr.name}" khỏi bản đồ?`;
+    if (cfDel) cfDel.style.display = 'flex';
+  });
+  document.getElementById('btn-ta-delete-cancel')?.addEventListener('click', () => {
+    const cfDel = document.getElementById('ta-confirm-delete'); if (cfDel) cfDel.style.display = 'none';
+  });
+  document.getElementById('btn-ta-delete-ok')?.addEventListener('click', async () => {
+    const tr = state.selectedTreeAction; if (!tr) return;
     try {
       if (tr.kind === 'CUSTOM' && tr.customId) {
         const res = await apiCall(`/api/custom-trees/${encodeURIComponent(tr.customId)}`, 'DELETE');

@@ -77,7 +77,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
-APP_VERSION = "6.25.0"
+APP_VERSION = "6.26.0"
 logger = logging.getLogger("tp_farm")
 if not logger.handlers:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -604,7 +604,7 @@ async def pin_auth_middleware(request: Request, call_next):
     if is_https_request(request):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") != "6.25.0":
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") != "6.26.0":
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -2380,6 +2380,56 @@ def api_add_plot_row(plot_id: str, payload: PlotRowCreateOrUpdate):
         )
         recalc_plot_counts_from_rows(conn, plot_id)
     return {"status": "ok", "id": cur.lastrowid, "message": f"Đã thêm {row_label} và cập nhật tổng số cây."}
+
+
+class PlotRowBulkItem(BaseModel):
+    id: int
+    coffee_count: int = Field(default=0, ge=0)
+    pepper_count: int = Field(default=0, ge=0)
+    durian_count: int = Field(default=0, ge=0)
+    areca_count: int = Field(default=0, ge=0)
+    other_fruit_count: int = Field(default=0, ge=0)
+    note: Optional[str] = None
+
+
+class PlotRowBulkUpdate(BaseModel):
+    rows: List[PlotRowBulkItem] = Field(default_factory=list)
+
+
+@app.put("/api/plots/{plot_id}/rows/bulk")
+def api_bulk_update_plot_rows(plot_id: str, payload: PlotRowBulkUpdate, request: Request):
+    if not payload.rows:
+        raise HTTPException(status_code=400, detail="Không có hàng nào cần lưu.")
+    now_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:23]
+    updated = 0
+    with get_db() as conn:
+        for item in payload.rows:
+            cur = conn.execute(
+                """
+                UPDATE plot_rows
+                SET coffee_count = ?, pepper_count = ?, durian_count = ?,
+                    areca_count = ?, other_fruit_count = ?,
+                    note = COALESCE(?, note), updated_at = ?
+                WHERE id = ? AND plot_id = ? AND deleted_at IS NULL
+                """,
+                (
+                    item.coffee_count, item.pepper_count, item.durian_count,
+                    item.areca_count, item.other_fruit_count,
+                    item.note, now_ts, item.id, plot_id,
+                ),
+            )
+            if cur.rowcount:
+                updated += cur.rowcount
+        recalc_plot_counts_from_rows(conn, plot_id)
+    role, ai_ro = resolve_request_role(request)
+    log_audit_event(
+        role or "ADMIN",
+        "AI (chỉ đọc)" if ai_ro else ROLE_LABELS.get(role or "ADMIN", "ADMIN"),
+        "PUT", f"/api/plots/{plot_id}/rows/bulk", 200, get_client_ip(request),
+        f"Lưu nhanh {updated} hàng cây của {plot_id}",
+    )
+    request.state.audit_logged = True
+    return {"status": "ok", "updated": updated, "message": f"Đã lưu nhanh {updated} hàng cây trong 1 lần!"}
 
 
 @app.put("/api/rows/{row_id}")

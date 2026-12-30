@@ -1256,8 +1256,15 @@ html[data-theme="light"] #modal-rows .form-control {
 }
 html[data-theme="light"] #modal-rows .modal-header p,
 html[data-theme="light"] #modal-rows .modal-header small,
-html[data-theme="light"] #modal-rows .modal-header span {
-  color: rgba(255, 255, 255, 0.92) !important;
+html[data-theme="light"] #modal-rows .modal-header span,
+html[data-theme="light"] #modal-rows #rows-modal-subtitle {
+  color: rgba(255, 255, 255, 0.94) !important;
+}
+html[data-theme="light"] #modal-rows tr.row-dirty td {
+  background: #fef9c3 !important;
+}
+tr.row-dirty td {
+  background: rgba(234, 179, 8, 0.14) !important;
 }
 html[data-theme="light"] #modal-rows .modal-header .drawer-close {
   background: rgba(255, 255, 255, 0.2) !important;

@@ -4,6 +4,20 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.26.0] - 2026-12-30 (`2027_01`)
+### Xác Nhận Xóa / Báo Cây Chết Ngay Trong Bảng Thông Tin & Nhập Nhanh Hàng Loạt Siêu Tốc
+- **Xác nhận inline thay thế hoàn toàn popup `confirm()` / `prompt()` ở đầu trình duyệt ([index.html](static/index.html), [app.js](static/js/app.js)):**
+  - Trong `#modal-tree-action`: bấm **`🗑️ Xóa cây`** mở khung xác nhận **`#ta-confirm-delete`** (`✓ OK, Xóa` / `Huỷ`) ngay bên trong modal; bấm **`🍂 Báo cây chết`** mở khung **`#ta-confirm-dead`** (ô nhập lý do `#ta-dead-reason` + `✓ OK, Báo chết` / `Huỷ`) ngay bên trong modal — không còn hộp thoại trình duyệt ở đầu trang.
+  - Trong `#modal-rows`: bấm nút **`✕`** xóa hàng đổi trực tiếp cụm thao tác của dòng sang **`[OK]` / `[Huỷ]`** ngay trong ô thao tác (`span.row-act-confirm`), không dùng `confirm()`.
+- **Nhập nhanh hàng loạt & lưu siêu tốc trong `Quản Lý Hàng Cây` ([app.py](app.py), [index.html](static/index.html), [styles.css](static/css/styles.css), [app.js](static/js/app.js)):**
+  - Thêm API **`PUT /api/plots/{plot_id}/rows/bulk`** cập nhật nhiều hàng cây trong **1 transaction nguyên tử**, tự tính lại tổng số cây của khu và ghi 1 bản `audit_log`.
+  - Bổ sung thanh **`#rows-bulk-bar`** (`⚡ Nhập nhanh:` chọn loài cây, số lượng, `Từ hàng … đến …`, **`⚡ Áp dụng`**, **`💾 Áp dụng & Lưu ngay`**) và nút **`#btn-save-all-rows`** (`💾 Lưu tất cả (N hàng)`).
+  - Nút `−`/`+` cập nhật tức thì **`0 ms`** ở phía giao diện (không gọi mạng từng cú bấm), hỗ trợ **`Shift + bấm`** để tăng/giảm `±5`, phím **`Enter`** để lưu, đánh dấu vàng `tr.row-dirty` cho hàng đang sửa và cập nhật tổng số cây theo thời gian thực.
+  - Sửa `#modal-rows #rows-modal-subtitle` sáng rõ chữ trắng trên nền xanh dương (`color: rgba(255,255,255,0.94) !important`).
+- Tăng phiên bản **`v6.26.0`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.26.0`, cache-bust `?v=6.26.0`).
+
+---
+
 ## [v6.25.0] - 2026-12-30 (`2027_01`)
 ### Chỉnh Sửa Ống Chính Linh Hoạt Toàn Diện (8 Công Cụ + Chọn Từ Danh Sách) & Định Tuyến Gọn Cụm Hàng Tiêu / Sầu Riêng / Ăn Trái
 - **Sửa lỗi ống chính tràn zigzag qua các nhánh rẽ phụ của vườn ([demo_overlay.js](static/js/demo_overlay.js)):**
