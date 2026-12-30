@@ -226,6 +226,7 @@ export class Farm3DEngine {
     this.onJunctionChange = callbacks.onJunctionChange || (() => {});
     this.onPinMapClick = callbacks.onPinMapClick || (() => {});
     this.onPinTreeClick = callbacks.onPinTreeClick || (() => {});
+    this.onPepperClick = callbacks.onPepperClick || (() => {});
     this.pinMode = false;
     this.terrainMesh = null;
     this.specialTreeMeshes = [];
@@ -500,6 +501,22 @@ export class Farm3DEngine {
       return;
     }
 
+    const pepperPoles = Array.from(this.plotPepperPoints.values()).flat();
+    for (const pp of pepperPoles) {
+      const gy = this.getTerrainHeight(pp.x, pp.z) + 0.28;
+      const pBase = this.projectFallbackPoint(pp.x, gy, pp.z, w, h);
+      const pTop = this.projectFallbackPoint(pp.x, gy + 4.4, pp.z, w, h);
+      const dx = pTop.x - pBase.x;
+      const dy = pTop.y - pBase.y;
+      const l2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((mx - pBase.x) * dx + (my - pBase.y) * dy) / l2));
+      const d = Math.hypot(mx - (pBase.x + t * dx), my - (pBase.y + t * dy));
+      if (d <= 15) {
+        this.onPepperClick(pp);
+        return;
+      }
+    }
+
     const plots = this.rawFarmData.plots || [];
     for (const plot of plots) {
       const projPoly = (plot.polygon_xz || []).map(([px, pz]) => {
@@ -733,13 +750,19 @@ export class Farm3DEngine {
             : [sx + (ex - sx) * f + off, sz + (ez - sz) * f];
         }
 
+        const overrides = this.rawFarmData?.pepper_pole_positions || {};
+        const ovKey = `${plot.id}:${rowNum}:${k}`;
+        const ovPos = overrides[ovKey];
+        const hasOv = !!(ovPos && Number.isFinite(Number(ovPos.x)) && Number.isFinite(Number(ovPos.z)));
         placed.push({
-          x: chosen[0],
-          z: chosen[1],
+          x: hasOv ? Number(ovPos.x) : chosen[0],
+          z: hasOv ? Number(ovPos.z) : chosen[1],
           plotId: plot.id,
           plotCode: plot.code || plot.id,
           plotName: plot.name || plot.code || plot.id,
           rowNumber: rowNum,
+          slotIndex: k,
+          isMoved: hasOv,
           pepperCount: count,
           intercrop: true,
         });
@@ -1489,7 +1512,18 @@ export class Farm3DEngine {
 
         const hitMesh = new THREE.Mesh(hitGeo, hitMat);
         hitMesh.position.y = 2.6;
-        hitMesh.userData = { type: 'PLOT_PEPPER', plotId: pp.plotId, rowNumber: pp.rowNumber };
+        hitMesh.userData = {
+          type: 'PLOT_PEPPER',
+          plotId: pp.plotId,
+          plotCode: pp.plotCode,
+          plotName: pp.plotName,
+          rowNumber: pp.rowNumber,
+          slotIndex: pp.slotIndex ?? 0,
+          x: pp.x,
+          z: pp.z,
+          isMoved: !!pp.isMoved,
+          pepperCount: pp.pepperCount || 1,
+        };
         g.add(hitMesh);
         this.pepperTreeMeshes.push(hitMesh);
 
@@ -2966,7 +3000,7 @@ export class Farm3DEngine {
       if (!this.walkMode && this.pepperTreeMeshes.length) {
         const ppHits = this.raycaster.intersectObjects(this.pepperTreeMeshes, false);
         if (ppHits.length > 0) {
-          this.selectPlot(ppHits[0].object.userData.plotId, true);
+          this.onPepperClick(ppHits[0].object.userData);
           return;
         }
       }

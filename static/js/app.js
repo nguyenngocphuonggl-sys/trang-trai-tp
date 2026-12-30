@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.21.1';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.22.0';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -442,7 +442,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.21.1' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.22.0' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -756,7 +756,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.21.1'}`;
+  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.22.0'}`;
   const pondBadge = document.getElementById('kpi-pond-area-badge');
   if (pondBadge && state.data?.pond_areas) {
     const pa = state.data.pond_areas;
@@ -3357,7 +3357,81 @@ function openPinTreeModal(pt = null, existingTree = null) {
   openModal('modal-pin-tree');
 }
 
+function openPepperPoleModal(pp) {
+  if (!pp) return;
+  state.selectedPepper = pp;
+  const info = document.getElementById('pepper-pole-info');
+  const btnReset = document.getElementById('btn-pepper-reset');
+  const elM = Math.round(684 + (state.farm3d?.getTerrainHeight(pp.x, pp.z) || 0));
+  if (info) {
+    info.innerHTML = `
+      <div><strong>Khu:</strong> ${escapeHtml(pp.plotName || pp.plotCode || pp.plotId)}</div>
+      <div><strong>Hàng:</strong> Hàng ${pp.rowNumber} (hiện có ${pp.pepperCount || 1} trụ tiêu)</div>
+      <div><strong>Trụ số:</strong> #${(pp.slotIndex ?? 0) + 1} ${pp.isMoved ? '<span style="color:#1d4ed8;font-weight:700;">(đã di chuyển)</span>' : '<span style="color:#065f46;font-weight:700;">(xen canh giữa 2 hàng)</span>'}</div>
+      <div><strong>Vị trí:</strong> X: ${Number(pp.x).toFixed(1)} • Z: ${Number(pp.z).toFixed(1)} • ${elM} m</div>
+    `;
+  }
+  if (btnReset) btnReset.style.display = pp.isMoved ? '' : 'none';
+  openModal('modal-pepper-pole');
+}
+
+function bindSidebarCollapse() {
+  const KEY = 'tp_sidebar_collapsed';
+  const apply = (collapsed) => {
+    document.body.classList.toggle('sidebar-collapsed', !!collapsed);
+    try { localStorage.setItem(KEY, collapsed ? '1' : '0'); } catch {}
+    window.dispatchEvent(new Event('resize'));
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 240);
+  };
+  try {
+    if (localStorage.getItem(KEY) === '1' && window.innerWidth > 900) {
+      document.body.classList.add('sidebar-collapsed');
+    }
+  } catch {}
+  document.getElementById('btn-sidebar-collapse')?.addEventListener('click', () => apply(true));
+  document.getElementById('btn-sidebar-expand')?.addEventListener('click', () => apply(false));
+}
+
 function bindUiEvents() {
+  bindSidebarCollapse();
+  document.getElementById('btn-pepper-move')?.addEventListener('click', () => {
+    const pp = state.selectedPepper;
+    if (!pp) return;
+    state.movingPepper = { ...pp };
+    closeModal('modal-pepper-pole');
+    setPinModeUi(true);
+    showToast(`↔️ Bấm vị trí mới trên bản đồ để di chuyển trụ tiêu Hàng ${pp.rowNumber}!`);
+  });
+  document.getElementById('btn-pepper-reset')?.addEventListener('click', async () => {
+    const pp = state.selectedPepper;
+    if (!pp) return;
+    try {
+      const key = `${pp.plotId}:${pp.rowNumber}:${pp.slotIndex ?? 0}`;
+      const res = await apiCall(`/api/pepper-positions/${encodeURIComponent(key)}`, 'DELETE');
+      closeModal('modal-pepper-pole');
+      showToast(res.message);
+      await loadBootstrapData();
+    } catch (err) {
+      showToast(err.message || 'Không đặt lại được vị trí trụ tiêu!', true);
+    }
+  });
+  document.getElementById('btn-pepper-delete')?.addEventListener('click', async () => {
+    const pp = state.selectedPepper;
+    if (!pp) return;
+    if (!confirm(`Bạn có chắc muốn xóa 1 trụ tiêu tại ${pp.plotName || pp.plotId} (Hàng ${pp.rowNumber})?`)) return;
+    try {
+      const res = await apiCall('/api/pepper-poles/delete', 'POST', {
+        plot_id: pp.plotId,
+        row_number: pp.rowNumber,
+        slot_index: pp.slotIndex ?? 0,
+      });
+      closeModal('modal-pepper-pole');
+      showToast(res.message);
+      await loadBootstrapData();
+    } catch (err) {
+      showToast(err.message || 'Không xóa được trụ tiêu!', true);
+    }
+  });
   document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
   document.querySelectorAll('[data-cost-subtab]').forEach(b => b.addEventListener('click', () => switchCostSubTab(b.dataset.costSubtab)));
   document.querySelectorAll('[data-open-picker]').forEach(btn => btn.addEventListener('click', () => openDatePicker(btn.dataset.openPicker)));
@@ -4385,6 +4459,25 @@ document.addEventListener('DOMContentLoaded', async () => {
       onSelectPlot: (p) => renderPlotInspectorDrawer(p),
       onPinMapClick: async (pt) => {
         setPinModeUi(false);
+        if (state.movingPepper) {
+          const mp = state.movingPepper;
+          state.movingPepper = null;
+          try {
+            const res = await apiCall('/api/pepper-positions', 'PUT', {
+              plot_id: mp.plotId,
+              row_number: mp.rowNumber,
+              slot_index: mp.slotIndex ?? 0,
+              x: pt.x,
+              z: pt.z,
+            });
+            showToast(res.message);
+            await loadBootstrapData();
+            state.farm3d?.focusPoint3D(pt.x, pt.z);
+          } catch (err) {
+            showToast(err.message || 'Không di chuyển được trụ tiêu!', true);
+          }
+          return;
+        }
         if (state.movingTree) {
           const mt = state.movingTree;
           state.movingTree = null;
@@ -4405,6 +4498,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       onPinTreeClick: (tree) => {
         if (!tree) return;
         openPinTreeModal(null, tree);
+      },
+      onPepperClick: (pp) => {
+        if (!pp) return;
+        openPepperPoleModal(pp);
       },
       onWalkMeta: (txt) => {
         const el = document.getElementById('walk-5d-meta');

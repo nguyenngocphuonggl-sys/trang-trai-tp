@@ -4,6 +4,22 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.22.0] - 2026-12-30 (`2027_01`)
+### Sửa Nút Hoàn Tác Ống Nước / Giếng, Nút Mũi Tên Ẩn Thanh Menu Trái & Bấm Trụ Tiêu Để Di Chuyển / Xóa
+- **Sửa nút `Hoàn tác` khi vẽ ống chính / ống nhánh & nối từ Giếng nước ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Bổ sung hàm **`syncUndoBtn()`** tự mở khóa **`#irr-undo`** ngay khi có điểm nháp (`ov.draftPipe.pts.length > 0`) hoặc có thao tác trong `ov.undoStack`.
+  - Bấm **`Hoàn tác`** (hoặc `Ctrl + Z`) khi đang vẽ sẽ gỡ từng điểm chấm cuối cùng của đường ống kèm cập nhật số điểm trực tiếp trên `#irr-pipe-hint-txt`; nếu không ở chế độ vẽ sẽ hoàn tác thao tác gần nhất (kể cả **`⚡ Tự ghim ống chính từ Giếng nước`**).
+- **Thêm nút mũi tên ẩn / hiện thanh menu trái ([index.html](static/index.html), [styles.css](static/css/styles.css), [app.js](static/js/app.js)):**
+  - Nút **`‹`** (`#btn-sidebar-collapse`) ở đầu thanh menu trái và nút **`›`** (`#btn-sidebar-expand`) trên thanh tiêu đề trên cùng khi thu gọn — mở rộng bản đồ & bảng lên toàn màn hình **`1440 px`**, tự lưu trạng thái vào `localStorage` và tự động gọi `resize` cho khung 3D/2.5D & Chart.js.
+  - Tăng độ ưu tiên CSS (`#app-sidebar` `display: none !important`) để ghi đè `html[data-theme="light"] .sidebar`.
+- **Bấm trực tiếp trụ tiêu trên bản đồ để Di chuyển / Về mặc định / Xóa ([app.py](app.py), [farm3d.js](static/js/farm3d.js), [index.html](static/index.html), [app.js](static/js/app.js)):**
+  - Lưu tọa độ trụ tiêu đã di chuyển trong bảng `meta` (`pepper_pole_positions`, tự động đi kèm `/api/bootstrap` và bản snapshot sao lưu) với 3 API mới: **`PUT /api/pepper-positions`**, **`DELETE /api/pepper-positions/{pos_key}`**, **`POST /api/pepper-poles/delete`** (xóa 1 trụ tiêu, giảm `plot_rows.pepper_count`, đồng bộ lại tổng lô & dịch lại khóa vị trí các trụ phía sau trong cùng hàng).
+  - Thêm hộp thoại **`#modal-pepper-pole`** (`🌶️ Quản lý trụ tiêu`) mở khi bấm trực tiếp lên trụ tiêu ở cả **3D WebGL** và **2.5D Fallback** với 3 nút: **`↔️ Di chuyển trên bản đồ`**, **`🔄 Về vị trí mặc định`** (khi đã dời), và **`🗑️ Xóa trụ tiêu này`**.
+- **Sửa lỗi phát hiện qua QA:** gỡ bỏ đoạn bắt click trụ tiêu (`mx`/`my`) bị chèn nhầm vào `renderFallback25D()` tại `farm3d.js:3119`, khôi phục 0 lỗi JS.
+- Tăng phiên bản **`v6.22.0`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.22.0`, cache-bust `?v=6.22.0`).
+
+---
+
 ## [v6.21.1] - 2026-12-30 (`2027_01`)
 ### Sửa Chồng Lấn Thanh HUD, Chọn Nguồn Nước Ao 1 / Ao 2 / Giếng, Sửa Ghim Ống Nhánh / Béc Tưới & Sửa Chính Tả `Cây cà phê`
 - **Hết chồng lấn thanh công cụ HUD ([demo_overlay.css](static/css/demo_overlay.css)):**

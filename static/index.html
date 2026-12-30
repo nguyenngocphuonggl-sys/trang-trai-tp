@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=6.21.1" />
-  <link rel="stylesheet" href="/static/css/demo_overlay.css?v=6.21.1" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=6.22.0" />
+  <link rel="stylesheet" href="/static/css/demo_overlay.css?v=6.22.0" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -33,6 +33,7 @@
               <div class="brand-sub">Quản Lý Trang Trại 3D • Vụ 2027</div>
             </div>
           </div>
+          <button type="button" class="sidebar-collapse-btn" id="btn-sidebar-collapse" aria-label="Ẩn thanh menu trái" title="Ẩn thanh menu trái">‹</button>
           <button type="button" class="sidebar-close-btn" id="btn-sidebar-close" aria-label="Đóng menu">✕</button>
         </div>
         <div class="gps-pill" title="Tọa độ đo đạc thực địa từ bản đồ GPS">
@@ -77,7 +78,7 @@
 
       <div class="sidebar-footer">
         <button class="version-pill-btn" id="btn-sidebar-version" title="Xem lịch sử phiên bản & bản sao lưu">
-          <span>🔖 <strong id="sidebar-version-label">v6.21.1</strong></span>
+          <span>🔖 <strong id="sidebar-version-label">v6.22.0</strong></span>
           <span id="sidebar-version-sub" style="font-size:10.5px;opacity:0.8;">Bản mới nhất</span>
         </button>
       </div>
@@ -89,6 +90,7 @@
       <header class="topbar">
         <div class="topbar-title-group">
           <button type="button" class="mobile-menu-btn" id="btn-mobile-menu" aria-label="Mở menu điều hướng" title="Menu">☰</button>
+          <button type="button" class="sidebar-expand-btn" id="btn-sidebar-expand" aria-label="Hiện thanh menu trái" title="Hiện thanh menu trái">›</button>
           <h1 id="page-heading">Trang trại T&amp;P</h1>
         </div>
 
@@ -2259,10 +2261,31 @@
     </div>
   </div>
 
+  <!-- Modal Quản Lý Trụ Tiêu (Di chuyển / Về mặc định / Xóa trực tiếp khi click trụ tiêu trên bản đồ) -->
+  <div class="modal-backdrop" id="modal-pepper-pole">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-header">
+        <h3>🌶️ Quản lý trụ tiêu</h3>
+        <button type="button" class="drawer-close" data-close-modal="modal-pepper-pole">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div id="pepper-pole-info" style="font-size:14px;line-height:1.6;"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button type="button" class="btn btn-primary" id="btn-pepper-move" style="flex:1;">↔️ Di chuyển trên bản đồ</button>
+          <button type="button" class="btn btn-secondary" id="btn-pepper-reset" style="display:none;">🔄 Về vị trí mặc định</button>
+          <button type="button" class="btn btn-danger" id="btn-pepper-delete">🗑️ Xóa trụ tiêu này</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="modal-pepper-pole">Đóng</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=6.21.1"></script>
-  <script type="module" src="/static/js/demo_overlay.js?v=6.21.1"></script>
+  <script type="module" src="/static/js/app.js?v=6.22.0"></script>
+  <script type="module" src="/static/js/demo_overlay.js?v=6.22.0"></script>
 </body>
 </html>

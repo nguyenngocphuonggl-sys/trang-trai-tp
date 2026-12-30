@@ -68,11 +68,16 @@ const ov = {
 ov.plan = structuredClone(ov.plans[0]);
 ov.activePlanId = ov.plan.id;
 
+const syncUndoBtn = () => {
+  const btn = document.getElementById('irr-undo');
+  const hasDraft = !!(ov.draftPipe && ov.draftPipe.pts && ov.draftPipe.pts.length > 0);
+  if (btn) btn.disabled = !ov.undoStack.length && !hasDraft;
+};
+
 const pushUndo = () => {
   ov.undoStack.push(structuredClone(ov.plan));
   if (ov.undoStack.length > 20) ov.undoStack.shift();
-  const btn = document.getElementById('irr-undo');
-  if (btn) btn.disabled = !ov.undoStack.length;
+  syncUndoBtn();
 };
 
 function getAppState() { return window.__tpFarmState || null; }
@@ -327,7 +332,7 @@ function injectToolbarAndPanels() {
         </div>
         <button type="button" class="irr-btn primary" id="irr-quick-main" style="width:100%;margin-top:4px;">⚡ Tự ghim ống chính từ Ao 1</button>
         <div id="irr-pipe-hint" style="display:none;background:#fef3c7;color:#111827;border-radius:6px;padding:5px 7px;font-size:12px;">
-          Bấm các điểm trên bản đồ rồi bấm:
+          <span id="irr-pipe-hint-txt">Bấm các điểm trên bản đồ rồi bấm:</span>
           <div style="display:flex;gap:4px;margin-top:4px;">
             <button type="button" class="irr-btn primary" id="irr-finish-pipe" style="flex:1;">Hoàn tất</button>
             <button type="button" class="irr-btn danger" id="irr-cancel-pipe">Hủy</button>
@@ -455,6 +460,7 @@ function injectToolbarAndPanels() {
     document.getElementById('irr-pipe-hint').style.display = 'none';
     panel.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('active', x === b));
     syncIrrCursor();
+    syncUndoBtn();
     rebuildIrrigation();
     if (ov.tool === 'DELETE') showDemoToast('Chế độ Xóa: bấm vào ống, béc, van hoặc bơm trên bản đồ để xóa!');
     else if (ov.tool === 'MAIN_PIPE' || ov.tool === 'BRANCH_PIPE') showDemoToast('Bấm các điểm trên bản đồ để vẽ đường ống, sau đó bấm Hoàn tất!');
@@ -544,13 +550,32 @@ function injectToolbarAndPanels() {
         pts, source: src, sourceLabel: srcName, autoSource: src,
       });
     });
+    ov.draftPipe = null;
+    const hint = document.getElementById('irr-pipe-hint');
+    if (hint) hint.style.display = 'none';
     rebuildIrrigation();
-    showDemoToast(`Đã ghim ống chính & máy bơm từ ${srcName} (tự lưu)!`);
+    syncUndoBtn();
+    showDemoToast(`Đã ghim ống chính & máy bơm từ ${srcName} (bấm Hoàn tác để quay lại)!`);
   });
   document.getElementById('irr-undo').addEventListener('click', () => {
+    if (ov.draftPipe && ov.draftPipe.pts.length > 0) {
+      ov.draftPipe.pts.pop();
+      const hint = document.getElementById('irr-pipe-hint');
+      const hintTxt = document.getElementById('irr-pipe-hint-txt');
+      if (!ov.draftPipe.pts.length) {
+        ov.draftPipe = null;
+        if (hint) hint.style.display = 'none';
+      } else if (hintTxt) {
+        hintTxt.textContent = `Đang vẽ ${ov.draftPipe.kind === 'MAIN' ? 'ống chính' : 'ống nhánh'}: ${ov.draftPipe.pts.length} điểm — bấm Hoàn tất khi xong:`;
+      }
+      syncUndoBtn();
+      rebuildIrrigation();
+      showDemoToast('Đã hoàn tác điểm cuối của đường ống!');
+      return;
+    }
     if (!ov.undoStack.length) return;
     ov.plan = ov.undoStack.pop();
-    document.getElementById('irr-undo').disabled = !ov.undoStack.length;
+    syncUndoBtn();
     rebuildIrrigation(); showDemoToast('Đã hoàn tác!');
   });
   document.getElementById('irr-finish-pipe').addEventListener('click', () => {
@@ -565,10 +590,12 @@ function injectToolbarAndPanels() {
       showDemoToast('Đã thêm đường ống!');
     }
     ov.draftPipe = null; document.getElementById('irr-pipe-hint').style.display = 'none';
+    syncUndoBtn();
     rebuildIrrigation();
   });
   document.getElementById('irr-cancel-pipe').addEventListener('click', () => {
-    ov.draftPipe = null; document.getElementById('irr-pipe-hint').style.display = 'none'; rebuildIrrigation();
+    ov.draftPipe = null; document.getElementById('irr-pipe-hint').style.display = 'none';
+    syncUndoBtn(); rebuildIrrigation();
   });
   document.getElementById('irr-chk-spray').addEventListener('change', (e) => { ov.showSpray = e.target.checked; rebuildIrrigation(); });
   document.getElementById('irr-chk-dry').addEventListener('change', (e) => { ov.showDry = e.target.checked; rebuildIrrigation(); });
@@ -1078,7 +1105,11 @@ function attachEngineHooks() {
     } else if (ov.tool === 'MAIN_PIPE' || ov.tool === 'BRANCH_PIPE') {
       if (!ov.draftPipe) ov.draftPipe = { kind: ov.tool === 'MAIN_PIPE' ? 'MAIN' : 'BRANCH', pts: [] };
       ov.draftPipe.pts.push([x, z]);
-      document.getElementById('irr-pipe-hint').style.display = '';
+      const hint = document.getElementById('irr-pipe-hint');
+      const hintTxt = document.getElementById('irr-pipe-hint-txt');
+      if (hint) hint.style.display = '';
+      if (hintTxt) hintTxt.textContent = `Đang vẽ ${ov.draftPipe.kind === 'MAIN' ? 'ống chính' : 'ống nhánh'}: ${ov.draftPipe.pts.length} điểm — bấm Hoàn tất khi xong:`;
+      syncUndoBtn();
       rebuildIrrigation();
       showDemoToast(`Đã chấm điểm thứ ${ov.draftPipe.pts.length} — bấm Hoàn tất khi xong`);
     }

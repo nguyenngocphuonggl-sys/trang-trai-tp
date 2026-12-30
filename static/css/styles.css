@@ -86,6 +86,50 @@ html, body {
   display: flex;
   flex-direction: column;
   z-index: 30;
+  transition: width 0.2s ease, min-width 0.2s ease, opacity 0.15s ease;
+}
+.sidebar-collapse-btn,
+.sidebar-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.sidebar-collapse-btn:hover,
+.sidebar-expand-btn:hover {
+  background: rgba(255, 255, 255, 0.30);
+}
+.sidebar-expand-btn {
+  display: none;
+}
+@media (min-width: 901px) {
+  body.sidebar-collapsed #app-sidebar,
+  html[data-theme="light"] body.sidebar-collapsed #app-sidebar,
+  html[data-theme="dark"] body.sidebar-collapsed #app-sidebar {
+    display: none !important;
+    width: 0 !important;
+    min-width: 0 !important;
+  }
+  body.sidebar-collapsed .sidebar-expand-btn {
+    display: inline-flex;
+  }
+}
+@media (max-width: 900px) {
+  .sidebar-collapse-btn,
+  .sidebar-expand-btn {
+    display: none !important;
+  }
 }
 
 .brand-box {

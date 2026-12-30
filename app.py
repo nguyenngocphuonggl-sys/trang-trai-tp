@@ -77,7 +77,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
-APP_VERSION = "6.21.1"
+APP_VERSION = "6.22.0"
 logger = logging.getLogger("tp_farm")
 if not logger.handlers:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -604,7 +604,7 @@ async def pin_auth_middleware(request: Request, call_next):
     if is_https_request(request):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") != "6.21.1":
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") != "6.22.0":
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -1383,6 +1383,15 @@ def build_raw_dump(conn: sqlite3.Connection) -> Dict[str, Any]:
         row_to_dict(r)
         for r in conn.execute("SELECT * FROM categories ORDER BY type, sort_order, name").fetchall()
     ]
+    pepper_pole_positions = {}
+    pp_row = conn.execute("SELECT value FROM meta WHERE key = 'pepper_pole_positions'").fetchone()
+    if pp_row and pp_row["value"]:
+        try:
+            raw_pp = json.loads(pp_row["value"])
+            if isinstance(raw_pp, dict):
+                pepper_pole_positions = raw_pp
+        except Exception:
+            pass
     return {
         "map_version": MAP_VERSION,
         "farm_meta": FARM_META,
@@ -1396,6 +1405,7 @@ def build_raw_dump(conn: sqlite3.Connection) -> Dict[str, Any]:
         "areca_east_strip": ARECA_EAST_STRIP,
         "special_trees": custom_trees_list,
         "custom_trees": custom_trees_list,
+        "pepper_pole_positions": pepper_pole_positions,
         "categories": categories_list,
         "estimation_norms": get_estimation_norms(conn),
         "landmarks": LANDMARKS,
@@ -1902,6 +1912,7 @@ def api_bootstrap(
         ("SELECT * FROM material_purchases WHERE deleted_at IS NULL ORDER BY purchase_date DESC, id DESC", ()),
         ("SELECT * FROM material_issues WHERE deleted_at IS NULL ORDER BY issue_date DESC, id DESC", ()),
         ("SELECT * FROM asset_events WHERE deleted_at IS NULL ORDER BY event_date DESC, id DESC", ()),
+        ("SELECT value FROM meta WHERE key = 'pepper_pole_positions'", ()),
     ]
 
     with get_db() as conn:
@@ -1954,6 +1965,14 @@ def api_bootstrap(
     all_purchases = [row_to_dict(r) for r in results[16]]
     all_issues = [row_to_dict(r) for r in results[17]]
     all_asset_events = [row_to_dict(r) for r in results[18]]
+    pepper_pole_positions = {}
+    if len(results) > 19 and results[19] and results[19][0]["value"]:
+        try:
+            raw_pp = json.loads(results[19][0]["value"])
+            if isinstance(raw_pp, dict):
+                pepper_pole_positions = raw_pp
+        except Exception as exc:
+            logger.warning("Không đọc được pepper_pole_positions: %s", exc)
 
     # Tính sổ kho Nhập – Xuất – Tồn bình quân gia quyền động theo ngày
     inv_ledger = compute_inventory_ledger(all_purchases, all_issues, strict_validate=False)
@@ -2281,6 +2300,7 @@ def api_bootstrap(
         "areca_east_strip": ARECA_EAST_STRIP,
         "special_trees": custom_trees_list,
         "custom_trees": custom_trees_list,
+        "pepper_pole_positions": pepper_pole_positions,
         "estimation_norms": estimation_norms,
         "landmarks": LANDMARKS,
         "filters": {"season": season, "month": month},
@@ -3919,6 +3939,106 @@ def api_delete_custom_tree(tree_id: str):
             raise HTTPException(status_code=404, detail="Không tìm thấy cây đã ghim.")
         conn.execute("DELETE FROM custom_trees WHERE id = ?", (tree_id,))
     return {"status": "ok", "message": f"Đã gỡ cây '{row['name']}' khỏi bản đồ."}
+
+
+class PepperPoleMove(BaseModel):
+    plot_id: str
+    row_number: int = Field(ge=1)
+    slot_index: int = Field(ge=0)
+    x: float
+    z: float
+
+
+class PepperPoleDelete(BaseModel):
+    plot_id: str
+    row_number: int = Field(ge=1)
+    slot_index: int = Field(ge=0)
+
+
+def _load_pepper_positions(conn) -> Dict[str, Dict[str, float]]:
+    r = conn.execute("SELECT value FROM meta WHERE key = 'pepper_pole_positions'").fetchone()
+    if r and r["value"]:
+        try:
+            data = json.loads(r["value"])
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    return {}
+
+
+def _save_pepper_positions(conn, data: Dict[str, Dict[str, float]]) -> None:
+    conn.execute(
+        "INSERT OR REPLACE INTO meta (key, value) VALUES ('pepper_pole_positions', ?)",
+        (json.dumps(data, ensure_ascii=False),),
+    )
+
+
+@app.put("/api/pepper-positions")
+def api_move_pepper_pole(payload: PepperPoleMove, request: Request):
+    key = f"{payload.plot_id}:{payload.row_number}:{payload.slot_index}"
+    nx = round(float(payload.x), 2)
+    nz = round(float(payload.z), 2)
+    with get_db() as conn:
+        pos_map = _load_pepper_positions(conn)
+        pos_map[key] = {"x": nx, "z": nz}
+        _save_pepper_positions(conn, pos_map)
+    role, ai_ro = resolve_request_role(request)
+    log_audit_event(role or "ADMIN", "AI (chỉ đọc)" if ai_ro else ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "PUT", "/api/pepper-positions", 200, get_client_ip(request), f"Di chuyển trụ tiêu {key} -> ({nx}, {nz})")
+    request.state.audit_logged = True
+    return {"status": "ok", "key": key, "x": nx, "z": nz, "message": f"Đã di chuyển trụ tiêu tới ({nx}, {nz})!"}
+
+
+@app.delete("/api/pepper-positions/{pos_key}")
+def api_reset_pepper_pole(pos_key: str, request: Request):
+    with get_db() as conn:
+        pos_map = _load_pepper_positions(conn)
+        if pos_key in pos_map:
+            pos_map.pop(pos_key, None)
+            _save_pepper_positions(conn, pos_map)
+    return {"status": "ok", "message": "Đã đưa trụ tiêu về vị trí mặc định giữa 2 hàng cà."}
+
+
+@app.post("/api/pepper-poles/delete")
+def api_delete_pepper_pole(payload: PepperPoleDelete, request: Request):
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM plot_rows WHERE plot_id = ? AND row_number = ? AND deleted_at IS NULL",
+            (payload.plot_id, payload.row_number),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Không tìm thấy hàng chứa trụ tiêu này.")
+        old_cnt = int(row["pepper_count"] or 0)
+        if old_cnt <= 0:
+            raise HTTPException(status_code=400, detail="Hàng này hiện không còn trụ tiêu nào.")
+        new_cnt = max(0, old_cnt - 1)
+        now_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:23]
+        conn.execute(
+            "UPDATE plot_rows SET pepper_count = ?, updated_at = ? WHERE id = ?",
+            (new_cnt, now_ts, row["id"]),
+        )
+        recalc_plot_counts_from_rows(conn, payload.plot_id)
+        # Dịch lại vị trí tùy chỉnh cho các trụ phía sau cùng hàng để giữ nguyên tọa độ đã dời
+        pos_map = _load_pepper_positions(conn)
+        prefix = f"{payload.plot_id}:{payload.row_number}:"
+        new_map = {}
+        for k, v in pos_map.items():
+            if not k.startswith(prefix):
+                new_map[k] = v
+                continue
+            try:
+                idx = int(k[len(prefix):])
+            except ValueError:
+                continue
+            if idx < payload.slot_index:
+                new_map[k] = v
+            elif idx > payload.slot_index:
+                new_map[f"{prefix}{idx - 1}"] = v
+        _save_pepper_positions(conn, new_map)
+    role, ai_ro = resolve_request_role(request)
+    log_audit_event(role or "ADMIN", "AI (chỉ đọc)" if ai_ro else ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "POST", "/api/pepper-poles/delete", 200, get_client_ip(request), f"Xóa 1 trụ tiêu tại {payload.plot_id} hàng {payload.row_number} ({old_cnt} -> {new_cnt})")
+    request.state.audit_logged = True
+    return {"status": "ok", "new_pepper_count": new_cnt, "message": f"Đã xóa 1 trụ tiêu tại hàng {payload.row_number} (còn {new_cnt} trụ)."}
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
