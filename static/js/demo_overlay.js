@@ -62,9 +62,68 @@ function getItemZone(item) {
   return null;
 }
 
+const CROP_ZONES = new Set(['PEPPER', 'DURIAN', 'FRUIT', 'ARECA']);
+
+function getTargetTreesForZone(zoneId) {
+  const f3d = getEngine();
+  const data = getData() || {};
+  const specials = data.special_trees || f3d?.specialTrees || [];
+  const treeOv = data.tree_overrides || {};
+  const out = [];
+  if (zoneId === 'PEPPER') {
+    if (f3d?.plotPepperPoints) {
+      f3d.plotPepperPoints.forEach((arr, pid) => {
+        (arr || []).forEach((pp, i) => {
+          const ovI = treeOv[`PP:${pid}:${pp.rowNumber}:${pp.slotIndex ?? i}`] || {};
+          if (ovI.status === 'REMOVED') return;
+          out.push({ id: `PP-${pid}-${pp.rowNumber}-${i}`, plotId: 'PEPPER', x: pp.x, z: pp.z });
+        });
+      });
+    }
+    specials.filter(s => (s.type || '').toUpperCase() === 'PEPPER').forEach(s => {
+      if ((treeOv[`CT:${s.id}`] || {}).status === 'REMOVED') return;
+      out.push({ id: `SP-${s.id}`, plotId: 'PEPPER', x: s.x, z: s.z });
+    });
+  } else if (zoneId === 'DURIAN') {
+    specials.filter(s => (s.type || '').toUpperCase() === 'DURIAN').forEach(s => {
+      if ((treeOv[`CT:${s.id}`] || {}).status === 'REMOVED') return;
+      out.push({ id: `SP-${s.id}`, plotId: 'DURIAN', x: s.x, z: s.z });
+    });
+  } else if (zoneId === 'FRUIT') {
+    const fTypes = new Set(['MANGO', 'ORANGE', 'GUAVA', 'AVOCADO', 'JACKFRUIT', 'OTHER']);
+    specials.filter(s => fTypes.has((s.type || 'OTHER').toUpperCase())).forEach(s => {
+      if ((treeOv[`CT:${s.id}`] || {}).status === 'REMOVED') return;
+      out.push({ id: `SP-${s.id}`, plotId: 'FRUIT', x: s.x, z: s.z });
+    });
+  } else if (zoneId === 'ARECA') {
+    (f3d?.arecaPoints || []).forEach(([x, z], i) => {
+      const ovI = treeOv[`AR:${i}`] || {};
+      if (ovI.status === 'REMOVED') return;
+      out.push({ id: `AR-${i}`, plotId: 'ARECA', x: ovI.x != null ? Number(ovI.x) : x, z: ovI.z != null ? Number(ovI.z) : z });
+    });
+    specials.filter(s => (s.type || '').toUpperCase() === 'ARECA').forEach(s => {
+      if ((treeOv[`CT:${s.id}`] || {}).status === 'REMOVED') return;
+      out.push({ id: `SP-${s.id}`, plotId: 'ARECA', x: s.x, z: s.z });
+    });
+  } else {
+    getAllCoffeePoints().forEach(t => {
+      if (zoneId === 'ALL' || t.plotId === zoneId) out.push(t);
+    });
+  }
+  return out;
+}
+
+function getPipeLength(pp) {
+  let len = 0;
+  const pts = pp?.pts || [];
+  for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  return len;
+}
+
 function isInActiveZone(item, activeZone, isMainPipe = false) {
   if (!activeZone || activeZone === 'ALL') return true;
   if (item.targetZone === activeZone || item.plotId === activeZone) return true;
+  if (CROP_ZONES.has(activeZone)) return false;
   if (isMainPipe && (!item.targetZone || item.targetZone === 'ALL') && !item.plotId) return true;
   return getItemZone(item) === activeZone;
 }
@@ -344,17 +403,25 @@ function injectToolbarAndPanels() {
         <div class="irr-sec-t" style="color:#1e3a8a;">🎯 Khu vực thiết kế ống &amp; béc</div>
         <div class="irr-fld">
           <select id="irr-target-zone">
-            <option value="ALL">Toàn trang trại (cả 3 khu)</option>
+            <option value="ALL">Toàn trang trại (cả 3 khu cà)</option>
             <option value="LOT-CF-GIA">Khu cà già (CF-GIA • 1,05 ha)</option>
             <option value="LOT-CF-TRUNG">Khu cà trung (CF-TRUNG • 0,88 ha)</option>
             <option value="LOT-CF-NHO">Khu cà nhỏ (CF-NHO • 0,94 ha)</option>
+            <option value="PEPPER">Hồ tiêu (trụ tiêu &amp; cây tiêu)</option>
+            <option value="DURIAN">Sầu riêng (cây sầu riêng)</option>
+            <option value="FRUIT">Cây ăn trái (Xoài, Cam, Ổi...)</option>
+            <option value="ARECA">Hàng cau (dọc đường &amp; ao)</option>
           </select>
         </div>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;" id="irr-zone-pills">
-          <button type="button" class="irr-btn active" data-irr-zone="ALL" style="min-height:26px;font-size:11px;padding:0 3px;">Tất cả</button>
-          <button type="button" class="irr-btn" data-irr-zone="LOT-CF-GIA" style="min-height:26px;font-size:11px;padding:0 3px;">Cà già</button>
-          <button type="button" class="irr-btn" data-irr-zone="LOT-CF-TRUNG" style="min-height:26px;font-size:11px;padding:0 3px;">Cà trung</button>
-          <button type="button" class="irr-btn" data-irr-zone="LOT-CF-NHO" style="min-height:26px;font-size:11px;padding:0 3px;">Cà nhỏ</button>
+          <button type="button" class="irr-btn active" data-irr-zone="ALL" style="min-height:25px;font-size:11px;padding:0 2px;">Tất cả</button>
+          <button type="button" class="irr-btn" data-irr-zone="LOT-CF-GIA" style="min-height:25px;font-size:11px;padding:0 2px;">Cà già</button>
+          <button type="button" class="irr-btn" data-irr-zone="LOT-CF-TRUNG" style="min-height:25px;font-size:11px;padding:0 2px;">Cà trung</button>
+          <button type="button" class="irr-btn" data-irr-zone="LOT-CF-NHO" style="min-height:25px;font-size:11px;padding:0 2px;">Cà nhỏ</button>
+          <button type="button" class="irr-btn" data-irr-zone="PEPPER" style="min-height:25px;font-size:11px;padding:0 2px;">Tiêu</button>
+          <button type="button" class="irr-btn" data-irr-zone="DURIAN" style="min-height:25px;font-size:11px;padding:0 2px;">Sầu riêng</button>
+          <button type="button" class="irr-btn" data-irr-zone="FRUIT" style="min-height:25px;font-size:11px;padding:0 2px;">Ăn trái</button>
+          <button type="button" class="irr-btn" data-irr-zone="ARECA" style="min-height:25px;font-size:11px;padding:0 2px;">Cau</button>
         </div>
         <div id="irr-zone-badge" style="font-size:11.5px;color:#1d4ed8;font-weight:700;">Đang làm: Toàn trang trại</div>
       </div>
@@ -362,14 +429,14 @@ function injectToolbarAndPanels() {
       <div class="irr-sec">
         <div class="irr-sec-t">1. Công cụ đặt / vẽ</div>
         <div class="irr-grid" id="irr-tool-grid">
-          <button type="button" class="irr-btn active" data-tool="SELECT">Chọn / Kéo</button>
+          <button type="button" class="irr-btn active" data-tool="SELECT">Di chuyển / Sửa</button>
           <button type="button" class="irr-btn" data-tool="PUMP">+ Máy bơm</button>
           <button type="button" class="irr-btn" data-tool="VALVE">+ Van khóa</button>
           <button type="button" class="irr-btn" data-tool="MAIN_PIPE">Ống chính</button>
           <button type="button" class="irr-btn" data-tool="BRANCH_PIPE">Ống nhánh</button>
           <button type="button" class="irr-btn" data-tool="EMITTER">+ Béc tưới</button>
           <button type="button" class="irr-btn" data-tool="DELETE" style="color:#991b1b;border-color:#991b1b;">Xóa</button>
-          <button type="button" class="irr-btn" id="irr-undo" disabled>Hoàn tác</button>
+          <button type="button" class="irr-btn" id="irr-undo" disabled>↩ Quay lại</button>
         </div>
         <div class="irr-fld" style="margin-top:5px;">
           <label for="irr-source-select">Nguồn nước bơm chính</label>
@@ -395,10 +462,14 @@ function injectToolbarAndPanels() {
           <div class="irr-fld">
             <label>Khu</label>
             <select id="irr-auto-plot">
-              <option value="ALL">Cả 3 khu</option>
+              <option value="ALL">Cả 3 khu cà</option>
               <option value="LOT-CF-GIA">CF-GIA (Cà già)</option>
               <option value="LOT-CF-TRUNG">CF-TRUNG (Cà trung)</option>
               <option value="LOT-CF-NHO">CF-NHO (Cà nhỏ)</option>
+              <option value="PEPPER">Hồ tiêu</option>
+              <option value="DURIAN">Sầu riêng</option>
+              <option value="FRUIT">Cây ăn trái</option>
+              <option value="ARECA">Hàng cau</option>
             </select>
           </div>
           <div class="irr-fld">
@@ -423,10 +494,11 @@ function injectToolbarAndPanels() {
       </div>
 
       <div class="irr-sec" id="irr-prop-sec">
-        <div class="irr-sec-t">3. Sửa đối tượng đang chọn</div>
-        <div id="irr-prop-empty" style="font-size:11.5px;color:#475569;">Bấm bơm / van / béc để kéo thả. Bấm ống để sửa loại ống, đường kính hoặc kéo chấm vàng uốn ống.</div>
+        <div class="irr-sec-t">3. Di chuyển / Sửa đối tượng</div>
+        <div id="irr-prop-empty" style="font-size:11.5px;color:#475569;">Ở chế độ <strong>Di chuyển / Sửa</strong>: kéo <strong>chấm xanh (đầu) / cam (cuối)</strong> để dời, kéo dài hoặc thu ngắn ống; kéo <strong>thân ống</strong> hoặc <strong>bơm/van/béc</strong> để dời chỗ khác.</div>
         <div id="irr-prop-form" style="display:none;flex-direction:column;gap:5px;">
-          <div id="irr-prop-badge" style="font-weight:800;color:#1d4ed8;font-size:12px;"></div>
+          <div id="irr-prop-badge" style="font-weight:600;color:#1d4ed8;font-size:12px;"></div>
+          <div id="irr-prop-len" style="display:none;font-size:11.5px;color:#0f172a;font-weight:600;"></div>
           <div class="irr-fld-row" id="irr-prop-pipe-row">
             <div class="irr-fld">
               <label>Loại ống</label>
@@ -436,6 +508,12 @@ function injectToolbarAndPanels() {
               <label>Đường kính</label>
               <select id="irr-prop-dia"><option value="60">Ø60</option><option value="49">Ø49</option><option value="34">Ø34</option><option value="27">Ø27</option><option value="20">Ø20</option><option value="16">Ø16</option></select>
             </div>
+          </div>
+          <div class="irr-grid" id="irr-prop-pipe-actions" style="display:none;gap:4px;">
+            <button type="button" class="irr-btn" id="irr-pipe-extend">+ Kéo dài 5m</button>
+            <button type="button" class="irr-btn" id="irr-pipe-shorten">− Thu ngắn 5m</button>
+            <button type="button" class="irr-btn" id="irr-pipe-addnode">+ Điểm uốn</button>
+            <button type="button" class="irr-btn" id="irr-pipe-flip">⇄ Đảo 2 đầu</button>
           </div>
           <div class="irr-fld-row" id="irr-prop-em-row">
             <div class="irr-fld"><label>Bán kính phun (m)</label><input type="number" id="irr-prop-rad" min="1" max="15" step="0.5" /></div>
@@ -523,7 +601,7 @@ function injectToolbarAndPanels() {
     ov.selected = null;
     renderIrrProps();
     rebuildIrrigation();
-    showDemoToast(`Đã ${label}! (Bấm Hoàn tác để khôi phục)`);
+    showDemoToast(`Đã ${label}! (Bấm Quay lại để khôi phục)`);
   };
   document.getElementById('irr-del-emitters')?.addEventListener('click', () => {
     if (!ov.plan.emitters.length) return showDemoToast('Không có béc nào để xóa.');
@@ -565,8 +643,26 @@ function injectToolbarAndPanels() {
   const autoPlotSel = document.getElementById('irr-auto-plot');
   const zoneBadge = document.getElementById('irr-zone-badge');
   const srcLabels = { AO1: 'Ao 1', AO2: 'Ao 2', WELL: 'Giếng nước' };
-  const zoneLabels = { ALL: 'Toàn trang trại', 'LOT-CF-GIA': 'Khu cà già', 'LOT-CF-TRUNG': 'Khu cà trung', 'LOT-CF-NHO': 'Khu cà nhỏ' };
-  const zoneCodes = { ALL: 'Tất cả', 'LOT-CF-GIA': 'CF-GIA', 'LOT-CF-TRUNG': 'CF-TRUNG', 'LOT-CF-NHO': 'CF-NHO' };
+  const zoneLabels = {
+    ALL: 'Toàn trang trại',
+    'LOT-CF-GIA': 'Khu cà già',
+    'LOT-CF-TRUNG': 'Khu cà trung',
+    'LOT-CF-NHO': 'Khu cà nhỏ',
+    PEPPER: 'Hồ tiêu',
+    DURIAN: 'Sầu riêng',
+    FRUIT: 'Cây ăn trái',
+    ARECA: 'Hàng cau',
+  };
+  const zoneCodes = {
+    ALL: 'Tất cả',
+    'LOT-CF-GIA': 'CF-GIA',
+    'LOT-CF-TRUNG': 'CF-TRUNG',
+    'LOT-CF-NHO': 'CF-NHO',
+    PEPPER: 'Tiêu',
+    DURIAN: 'Sầu riêng',
+    FRUIT: 'Ăn trái',
+    ARECA: 'Cau',
+  };
   const updateQuickMainLabel = () => {
     const s = srcSel?.value || 'AO1';
     const z = ov.targetZone || 'ALL';
@@ -590,11 +686,24 @@ function injectToolbarAndPanels() {
     updateQuickMainLabel();
     const f3d = getEngine();
     if (shouldFocus && f3d && ov.targetZone !== 'ALL') {
-      const plot = getData()?.plots?.find(p => p.id === ov.targetZone);
-      const poly = plot?.polygon_xz || [];
-      if (poly.length) {
-        const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length;
-        const cz = poly.reduce((s, p) => s + p[1], 0) / poly.length;
+      let cx = null, cz = null;
+      if (CROP_ZONES.has(ov.targetZone)) {
+        const tgts = getTargetTreesForZone(ov.targetZone);
+        if (tgts.length) {
+          cx = tgts.reduce((s, p) => s + p.x, 0) / tgts.length;
+          cz = tgts.reduce((s, p) => s + p.z, 0) / tgts.length;
+        }
+        const radEl = document.getElementById('irr-auto-rad');
+        if (radEl) radEl.value = ov.targetZone === 'PEPPER' ? '3.5' : (ov.targetZone === 'ARECA' ? '3.0' : (ov.targetZone === 'DURIAN' ? '5.5' : '4.5'));
+      } else {
+        const plot = getData()?.plots?.find(p => p.id === ov.targetZone);
+        const poly = plot?.polygon_xz || [];
+        if (poly.length) {
+          cx = poly.reduce((s, p) => s + p[0], 0) / poly.length;
+          cz = poly.reduce((s, p) => s + p[1], 0) / poly.length;
+        }
+      }
+      if (cx !== null && cz !== null) {
         if (typeof f3d.focusPoint3D === 'function') f3d.focusPoint3D(cx, cz);
         else if (f3d.fbCamera) { f3d.fbCamera.targetPanX = cx; f3d.fbCamera.targetPanZ = cz; f3d.fbCamera.targetZoom = 1.55; }
       }
@@ -642,10 +751,19 @@ function injectToolbarAndPanels() {
       routeGia = [pumpPos, [-26.0, pumpPos[1]], [-26.0, 54.0], [-24.0, 16.0], [-22.0, -6.0]];
       routeTrung = [pumpPos, [-26.0, pumpPos[1]], [-26.0, 54.0], [-24.0, 16.0], [-22.0, -6.0], [10.0, -7.0], [24.0, -8.0], [24.0, -40.0]];
     }
-    const routeList = zId === 'LOT-CF-GIA' ? [{ pts: routeGia, tz: 'LOT-CF-GIA' }]
-      : (zId === 'LOT-CF-TRUNG' ? [{ pts: routeTrung, tz: 'LOT-CF-TRUNG' }]
-        : (zId === 'LOT-CF-NHO' ? [{ pts: routeNho, tz: 'LOT-CF-NHO' }]
-          : [{ pts: routeGia, tz: 'LOT-CF-GIA' }, { pts: routeTrung, tz: 'LOT-CF-TRUNG' }, { pts: routeNho, tz: 'LOT-CF-NHO' }]));
+    let routeList = [];
+    if (CROP_ZONES.has(zId)) {
+      const tgts = getTargetTreesForZone(zId);
+      if (!tgts.length) { showDemoToast(`Chưa có cây ${zoneLabels[zId]} nào trên bản đồ!`); return; }
+      const sorted = [...tgts].sort((a, b) => Math.hypot(a.x - pumpPos[0], a.z - pumpPos[1]) - Math.hypot(b.x - pumpPos[0], b.z - pumpPos[1]));
+      const pts = [pumpPos, ...sorted.map(t => [Math.round(t.x * 10) / 10, Math.round(t.z * 10) / 10])];
+      routeList = [{ pts, tz: zId }];
+    } else {
+      routeList = zId === 'LOT-CF-GIA' ? [{ pts: routeGia, tz: 'LOT-CF-GIA' }]
+        : (zId === 'LOT-CF-TRUNG' ? [{ pts: routeTrung, tz: 'LOT-CF-TRUNG' }]
+          : (zId === 'LOT-CF-NHO' ? [{ pts: routeNho, tz: 'LOT-CF-NHO' }]
+            : [{ pts: routeGia, tz: 'LOT-CF-GIA' }, { pts: routeTrung, tz: 'LOT-CF-TRUNG' }, { pts: routeNho, tz: 'LOT-CF-NHO' }]));
+    }
     ov.plan.pumps.push({ id: `P-${src}-${Date.now() % 10000}`, x: pumpPos[0], z: pumpPos[1], source: src, sourceLabel: srcName, autoSource: src, targetZone: zId });
     routeList.forEach(({ pts, tz }, i) => {
       ov.plan.pipes.push({
@@ -658,7 +776,7 @@ function injectToolbarAndPanels() {
     if (hint) hint.style.display = 'none';
     rebuildIrrigation();
     syncUndoBtn();
-    showDemoToast(`Đã ghim ống chính (${zTag}) — bấm Hoàn tác để quay lại!`);
+    showDemoToast(`Đã ghim ống chính (${zTag}) — bấm Quay lại để trở về!`);
   });
   document.getElementById('irr-undo').addEventListener('click', () => {
     if (ov.draftPipe && ov.draftPipe.pts.length > 0) {
@@ -673,13 +791,13 @@ function injectToolbarAndPanels() {
       }
       syncUndoBtn();
       rebuildIrrigation();
-      showDemoToast('Đã hoàn tác điểm cuối của đường ống!');
+      showDemoToast('Đã quay lại bỏ điểm cuối của đường ống!');
       return;
     }
     if (!ov.undoStack.length) return;
     ov.plan = ov.undoStack.pop();
     syncUndoBtn();
-    rebuildIrrigation(); showDemoToast('Đã hoàn tác!');
+    rebuildIrrigation(); showDemoToast('Đã quay lại bước trước!');
   });
   document.getElementById('irr-finish-pipe').addEventListener('click', () => {
     if (ov.draftPipe && ov.draftPipe.pts.length >= 2) {
@@ -707,6 +825,27 @@ function injectToolbarAndPanels() {
     const step = Math.max(3, Number(document.getElementById('irr-auto-step').value || 9));
     const rad = Math.max(1.5, Number(document.getElementById('irr-auto-rad').value || 5.5));
     const addBranch = !!document.getElementById('irr-chk-branch')?.checked;
+    if (CROP_ZONES.has(pid)) {
+      const tgts = getTargetTreesForZone(pid);
+      if (!tgts.length) { showDemoToast(`Chưa có cây ${zoneLabels[pid]} nào trên bản đồ!`); return; }
+      pushUndo();
+      ov.plan.emitters = ov.plan.emitters.filter(em => em.plotId !== pid && em.targetZone !== pid);
+      ov.plan.pipes = ov.plan.pipes.filter(pp => !(pp.kind === 'BRANCH' && (pp.plotId === pid || pp.targetZone === pid)));
+      tgts.forEach((tr, i) => {
+        ov.plan.emitters.push({ id: `EM-${pid}-${Date.now() % 10000}-${i + 1}`, x: tr.x, z: tr.z, radius: rad, spacing: step, plotId: pid, targetZone: pid });
+      });
+      let branches = 0;
+      if (addBranch && tgts.length >= 2) {
+        ov.plan.pipes.push({
+          id: `BR-${pid}-${Date.now() % 10000}`, kind: 'BRANCH', mat: 'PE', dia: 16,
+          plotId: pid, targetZone: pid, pts: tgts.map(t => [t.x, t.z]),
+        });
+        branches = 1;
+      }
+      rebuildIrrigation();
+      showDemoToast(`Đã rải ${tgts.length} béc${branches ? ' & ống nhánh' : ''} cho ${zoneLabels[pid]}!`);
+      return;
+    }
     const targetPlots = pid === 'ALL'
       ? (getData()?.plots || []).map(p => p.id)
       : [pid];
@@ -749,6 +888,42 @@ function injectToolbarAndPanels() {
   document.getElementById('irr-prop-del').addEventListener('click', () => {
     if (!ov.selected) return;
     pushUndo(); deleteIrrItem(ov.selected.type, ov.selected.id);
+  });
+  const adjustPipeEnd = (deltaM) => {
+    const pp = ov.plan.pipes.find(x => x.id === ov.selected?.id);
+    if (!pp || !pp.pts || pp.pts.length < 2) return;
+    const n = pp.pts.length;
+    const a = pp.pts[n - 2], b = pp.pts[n - 1];
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    const len = Math.hypot(dx, dz) || 1;
+    if (deltaM < 0 && len <= 5.5 && n <= 2) {
+      showDemoToast('Ống đã ngắn tối thiểu (~5m).'); return;
+    }
+    pushUndo();
+    const newLen = Math.max(2.0, len + deltaM);
+    pp.pts[n - 1] = [Math.round((a[0] + (dx / len) * newLen) * 10) / 10, Math.round((a[1] + (dz / len) * newLen) * 10) / 10];
+    renderIrrProps(); rebuildIrrigation();
+    showDemoToast(`${deltaM > 0 ? 'Đã kéo dài' : 'Đã thu ngắn'} ống (${Math.round(getPipeLength(pp))} m)`);
+  };
+  document.getElementById('irr-pipe-extend')?.addEventListener('click', () => adjustPipeEnd(5));
+  document.getElementById('irr-pipe-shorten')?.addEventListener('click', () => adjustPipeEnd(-5));
+  document.getElementById('irr-pipe-addnode')?.addEventListener('click', () => {
+    const pp = ov.plan.pipes.find(x => x.id === ov.selected?.id);
+    if (!pp || !pp.pts || pp.pts.length < 2) return;
+    pushUndo();
+    const i = Math.floor((pp.pts.length - 1) / 2);
+    const a = pp.pts[i], b = pp.pts[i + 1];
+    pp.pts.splice(i + 1, 0, [Math.round(((a[0] + b[0]) * 0.5) * 10) / 10, Math.round(((a[1] + b[1]) * 0.5) * 10) / 10]);
+    renderIrrProps(); rebuildIrrigation();
+    showDemoToast('Đã thêm chấm vàng điểm uốn giữa ống — kéo để uốn!');
+  });
+  document.getElementById('irr-pipe-flip')?.addEventListener('click', () => {
+    const pp = ov.plan.pipes.find(x => x.id === ov.selected?.id);
+    if (!pp || !pp.pts || pp.pts.length < 2) return;
+    pushUndo();
+    pp.pts.reverse();
+    renderIrrProps(); rebuildIrrigation();
+    showDemoToast('Đã đảo 2 đầu ống!');
   });
   ['irr-prop-mat', 'irr-prop-dia'].forEach(id => document.getElementById(id).addEventListener('change', () => {
     const pp = ov.plan.pipes.find(x => x.id === ov.selected?.id); if (!pp) return;
@@ -866,11 +1041,20 @@ function renderIrrProps() {
   emp.style.display = 'none'; frm.style.display = 'flex';
   const names = { PUMP: 'Máy bơm', VALVE: 'Van khóa', PIPE: 'Đường ống', EMITTER: 'Béc tưới' };
   document.getElementById('irr-prop-badge').textContent = `${names[ov.selected.type] || ''} • ${ov.selected.id}`;
-  document.getElementById('irr-prop-pipe-row').style.display = ov.selected.type === 'PIPE' ? '' : 'none';
+  const isPipe = ov.selected.type === 'PIPE';
+  document.getElementById('irr-prop-pipe-row').style.display = isPipe ? '' : 'none';
+  const pipeActs = document.getElementById('irr-prop-pipe-actions');
+  if (pipeActs) pipeActs.style.display = isPipe ? 'grid' : 'none';
+  const lenEl = document.getElementById('irr-prop-len');
+  if (lenEl) lenEl.style.display = isPipe ? '' : 'none';
   document.getElementById('irr-prop-em-row').style.display = ov.selected.type === 'EMITTER' ? '' : 'none';
-  if (ov.selected.type === 'PIPE') {
+  if (isPipe) {
     const pp = ov.plan.pipes.find(x => x.id === ov.selected.id);
-    if (pp) { document.getElementById('irr-prop-mat').value = pp.mat; document.getElementById('irr-prop-dia').value = String(pp.dia); }
+    if (pp) {
+      document.getElementById('irr-prop-mat').value = pp.mat;
+      document.getElementById('irr-prop-dia').value = String(pp.dia);
+      if (lenEl) lenEl.textContent = `Chiều dài: ${fmtNum(getPipeLength(pp))} m • ${pp.pts.length} mốc (kéo chấm xanh/cam để dời 2 đầu)`;
+    }
   } else if (ov.selected.type === 'EMITTER') {
     const em = ov.plan.emitters.find(x => x.id === ov.selected.id);
     if (em) { document.getElementById('irr-prop-rad').value = em.radius; document.getElementById('irr-prop-spc').value = em.spacing || 9; }
@@ -980,14 +1164,14 @@ function computeStats() {
     if (pp.kind === 'MAIN') { mainM += len; mainCost += len * (UNIT_PRICES.PIPE_MAIN[pp.mat] || 22000); }
     else { branchM += len; branchCost += len * (UNIT_PRICES.PIPE_BRANCH[pp.mat] || 3500); }
   });
-  const coffee = getAllCoffeePoints().filter(tr => z === 'ALL' || tr.plotId === z);
+  const targetTrees = z === 'ALL' ? getAllCoffeePoints() : getTargetTreesForZone(z);
   const dry = new Set(); let cov = 0;
-  coffee.forEach(tr => {
+  targetTrees.forEach(tr => {
     if (visEmitters.some(em => Math.hypot(tr.x - em.x, tr.z - em.z) <= Number(em.radius || 5))) cov++;
     else dry.add(tr.id);
   });
   const cost = Math.round(mainCost + branchCost + visEmitters.length * 12000 + visValves.length * 65000 + visPumps.length * 6000000);
-  return { mainM, branchM, mainCost: Math.round(mainCost), branchCost: Math.round(branchCost), covered: cov, total: coffee.length, dry, cost, visPipes, visEmitters, visValves, visPumps };
+  return { mainM, branchM, mainCost: Math.round(mainCost), branchCost: Math.round(branchCost), covered: cov, total: targetTrees.length, dry, cost, visPipes, visEmitters, visValves, visPumps };
 }
 
 function rebuildIrrigation() {
@@ -1018,19 +1202,32 @@ function rebuildIrrigation() {
   if (!ov.irrOpen && !hasAny) return;
 
   const hAt = (x, z) => f3d.getTerrainHeight(x, z);
-  // Viền sáng đánh dấu khu vực đang chọn để thiết kế ống & béc
+  // Viền sáng đánh dấu khu vực cà phê HOẶC vòng tròn quanh cây Hồ tiêu / Sầu riêng / Ăn trái / Cau đang chọn
   if (ov.irrOpen && ov.targetZone && ov.targetZone !== 'ALL') {
-    const zp = getData()?.plots?.find(p => p.id === ov.targetZone);
-    const poly = zp?.polygon_xz || [];
-    if (poly.length >= 3) {
-      const zPts = poly.map(([px, pz]) => new THREE.Vector3(px, hAt(px, pz) + 1.45, pz));
-      zPts.push(zPts[0].clone());
-      const zLine = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(zPts),
-        new THREE.LineBasicMaterial({ color: 0x06b6d4 })
-      );
-      zLine.renderOrder = 25;
-      ov.irrGroup3D.add(zLine);
+    if (CROP_ZONES.has(ov.targetZone)) {
+      getTargetTreesForZone(ov.targetZone).forEach(tr => {
+        const rg = new THREE.Mesh(
+          new THREE.RingGeometry(2.1, 2.7, 20),
+          new THREE.MeshBasicMaterial({ color: 0x06b6d4, side: THREE.DoubleSide })
+        );
+        rg.rotation.x = -Math.PI / 2;
+        rg.position.set(tr.x, hAt(tr.x, tr.z) + 0.65, tr.z);
+        rg.renderOrder = 24;
+        ov.irrGroup3D.add(rg);
+      });
+    } else {
+      const zp = getData()?.plots?.find(p => p.id === ov.targetZone);
+      const poly = zp?.polygon_xz || [];
+      if (poly.length >= 3) {
+        const zPts = poly.map(([px, pz]) => new THREE.Vector3(px, hAt(px, pz) + 1.45, pz));
+        zPts.push(zPts[0].clone());
+        const zLine = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(zPts),
+          new THREE.LineBasicMaterial({ color: 0x06b6d4 })
+        );
+        zLine.renderOrder = 25;
+        ov.irrGroup3D.add(zLine);
+      }
     }
   }
   st.visPipes.forEach(pp => {
@@ -1046,10 +1243,17 @@ function rebuildIrrigation() {
     m.renderOrder = 12;
     m.userData = { irrType: 'PIPE', irrId: pp.id };
     ov.irrGroup3D.add(m);
-    if (isSel) {
+    // Luôn hiện 2 đầu kéo (Xanh lá = đầu, Cam = cuối) khi mở Di chuyển / Sửa; thêm chấm vàng giữa khi đang chọn ống
+    if (ov.irrOpen && ov.tool === 'SELECT') {
       pp.pts.forEach(([x, z], idx) => {
-        const nd = new THREE.Mesh(new THREE.SphereGeometry(1.15, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-        nd.position.set(x, hAt(x, z) + 1.65, z);
+        const isStart = idx === 0;
+        const isEnd = idx === pp.pts.length - 1;
+        if (!isSel && !isStart && !isEnd) return;
+        const ndR = isSel ? (isStart || isEnd ? 1.35 : 1.05) : 0.98;
+        const ndCol = isStart ? 0x16a34a : (isEnd ? 0xf97316 : 0xfef08a);
+        const nd = new THREE.Mesh(new THREE.SphereGeometry(ndR, 10, 10), new THREE.MeshBasicMaterial({ color: ndCol }));
+        nd.position.set(x, hAt(x, z) + 1.85, z);
+        nd.renderOrder = 26;
         nd.userData = { irrType: 'PIPE_NODE', irrId: pp.id, nodeIdx: idx };
         ov.irrGroup3D.add(nd);
       });
@@ -1100,7 +1304,8 @@ function rebuildIrrigation() {
   });
   // Vòng cam đánh dấu cây chưa được tưới (InstancedMesh mượt)
   if (ov.showDry && st.dry.size) {
-    const dryPts = getAllCoffeePoints().filter(tr => st.dry.has(tr.id));
+    const zDry = (ov.irrOpen && ov.targetZone && ov.targetZone !== 'ALL') ? ov.targetZone : 'ALL';
+    const dryPts = (zDry === 'ALL' ? getAllCoffeePoints() : getTargetTreesForZone(zDry)).filter(tr => st.dry.has(tr.id));
     if (dryPts.length) {
       const rgGeo = new THREE.RingGeometry(1.25, 1.6, 10); rgGeo.rotateX(-Math.PI / 2);
       const dm = new THREE.InstancedMesh(rgGeo, new THREE.MeshBasicMaterial({ color: 0xea580c, transparent: true, opacity: 0.78, side: THREE.DoubleSide }), dryPts.length);
@@ -1170,20 +1375,30 @@ function attachEngineHooks() {
     if (!ov.irrOpen && !hasAnyIrr) return;
     const pr = (x, z) => f3d.projectFallbackPoint(x, f3d.getTerrainHeight(x, z) + 0.85, z, w, h);
     if (ov.irrOpen && ov.targetZone && ov.targetZone !== 'ALL') {
-      const zp = getData()?.plots?.find(p => p.id === ov.targetZone);
-      const poly = zp?.polygon_xz || [];
-      if (poly.length >= 3) {
+      if (CROP_ZONES.has(ov.targetZone)) {
         ctx.save();
-        ctx.beginPath();
-        poly.forEach(([px, pz], idx) => { const p = pr(px, pz); if (idx === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(6,182,212,0.12)';
-        ctx.fill();
-        ctx.setLineDash([8, 5]);
-        ctx.strokeStyle = '#0891b2';
-        ctx.lineWidth = 3.2;
-        ctx.stroke();
+        ctx.strokeStyle = '#0891b2'; ctx.lineWidth = 2.6;
+        getTargetTreesForZone(ov.targetZone).forEach(tr => {
+          const p = pr(tr.x, tr.z);
+          ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, Math.PI * 2); ctx.stroke();
+        });
         ctx.restore();
+      } else {
+        const zp = getData()?.plots?.find(p => p.id === ov.targetZone);
+        const poly = zp?.polygon_xz || [];
+        if (poly.length >= 3) {
+          ctx.save();
+          ctx.beginPath();
+          poly.forEach(([px, pz], idx) => { const p = pr(px, pz); if (idx === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(6,182,212,0.12)';
+          ctx.fill();
+          ctx.setLineDash([8, 5]);
+          ctx.strokeStyle = '#0891b2';
+          ctx.lineWidth = 3.2;
+          ctx.stroke();
+          ctx.restore();
+        }
       }
     }
     const fbZone = (ov.irrOpen && ov.targetZone && ov.targetZone !== 'ALL') ? ov.targetZone : 'ALL';
@@ -1191,10 +1406,21 @@ function attachEngineHooks() {
     const fbEmitters = fbZone === 'ALL' ? ov.plan.emitters : ov.plan.emitters.filter(em => isInActiveZone(em, fbZone));
     const fbValves = fbZone === 'ALL' ? ov.plan.valves : ov.plan.valves.filter(v => isInActiveZone(v, fbZone));
     fbPipes.forEach(pp => {
+      const isSel = ov.selected?.type === 'PIPE' && ov.selected?.id === pp.id;
       ctx.beginPath();
       pp.pts.forEach(([x, z], i) => { const p = pr(x, z); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
-      ctx.strokeStyle = pp.kind === 'MAIN' ? '#0284c7' : '#06b6d4';
-      ctx.lineWidth = pp.kind === 'MAIN' ? 4.2 : 2.6; ctx.stroke();
+      ctx.strokeStyle = isSel ? '#f59e0b' : (pp.kind === 'MAIN' ? '#0284c7' : '#06b6d4');
+      ctx.lineWidth = pp.kind === 'MAIN' ? 4.4 : 2.8; ctx.stroke();
+      if (ov.irrOpen && ov.tool === 'SELECT') {
+        pp.pts.forEach(([x, z], idx) => {
+          const isStart = idx === 0, isEnd = idx === pp.pts.length - 1;
+          if (!isSel && !isStart && !isEnd) return;
+          const p = pr(x, z);
+          ctx.fillStyle = isStart ? '#16a34a' : (isEnd ? '#f97316' : '#fef08a');
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.arc(p.x, p.y, isSel ? 6.2 : 5.0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        });
+      }
     });
     if (ov.draftPipe && ov.draftPipe.pts.length) {
       ctx.save();
@@ -1318,8 +1544,19 @@ function attachEngineHooks() {
       const ud = pickIrr(e.clientX, e.clientY);
       if (ud) {
         if (ud.irrType === 'PIPE_NODE') {
+          ov.selected = { type: 'PIPE', id: ud.irrId };
           ov.dragging = { ...ud, moved: false };
           if (f3d.controls) f3d.controls.enabled = false;
+          renderIrrProps(); rebuildIrrigation();
+        } else if (ud.irrType === 'PIPE') {
+          const pp = ov.plan.pipes.find(x => x.id === ud.irrId);
+          const pt0 = hitTerrainOrPlane(e.clientX, e.clientY);
+          ov.selected = { type: 'PIPE', id: ud.irrId };
+          if (pp && pt0) {
+            ov.dragging = { irrType: 'PIPE_BODY', irrId: ud.irrId, startX: pt0.x, startZ: pt0.z, origPts: pp.pts.map(p => [p[0], p[1]]), moved: false };
+            if (f3d.controls) f3d.controls.enabled = false;
+          }
+          renderIrrProps(); rebuildIrrigation();
         } else {
           ov.selected = { type: ud.irrType, id: ud.irrId };
           if (['PUMP', 'VALVE', 'EMITTER'].includes(ud.irrType)) {
@@ -1338,18 +1575,24 @@ function attachEngineHooks() {
       if (ov.dragging.irrType === 'PIPE_NODE') {
         const pp = ov.plan.pipes.find(x => x.id === ov.dragging.irrId);
         if (pp) pp.pts[ov.dragging.nodeIdx] = [nx, nz];
+      } else if (ov.dragging.irrType === 'PIPE_BODY') {
+        const pp = ov.plan.pipes.find(x => x.id === ov.dragging.irrId);
+        if (pp && ov.dragging.origPts) {
+          const dx = pt.x - ov.dragging.startX, dz = pt.z - ov.dragging.startZ;
+          pp.pts = ov.dragging.origPts.map(([ox, oz]) => [Math.round((ox + dx) * 10) / 10, Math.round((oz + dz) * 10) / 10]);
+        }
       } else {
         const coll = ov.dragging.type === 'PUMP' ? ov.plan.pumps : (ov.dragging.type === 'VALVE' ? ov.plan.valves : ov.plan.emitters);
         const obj = coll.find(x => x.id === ov.dragging.id);
         if (obj) { obj.x = nx; obj.z = nz; }
       }
-      rebuildIrrigation();
+      renderIrrProps(); rebuildIrrigation();
     });
     window.addEventListener('pointerup', (e) => {
       if (ov.dragging) {
         const mv = ov.dragging.moved; ov.dragging = null;
         if (f3d.controls && !f3d.walkMode) f3d.controls.enabled = true;
-        if (mv) showDemoToast('Đã di chuyển (Ctrl+Z để hoàn tác)');
+        if (mv) showDemoToast('Đã di chuyển (Ctrl+Z để quay lại)');
         return;
       }
       if (!ov.irrOpen || ov.tool === 'SELECT' || !f3d.camera) return;
@@ -1358,6 +1601,97 @@ function attachEngineHooks() {
       const ud = ov.tool === 'DELETE' ? pickIrr(e.clientX, e.clientY) : null;
       const pt = hitTerrainOrPlane(e.clientX, e.clientY);
       if (ud || pt) applyIrrClickAt(pt ? pt.x : 0, pt ? pt.z : 0, ud);
+    });
+  } else if (f3d.fallbackCanvas) {
+    // Hỗ trợ kéo thả 2 đầu ống / thân ống / bơm / van / béc ngay trên bản đồ 2.5D Fallback
+    const fb = f3d.fallbackCanvas;
+    const screenToWorldFb = (clientX, clientY) => {
+      const rect = fb.getBoundingClientRect();
+      const mx = clientX - rect.left, my = clientY - rect.top;
+      const w = rect.width, h = rect.height;
+      let bx = 0, bz = 0, bd = Infinity;
+      for (let x = -110; x <= 105; x += 2.5) {
+        for (let z = -120; z <= 105; z += 2.5) {
+          const p = f3d.projectFallbackPoint(x, f3d.getTerrainHeight(x, z) + 0.85, z, w, h);
+          const d = Math.hypot(p.x - mx, p.y - my);
+          if (d < bd) { bd = d; bx = x; bz = z; }
+        }
+      }
+      return { x: Math.round(bx * 10) / 10, z: Math.round(bz * 10) / 10, mx, my, w, h };
+    };
+    fb.addEventListener('pointerdown', (e) => {
+      if (!ov.irrOpen || ov.tool !== 'SELECT') return;
+      const rect = fb.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      const w = rect.width, h = rect.height;
+      const pr = (x, z) => f3d.projectFallbackPoint(x, f3d.getTerrainHeight(x, z) + 0.85, z, w, h);
+      const zAct = ov.targetZone || 'ALL';
+      const pipes = zAct === 'ALL' ? ov.plan.pipes : ov.plan.pipes.filter(pp => isInActiveZone(pp, zAct, pp.kind === 'MAIN'));
+      const ems = zAct === 'ALL' ? ov.plan.emitters : ov.plan.emitters.filter(em => isInActiveZone(em, zAct));
+      // 1) 2 đầu / điểm uốn ống
+      for (const pp of pipes) {
+        for (let i = 0; i < pp.pts.length; i++) {
+          const p = pr(pp.pts[i][0], pp.pts[i][1]);
+          if (Math.hypot(p.x - mx, p.y - my) <= 13) {
+            ov.selected = { type: 'PIPE', id: pp.id };
+            ov.dragging = { irrType: 'PIPE_NODE', irrId: pp.id, nodeIdx: i, moved: false };
+            f3d.fbCamera.dragging = false; e.stopPropagation();
+            renderIrrProps(); rebuildIrrigation(); return;
+          }
+        }
+      }
+      // 2) Bơm / Van / Béc
+      for (const [arr, tp] of [[ov.plan.pumps, 'PUMP'], [ov.plan.valves, 'VALVE'], [ems, 'EMITTER']]) {
+        for (const obj of arr) {
+          const p = pr(obj.x, obj.z);
+          if (Math.hypot(p.x - mx, p.y - my) <= 13) {
+            ov.selected = { type: tp, id: obj.id };
+            ov.dragging = { type: tp, id: obj.id, moved: false };
+            f3d.fbCamera.dragging = false; e.stopPropagation();
+            renderIrrProps(); rebuildIrrigation(); return;
+          }
+        }
+      }
+      // 3) Thân ống (dời nguyên ống)
+      for (const pp of pipes) {
+        for (let i = 0; i < pp.pts.length - 1; i++) {
+          const a = pr(pp.pts[i][0], pp.pts[i][1]), b = pr(pp.pts[i + 1][0], pp.pts[i + 1][1]);
+          const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1;
+          const t = Math.max(0, Math.min(1, ((mx - a.x) * dx + (my - a.y) * dy) / l2));
+          if (Math.hypot(mx - (a.x + t * dx), my - (a.y + t * dy)) <= 10) {
+            const w0 = screenToWorldFb(e.clientX, e.clientY);
+            ov.selected = { type: 'PIPE', id: pp.id };
+            ov.dragging = { irrType: 'PIPE_BODY', irrId: pp.id, startX: w0.x, startZ: w0.z, origPts: pp.pts.map(p => [p[0], p[1]]), moved: false };
+            f3d.fbCamera.dragging = false; e.stopPropagation();
+            renderIrrProps(); rebuildIrrigation(); return;
+          }
+        }
+      }
+    }, true);
+    window.addEventListener('pointermove', (e) => {
+      if (!ov.dragging || f3d.webglReady) return;
+      const wpt = screenToWorldFb(e.clientX, e.clientY);
+      if (!ov.dragging.moved) { pushUndo(); ov.dragging.moved = true; }
+      if (ov.dragging.irrType === 'PIPE_NODE') {
+        const pp = ov.plan.pipes.find(x => x.id === ov.dragging.irrId);
+        if (pp) pp.pts[ov.dragging.nodeIdx] = [wpt.x, wpt.z];
+      } else if (ov.dragging.irrType === 'PIPE_BODY') {
+        const pp = ov.plan.pipes.find(x => x.id === ov.dragging.irrId);
+        if (pp && ov.dragging.origPts) {
+          const dx = wpt.x - ov.dragging.startX, dz = wpt.z - ov.dragging.startZ;
+          pp.pts = ov.dragging.origPts.map(([ox, oz]) => [Math.round((ox + dx) * 10) / 10, Math.round((oz + dz) * 10) / 10]);
+        }
+      } else {
+        const coll = ov.dragging.type === 'PUMP' ? ov.plan.pumps : (ov.dragging.type === 'VALVE' ? ov.plan.valves : ov.plan.emitters);
+        const obj = coll.find(x => x.id === ov.dragging.id);
+        if (obj) { obj.x = wpt.x; obj.z = wpt.z; }
+      }
+      renderIrrProps(); rebuildIrrigation();
+    });
+    window.addEventListener('pointerup', () => {
+      if (!ov.dragging || f3d.webglReady) return;
+      const mv = ov.dragging.moved; ov.dragging = null;
+      if (mv) showDemoToast('Đã di chuyển (Ctrl+Z để quay lại)');
     });
   }
   window.addEventListener('keydown', (e) => {

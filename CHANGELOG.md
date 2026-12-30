@@ -4,6 +4,20 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.24.0] - 2026-12-30 (`2027_01`)
+### Đổi `Hoàn tác` → `↩ Quay lại`, Kéo 2 Đầu / Di Chuyển / Thu Ngắn / Kéo Dài Ống & Thêm Khu `Tiêu`, `Sầu riêng`, `Ăn trái`, `Cau`
+- **Đổi toàn bộ chữ `Hoàn tác` → `↩ Quay lại` ([demo_overlay.js](static/js/demo_overlay.js)):** cập nhật nhãn nút `#irr-undo` và toàn bộ thông báo toast; đổi tên công cụ `Chọn / Kéo` → **`Di chuyển / Sửa`**.
+- **Di chuyển ống, kéo 2 đầu, kéo dài / thu ngắn & thêm điểm uốn trên cả 3D WebGL & 2.5D Fallback ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Khi ở chế độ **`Di chuyển / Sửa`**, **mọi đường ống** luôn hiện **chấm xanh lá (đầu bắt đầu)** và **chấm cam (đầu cuối)** — kéo trực tiếp để đổi hướng, kéo dài hoặc thu ngắn ống. Khi bấm chọn 1 ống sẽ hiện thêm **chấm vàng giữa** để uốn cong quanh cây/công trình.
+  - Kéo **thân ống (`PIPE_BODY`)** để **di chuyển nguyên đường ống** sang vị trí mới; kéo bơm/van/béc trực tiếp trên cả 3D WebGL và 2.5D.
+  - Bổ sung 4 nút chỉnh nhanh khi chọn ống trong mục **`3. Di chuyển / Sửa đối tượng`**: **`+ Kéo dài 5m`**, **`− Thu ngắn 5m`**, **`+ Điểm uốn`**, **`⇄ Đảo 2 đầu`** kèm dòng hiển thị **`Chiều dài: ... m`**.
+- **Mở rộng bộ chọn khu vực thiết kế ống & béc theo loại cây ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Bổ sung **4 khu cây mới** vào `#irr-target-zone`, `#irr-auto-plot` và lưới 2 hàng × 4 nút chọn nhanh: **`Hồ tiêu`**, **`Sầu riêng`**, **`Cây ăn trái (Xoài, Cam, Ổi...)`**, **`Hàng cau`**.
+  - Tự động gợi ý bán kính phun hợp lý (`3,5 m` tiêu · `5,5 m` sầu riêng · `4,5 m` ăn trái · `3,0 m` cau), vẽ vòng highlight cyan quanh đúng các cây của nhóm đó, tự định tuyến ống chính từ `Ao 1 / Ao 2 / Giếng` đến từng cây và cô lập riêng thống kê/hiển thị.
+- Tăng phiên bản **`v6.24.0`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.24.0`, cache-bust `?v=6.24.0`).
+
+---
+
 ## [v6.23.1] - 2026-12-30 (`2027_01`)
 ### Cô Lập Triệt Để Ống & Béc Theo Từng Khu Vực & Đồng Nhất Kiểu Chữ In Đậm Nét Mảnh
 - **Sửa triệt để lỗi chọn `Khu cà nhỏ` nhưng vẫn hiện / dính ống & béc của `Khu cà già` ([demo_overlay.js](static/js/demo_overlay.js)):**
