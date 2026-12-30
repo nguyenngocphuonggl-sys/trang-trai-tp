@@ -7,7 +7,7 @@
 // =========================================================================
 
 import * as THREE from 'three';
-import { FarmStreetView } from './streetview_2d.js?v=6.26.2';
+import { FarmStreetView } from './streetview_2d.js?v=6.26.3';
 
 const UNIT_PRICES = {
   PIPE_MAIN: { PVC: 22000, HDPE: 28000, PE: 16000 },

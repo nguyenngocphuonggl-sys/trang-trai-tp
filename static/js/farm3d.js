@@ -1445,11 +1445,12 @@ export class Farm3DEngine {
     );
     const canopyInst = new THREE.InstancedMesh(
       new THREE.DodecahedronGeometry(canopyR, 1),
+      // Dùng color: 0xffffff khi gọi setColorAt() để Three.js KHÔNG nhân bình phương làm tối tán cây!
       new THREE.MeshStandardMaterial({
-        color: canopyColor,
+        color: 0xffffff,
         emissive: canopyEmissive,
-        emissiveIntensity: canopyEmissiveIntensity,
-        roughness: 0.68,
+        emissiveIntensity: canopyEmissiveIntensity * 0.65,
+        roughness: 0.72,
       }),
       positions.length
     );
@@ -1458,10 +1459,10 @@ export class Farm3DEngine {
     const topCanopyInst = new THREE.InstancedMesh(
       new THREE.DodecahedronGeometry(canopyR * 0.68, 0),
       new THREE.MeshStandardMaterial({
-        color: topCanopyColor,
+        color: 0xffffff,
         emissive: canopyEmissive,
-        emissiveIntensity: canopyEmissiveIntensity * 0.8,
-        roughness: 0.64,
+        emissiveIntensity: canopyEmissiveIntensity * 0.5,
+        roughness: 0.68,
       }),
       positions.length
     );
@@ -1578,7 +1579,8 @@ export class Farm3DEngine {
     const frondCount = this.arecaPoints.length * 7;
     const frondInst = new THREE.InstancedMesh(
       new THREE.ConeGeometry(0.42, 2.7, 3),
-      new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.62, side: THREE.DoubleSide }),
+      // color: 0xffffff khi dùng setColorAt() để tránh nhân màu làm tối tàu lá cau
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.64, side: THREE.DoubleSide }),
       frondCount
     );
     const nutInst = new THREE.InstancedMesh(
@@ -1645,12 +1647,12 @@ export class Farm3DEngine {
     this.pepperTreeMeshes = [];
     if (!plots || !plots.length || !this.cropsGroup3D) return;
 
-    // Thu thập toàn bộ trụ tiêu hiển thị -> dựng bằng InstancedMesh (nhanh 60FPS kể cả >760 trụ!)
-    // Thiết kế tách biệt 100% với bụi cà phê tròn xanh lá:
-    //   • Trụ bê tông xám sáng cao thon (5.2m) lộ rõ thân + mũ vuông vàng kem trên đỉnh
-    //   • Dây lá tiêu hẹp màu xanh ngọc đậm (teal-emerald) quấn sát trụ
-    //   • Chùm quả tiêu đỏ thẫm & vàng hổ phách rủ quanh trụ
-    //   • Vòng chân tím gọn (không đè loang màu đỏ như trước!)
+    // Thu thập toàn bộ trụ tiêu hiển thị -> dựng bằng InstancedMesh (mượt 60FPS kể cả >760 trụ!)
+    // Thiết kế chân thực, sáng thoáng (KHÔNG dùng setColorAt() nhân chồng với material.color!):
+    //   • Trụ gỗ nâu sáng mảnh (3.7m, #d4a373) + đầu trụ gỗ bo tròn tự nhiên (#e6ccb2)
+    //   • Dây leo mảnh nâu nhạt quấn xoắn + 3 cụm lá tiêu xanh tươi thưa thoáng quanh trụ
+    //   • Gié/chùm hạt tiêu nhỏ rủ xuống (đỏ chín & vàng/xanh)
+    //   • Vòng chân đế màu tím sáng (#a855f7) giúp nhận diện ngay giữa vườn cà phê
     const treeOv = this.rawFarmData?.tree_overrides || {};
     const visiblePoles = [];
     plots.forEach(plot => {
@@ -1666,69 +1668,96 @@ export class Farm3DEngine {
 
     const count = visiblePoles.length;
     const pillarInst = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.14, 0.20, 5.2, 6),
-      new THREE.MeshStandardMaterial({ color: 0xc48f5a, emissive: 0x3f240e, emissiveIntensity: 0.24, roughness: 0.72 }),
+      new THREE.CylinderGeometry(0.11, 0.16, 3.7, 7),
+      new THREE.MeshStandardMaterial({ color: 0xd4a373, emissive: 0x452d17, emissiveIntensity: 0.22, roughness: 0.78 }),
       count
     );
     const capInst = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(0.46, 0.20, 0.46),
-      new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0x713f12, emissiveIntensity: 0.28, roughness: 0.45 }),
+      new THREE.CylinderGeometry(0.125, 0.115, 0.14, 7),
+      new THREE.MeshStandardMaterial({ color: 0xe6ccb2, emissive: 0x3b2a19, emissiveIntensity: 0.16, roughness: 0.74 }),
       count
     );
-    const vineInst = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.36, 0.50, 3.65, 7),
-      new THREE.MeshStandardMaterial({ color: 0x9c6234, emissive: 0x45260e, emissiveIntensity: 0.34, roughness: 0.68 }),
-      count
+    // Vòng xoắn dây tiêu bằng gỗ nâu nhạt (mảnh, sáng)
+    const vineWrapInst = new THREE.InstancedMesh(
+      new THREE.TorusGeometry(0.19, 0.032, 5, 10),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }),
+      count * 2
     );
-    const collarInst = new THREE.InstancedMesh(
-      new THREE.RingGeometry(0.46, 0.68, 12),
-      new THREE.MeshBasicMaterial({ color: 0x9333ea, transparent: true, opacity: 0.88, side: THREE.DoubleSide }),
-      count
-    );
-    const redSpikeInst = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.20, 6, 6),
-      new THREE.MeshStandardMaterial({ color: 0xe11d48, emissive: 0x881337, emissiveIntensity: 0.32, roughness: 0.35 }),
+    // 3 cụm lá tiêu nhỏ bám sát trụ (color: 0xffffff để setColorAt() KHÔNG bị nhân tối!)
+    const leafTuftInst = new THREE.InstancedMesh(
+      new THREE.DodecahedronGeometry(0.28, 0),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x0a2e16, emissiveIntensity: 0.16, roughness: 0.68 }),
       count * 3
     );
+    // Vòng chân đế tím sáng (color: 0xffffff để setColorAt() hiển thị đúng sắc tím!)
+    const collarInst = new THREE.InstancedMesh(
+      new THREE.RingGeometry(0.38, 0.56, 14),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88, side: THREE.DoubleSide }),
+      count
+    );
+    // Gié tiêu nhỏ rủ xuống (đỏ chín + xanh vàng)
+    const redSpikeInst = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.032, 0.048, 0.34, 5),
+      new THREE.MeshStandardMaterial({ color: 0xe11d48, emissive: 0x881337, emissiveIntensity: 0.25, roughness: 0.42 }),
+      count * 2
+    );
     const goldSpikeInst = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.16, 6, 6),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x713f12, emissiveIntensity: 0.35, roughness: 0.38 }),
+      new THREE.CylinderGeometry(0.028, 0.044, 0.30, 5),
+      new THREE.MeshStandardMaterial({ color: 0xebb305, emissive: 0x713f12, emissiveIntensity: 0.2, roughness: 0.45 }),
       count * 2
     );
 
-    const hitGeo = new THREE.CylinderGeometry(1.4, 1.4, 5.4, 6);
+    const hitGeo = new THREE.CylinderGeometry(1.15, 1.15, 4.1, 6);
     const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false });
     const dummy = new THREE.Object3D();
-    const liveVineCol = new THREE.Color(0x9c6234);
-    const deadVineCol = new THREE.Color(0x5c3a21);
-    const liveCollarCol = new THREE.Color(0x9333ea);
+    const liveVineStemCol = new THREE.Color(0xb07d4b);
+    const deadVineStemCol = new THREE.Color(0x8c6849);
+    const liveLeafCols = [new THREE.Color(0x46b963), new THREE.Color(0x5fd075), new THREE.Color(0x36a352)];
+    const deadLeafCol = new THREE.Color(0x9c7654);
+    const liveCollarCol = new THREE.Color(0xa855f7);
     const deadCollarCol = new THREE.Color(0xdc2626);
+    let wIdx = 0;
+    let lIdx = 0;
     let rIdx = 0;
     let gIdx = 0;
 
     visiblePoles.forEach(({ pp, pKey, ovInfo, isDead }, i) => {
       const gy = this.getTerrainHeight(pp.x, pp.z) + 0.28;
 
-      dummy.position.set(pp.x, gy + 2.6, pp.z);
+      dummy.position.set(pp.x, gy + 1.85, pp.z);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       pillarInst.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(pp.x, gy + 5.22, pp.z);
-      dummy.rotation.set(0, Math.PI * 0.25, 0);
+      dummy.position.set(pp.x, gy + 3.74, pp.z);
+      dummy.rotation.set(0, 0, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       capInst.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(pp.x, gy + 2.45, pp.z);
-      dummy.rotation.set(0, i * 0.6, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      vineInst.setMatrixAt(i, dummy.matrix);
-      vineInst.setColorAt(i, isDead ? deadVineCol : liveVineCol);
+      for (let w = 0; w < 2; w++) {
+        dummy.position.set(pp.x, gy + 1.2 + w * 1.15, pp.z);
+        dummy.rotation.set(Math.PI * 0.36, i * 0.5 + w * 1.4, 0.28);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        vineWrapInst.setMatrixAt(wIdx, dummy.matrix);
+        vineWrapInst.setColorAt(wIdx++, isDead ? deadVineStemCol : liveVineStemCol);
+      }
 
-      dummy.position.set(pp.x, gy + 0.20, pp.z);
+      for (let lv = 0; lv < 3; lv++) {
+        const ang = lv * 2.1 + (i % 5) * 0.45;
+        const rad = 0.24;
+        dummy.position.set(pp.x + Math.cos(ang) * rad, gy + 1.15 + lv * 0.86, pp.z + Math.sin(ang) * rad);
+        dummy.rotation.set(0.2, ang, 0.25);
+        const sc = 1.0 - lv * 0.08;
+        dummy.scale.set(sc * 1.12, sc * 0.72, sc * 0.92);
+        dummy.updateMatrix();
+        leafTuftInst.setMatrixAt(lIdx, dummy.matrix);
+        leafTuftInst.setColorAt(lIdx++, isDead ? deadLeafCol : liveLeafCols[(lv + i) % 3]);
+      }
+
+      dummy.position.set(pp.x, gy + 0.16, pp.z);
       dummy.rotation.set(-Math.PI / 2, 0, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
@@ -1736,26 +1765,26 @@ export class Farm3DEngine {
       collarInst.setColorAt(i, isDead ? deadCollarCol : liveCollarCol);
 
       if (!isDead) {
-        for (let b = 0; b < 3; b++) {
-          const ang = (b / 3) * Math.PI * 2 + (i % 5) * 0.4;
-          dummy.position.set(pp.x + Math.cos(ang) * 0.56, gy + 1.55 + b * 1.05, pp.z + Math.sin(ang) * 0.56);
-          dummy.rotation.set(0, 0, 0);
-          dummy.scale.set(1, 1.35, 1);
+        for (let b = 0; b < 2; b++) {
+          const ang = b * Math.PI + (i % 4) * 0.65;
+          dummy.position.set(pp.x + Math.cos(ang) * 0.36, gy + 1.38 + b * 1.05, pp.z + Math.sin(ang) * 0.36);
+          dummy.rotation.set(0.18 * Math.sin(ang), 0, -0.18 * Math.cos(ang));
+          dummy.scale.set(1, 1, 1);
           dummy.updateMatrix();
           redSpikeInst.setMatrixAt(rIdx++, dummy.matrix);
         }
         for (let b = 0; b < 2; b++) {
-          const ang = (b / 2) * Math.PI * 2 + 0.85 + (i % 4) * 0.35;
-          dummy.position.set(pp.x + Math.cos(ang) * 0.54, gy + 2.15 + b * 1.25, pp.z + Math.sin(ang) * 0.54);
-          dummy.rotation.set(0, 0, 0);
-          dummy.scale.set(1, 1.25, 1);
+          const ang = b * Math.PI + 1.45 + (i % 3) * 0.5;
+          dummy.position.set(pp.x + Math.cos(ang) * 0.34, gy + 1.78 + b * 0.85, pp.z + Math.sin(ang) * 0.34);
+          dummy.rotation.set(0.15 * Math.sin(ang), 0, -0.15 * Math.cos(ang));
+          dummy.scale.set(1, 1, 1);
           dummy.updateMatrix();
           goldSpikeInst.setMatrixAt(gIdx++, dummy.matrix);
         }
       }
 
       const hitMesh = new THREE.Mesh(hitGeo, hitMat);
-      hitMesh.position.set(pp.x, gy + 2.7, pp.z);
+      hitMesh.position.set(pp.x, gy + 2.05, pp.z);
       hitMesh.userData = {
         type: 'PLOT_PEPPER',
         kind: 'PEPPER',
@@ -1777,14 +1806,15 @@ export class Farm3DEngine {
       this.cropsGroup3D.add(hitMesh);
     });
 
-    if (vineInst.instanceColor) vineInst.instanceColor.needsUpdate = true;
+    if (vineWrapInst.instanceColor) vineWrapInst.instanceColor.needsUpdate = true;
+    if (leafTuftInst.instanceColor) leafTuftInst.instanceColor.needsUpdate = true;
     if (collarInst.instanceColor) collarInst.instanceColor.needsUpdate = true;
     redSpikeInst.count = rIdx;
     redSpikeInst.instanceMatrix.needsUpdate = true;
     goldSpikeInst.count = gIdx;
     goldSpikeInst.instanceMatrix.needsUpdate = true;
 
-    this.cropsGroup3D.add(pillarInst, capInst, vineInst, collarInst, redSpikeInst, goldSpikeInst);
+    this.cropsGroup3D.add(pillarInst, capInst, vineWrapInst, leafTuftInst, collarInst, redSpikeInst, goldSpikeInst);
   }
 
   buildSpecialTrees3D(specialTrees) {
@@ -3681,7 +3711,7 @@ export class Farm3DEngine {
         }
       });
 
-      // 8b. Trụ hồ tiêu leo cột màu nâu ấm (không làm tối bản đồ) + mũ vàng kem + chùm đỏ/vàng + chân đế tím gọn!
+      // 8b. Trụ hồ tiêu chân thực, sáng thoáng: trụ gỗ nâu sáng mảnh + dây leo + cụm lá tim xanh tươi + gié tiêu rủ + chân tím gọn!
       const treeOvPep = this.rawFarmData?.tree_overrides || {};
       (this.plotPepperPoints.get(plot.id) || []).forEach(pp => {
         const ovP = treeOvPep[`PP:${pp.plotId}:${pp.rowNumber}:${pp.slotIndex ?? 0}`] || {};
@@ -3689,39 +3719,34 @@ export class Farm3DEngine {
         const isDead = ovP.status === 'DEAD';
         const gy = this.getTerrainHeight(pp.x, pp.z) + 0.3;
         const base = this.projectFallbackPoint(pp.x, gy, pp.z, w, h);
-        const top = this.projectFallbackPoint(pp.x, gy + 6.4, pp.z, w, h);
+        const top = this.projectFallbackPoint(pp.x, gy + 5.2, pp.z, w, h);
         const z = c.zoom;
-        const vw = Math.max(1.8, 1.9 * z);
-        // Vòng chân đế tím gọn nhận diện nhanh trụ tiêu
-        ctx.strokeStyle = isDead ? '#dc2626' : '#9333ea';
-        ctx.lineWidth = Math.max(1.2, 1.25 * z);
-        ctx.beginPath(); ctx.ellipse(base.x, base.y, Math.max(2.6, 2.9 * z), Math.max(1.5, 1.65 * z), 0, 0, Math.PI * 2); ctx.stroke();
-        // Trụ gỗ/nâu sáng vươn cao khỏi tán
-        ctx.strokeStyle = '#7c4a21'; ctx.lineWidth = Math.max(2.6, 3.0 * z); ctx.lineCap = 'butt';
+        const pw = Math.max(1.8, 2.0 * z);
+        // Vòng chân đế tím sáng gọn nhận diện ngay trụ tiêu
+        ctx.strokeStyle = isDead ? '#dc2626' : '#a855f7';
+        ctx.lineWidth = Math.max(1.15, 1.2 * z);
+        ctx.beginPath(); ctx.ellipse(base.x, base.y, Math.max(2.4, 2.7 * z), Math.max(1.3, 1.45 * z), 0, 0, Math.PI * 2); ctx.stroke();
+        // Trụ gỗ nâu sáng vươn lên + đầu trụ bo tròn tự nhiên (bỏ hộp vàng thô!)
+        ctx.strokeStyle = '#9c6f44'; ctx.lineWidth = pw + 0.9; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y); ctx.stroke();
-        ctx.strokeStyle = '#d4a373'; ctx.lineWidth = Math.max(1.4, 1.7 * z);
+        ctx.strokeStyle = '#e0b88a'; ctx.lineWidth = pw;
         ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y); ctx.stroke();
-        // Thân trụ tiêu màu nâu ấm (sáng rõ, không tối đen)
+        // Dây leo quấn nhẹ + lá tim xanh bóng nhỏ bám dọc trụ
         for (let lv = 0; lv < 3; lv++) {
-          const f = 0.24 + lv * 0.22;
-          const lx = base.x + (top.x - base.x) * f;
+          const f = 0.28 + lv * 0.24;
+          const side = lv % 2 === 0 ? 1 : -1;
+          const lx = base.x + (top.x - base.x) * f + side * pw * 0.55;
           const ly = base.y + (top.y - base.y) * f;
-          const rw = vw * (0.98 - lv * 0.08);
-          const rh = vw * 0.62;
-          ctx.fillStyle = isDead ? '#5c3a21' : (lv % 2 === 0 ? '#9a6334' : '#b07542');
-          ctx.beginPath(); ctx.ellipse(lx, ly, rw, rh, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = isDead ? '#78502e' : '#d9a973';
-          ctx.beginPath(); ctx.ellipse(lx - rw * 0.2, ly - rh * 0.2, Math.max(0.6, rw * 0.45), Math.max(0.6, rh * 0.42), 0, 0, Math.PI * 2); ctx.fill();
+          const lr = Math.max(1.5, 1.65 * z);
+          ctx.fillStyle = isDead ? '#9c7654' : (lv === 1 ? '#22c55e' : '#16a34a');
+          ctx.beginPath(); ctx.ellipse(lx, ly, lr * 0.95, lr * 0.6, side * 0.45, 0, Math.PI * 2); ctx.fill();
           if (!isDead) {
-            ctx.fillStyle = lv === 1 ? '#facc15' : '#e11d48';
-            ctx.beginPath(); ctx.arc(lx + rw * 0.62, ly + rh * 0.16, Math.max(0.85, 0.85 * z), 0, Math.PI * 2); ctx.fill();
+            // Gié tiêu rủ mảnh (đỏ chín / vàng)
+            ctx.strokeStyle = lv === 1 ? '#eab308' : '#e11d48';
+            ctx.lineWidth = Math.max(0.85, 0.85 * z);
+            ctx.beginPath(); ctx.moveTo(lx + side * lr * 0.45, ly + lr * 0.15); ctx.lineTo(lx + side * lr * 0.45, ly + lr * 1.15); ctx.stroke();
           }
         }
-        // Mũ trụ vàng kem nổi bật trên đỉnh (phân biệt ngay với tán cà phê tròn!)
-        const cw = Math.max(2.6, 2.8 * z);
-        ctx.fillStyle = '#fef08a'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = 0.85;
-        ctx.fillRect(top.x - cw * 0.5, top.y - cw * 0.42, cw, cw * 0.68);
-        ctx.strokeRect(top.x - cw * 0.5, top.y - cw * 0.42, cw, cw * 0.68);
       });
     });
 

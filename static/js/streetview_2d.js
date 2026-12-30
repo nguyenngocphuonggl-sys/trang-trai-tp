@@ -704,7 +704,7 @@ export class FarmStreetView {
       });
     });
 
-    // Trụ hồ tiêu trong Đi dạo 5D: trụ bê tông xám sáng + mũ vàng kem + dây lá tiêu hẹp xanh ngọc + chùm tiêu đỏ/vàng!
+    // Trụ hồ tiêu chân thực trong Đi dạo 5D: trụ gỗ nâu sáng thon có vân gỗ + dây leo xoắn chữ S + lá tim xanh bóng + gié tiêu rủ + chân đế tím!
     const treeOvSv = data.tree_overrides || f3d.rawFarmData?.tree_overrides || {};
     plotsAll.forEach(plot => {
       (f3d.plotPepperPoints?.get(plot.id) || []).forEach((pp, idx) => {
@@ -714,39 +714,102 @@ export class FarmStreetView {
         const d = Math.hypot(pp.x - camX, pp.z - camZ);
         if (d < 1.4 || (d > 78 && idx % 2 === 1)) return;
         pushIfVisible(pp.x, pp.z, 0, (g) => {
-          const bp = g.p, tp = proj(pp.x, g.gy + 3.9, pp.z); if (!tp) return;
-          const postW = Math.max(2.4, 0.28 * bp.s);
-          const colW = Math.max(3.6, 0.52 * bp.s);
-          // Vòng chân đế tím gọn phân biệt ngay với cây cà phê
-          ctx.strokeStyle = isDead ? '#dc2626' : '#9333ea'; ctx.lineWidth = Math.max(1.3, 0.11 * bp.s);
-          ctx.beginPath(); ctx.ellipse(bp.x, bp.y + 0.6, colW * 1.15, Math.max(1.5, colW * 0.3), 0, 0, Math.PI * 2); ctx.stroke();
-          // Trụ gỗ nâu ấm (viền nâu đậm + lõi nâu sáng)
-          ctx.strokeStyle = '#7c4a21'; ctx.lineWidth = postW + 1.2; ctx.lineCap = 'butt';
-          ctx.beginPath(); ctx.moveTo(bp.x, bp.y); ctx.lineTo(tp.x, tp.y); ctx.stroke();
-          ctx.strokeStyle = '#d4a373'; ctx.lineWidth = postW;
-          ctx.beginPath(); ctx.moveTo(bp.x, bp.y); ctx.lineTo(tp.x, tp.y); ctx.stroke();
-          // Thân trụ tiêu màu nâu ấm (sáng rõ, không làm tối bản đồ!)
-          const stemH = bp.y - tp.y;
-          [0.32, 0.52, 0.72].forEach((f, lv) => {
-            const ly = tp.y + stemH * f;
-            const rx = colW * (0.95 - lv * 0.08);
-            const ry = Math.max(2.4, stemH * 0.12);
-            ctx.fillStyle = isDead ? '#5c3a21' : (lv % 2 === 0 ? '#9a6334' : '#b07542');
-            ctx.beginPath(); ctx.ellipse(bp.x, ly, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = isDead ? '#78502e' : '#d9a973';
-            ctx.beginPath(); ctx.ellipse(bp.x - rx * 0.25, ly - ry * 0.25, rx * 0.45, ry * 0.42, 0, 0, Math.PI * 2); ctx.fill();
-            if (!isDead && d < 46) {
-              ctx.fillStyle = lv === 1 ? '#facc15' : '#e11d48';
-              const br = Math.max(1.2, rx * 0.22);
-              ctx.beginPath(); ctx.arc(bp.x + rx * 0.75, ly + ry * 0.25, br, 0, Math.PI * 2); ctx.fill();
-              ctx.beginPath(); ctx.arc(bp.x - rx * 0.72, ly + ry * 0.35, br * 0.85, 0, Math.PI * 2); ctx.fill();
+          const bp = g.p, tp = proj(pp.x, g.gy + 3.5, pp.z); if (!tp) return;
+          const stemH = Math.max(12, bp.y - tp.y);
+          const postW = Math.max(2.4, 0.24 * bp.s);
+          // Bóng đổ mềm + vòng chân đế tím sáng phân biệt ngay với cây cà phê
+          ctx.fillStyle = 'rgba(28,16,8,0.24)';
+          ctx.beginPath(); ctx.ellipse(bp.x + 1.5, bp.y + 0.6, postW * 1.45, Math.max(1.4, postW * 0.42), 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = isDead ? '#dc2626' : '#a855f7'; ctx.lineWidth = Math.max(1.4, 0.1 * bp.s);
+          ctx.beginPath(); ctx.ellipse(bp.x, bp.y + 0.5, postW * 2.05, Math.max(1.8, postW * 0.56), 0, 0, Math.PI * 2); ctx.stroke();
+
+          // Thân trụ gỗ nâu sáng thon dần lên đỉnh (bo tròn tự nhiên, bỏ hẳn khối vuông vàng!)
+          const bHW = postW * 0.58, tHW = postW * 0.42;
+          ctx.fillStyle = '#d4a373';
+          ctx.strokeStyle = '#9c6f44';
+          ctx.lineWidth = Math.max(0.8, postW * 0.1);
+          ctx.beginPath();
+          ctx.moveTo(bp.x - bHW, bp.y);
+          ctx.lineTo(tp.x - tHW, tp.y);
+          ctx.quadraticCurveTo(tp.x, tp.y - tHW * 0.7, tp.x + tHW, tp.y);
+          ctx.lineTo(bp.x + bHW, bp.y);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          // Nửa bóng nắng & vân gỗ mảnh dọc trụ
+          ctx.fillStyle = 'rgba(255,245,230,0.32)';
+          ctx.beginPath();
+          ctx.moveTo(bp.x - bHW * 0.85, bp.y); ctx.lineTo(tp.x - tHW * 0.85, tp.y);
+          ctx.lineTo(tp.x - tHW * 0.05, tp.y); ctx.lineTo(bp.x - bHW * 0.05, bp.y);
+          ctx.closePath(); ctx.fill();
+          if (d < 34) {
+            ctx.strokeStyle = 'rgba(138,94,52,0.4)'; ctx.lineWidth = Math.max(0.6, postW * 0.05);
+            ctx.beginPath();
+            ctx.moveTo(bp.x + bHW * 0.18, bp.y - stemH * 0.06); ctx.lineTo(tp.x + tHW * 0.18, tp.y + stemH * 0.08);
+            ctx.moveTo(bp.x - bHW * 0.28, bp.y - stemH * 0.22); ctx.lineTo(tp.x - tHW * 0.28, tp.y + stemH * 0.34);
+            ctx.stroke();
+          }
+
+          // Dây tiêu nâu gỗ mảnh quấn xoắn chữ S sát theo thân trụ
+          ctx.strokeStyle = isDead ? '#7c5c3e' : '#8b5a2b';
+          ctx.lineWidth = Math.max(1.2, postW * 0.18);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          const steps = 16;
+          for (let s = 0; s <= steps; s++) {
+            const f = 0.08 + (s / steps) * 0.78;
+            const cx = bp.x + (tp.x - bp.x) * f;
+            const cy = bp.y - stemH * f;
+            const xo = Math.sin(f * Math.PI * 4.5 + idx) * (postW * 0.56);
+            if (s === 0) ctx.moveTo(cx + xo, cy);
+            else ctx.lineTo(cx + xo, cy);
+          }
+          ctx.stroke();
+
+          // Từng cặp lá tiêu hình tim xanh bóng + gié tiêu nhỏ rủ xuống (thưa thoáng chân thực!)
+          const leafNodes = [0.22, 0.36, 0.50, 0.64, 0.77];
+          const leafBase = Math.max(2.6, postW * 0.72);
+          leafNodes.forEach((f, li) => {
+            const nx = bp.x + (tp.x - bp.x) * f;
+            const ny = bp.y - stemH * f;
+            const side = li % 2 === 0 ? 1 : -1;
+            const sway = Math.sin(performance.now() * 0.0022 + pp.x * 0.4 + li) * leafBase * 0.08;
+            // Vẽ 2 lá hình tim đối xứng bám quanh trụ
+            [-1, 1].forEach((dir) => {
+              const lx = nx + dir * (postW * 0.68 + leafBase * 0.35) + sway;
+              const ly = ny + (dir === side ? -leafBase * 0.1 : leafBase * 0.18);
+              const lSz = leafBase * (dir === side ? 1.05 : 0.85);
+              ctx.save();
+              ctx.translate(lx, ly);
+              ctx.rotate(dir * 0.52);
+              ctx.fillStyle = isDead ? '#9c7654' : (dir === side ? '#22c55e' : '#16a34a');
+              ctx.beginPath();
+              ctx.moveTo(0, -lSz * 0.55);
+              ctx.quadraticCurveTo(lSz * 0.78, -lSz * 0.15, 0, lSz * 0.72);
+              ctx.quadraticCurveTo(-lSz * 0.78, -lSz * 0.15, 0, -lSz * 0.55);
+              ctx.fill();
+              if (!isDead && d < 40) {
+                ctx.strokeStyle = '#86efac'; ctx.lineWidth = Math.max(0.6, lSz * 0.08);
+                ctx.beginPath(); ctx.moveTo(0, -lSz * 0.4); ctx.lineTo(0, lSz * 0.52); ctx.stroke();
+              }
+              ctx.restore();
+            });
+            // Gié tiêu rủ thẳng xuống (chuỗi 4 hạt nhỏ xanh / vàng / đỏ chín)
+            if (!isDead && d < 48 && li < 4) {
+              const sx = nx + side * (postW * 0.58 + leafBase * 0.25) + sway * 1.1;
+              const sy = ny + leafBase * 0.38;
+              const spLen = leafBase * 1.18;
+              ctx.strokeStyle = '#65a30d'; ctx.lineWidth = Math.max(0.8, leafBase * 0.1);
+              ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, sy + spLen); ctx.stroke();
+              const beadCol = li === 1 ? '#facc15' : (li === 3 ? '#84cc16' : '#dc2626');
+              const beadR = Math.max(0.9, leafBase * 0.16);
+              ctx.fillStyle = beadCol;
+              for (let bd = 0; bd < 4; bd++) {
+                ctx.beginPath();
+                ctx.arc(sx + (bd % 2 === 0 ? -beadR * 0.35 : beadR * 0.35), sy + spLen * (0.2 + bd * 0.22), beadR, 0, Math.PI * 2);
+                ctx.fill();
+              }
             }
           });
-          // Mũ trụ vuông vàng kem ở đỉnh trụ
-          const cw = Math.max(4.5, postW * 1.9);
-          ctx.fillStyle = '#fef08a'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = 1;
-          ctx.fillRect(tp.x - cw * 0.5, tp.y - cw * 0.45, cw, cw * 0.55);
-          ctx.strokeRect(tp.x - cw * 0.5, tp.y - cw * 0.45, cw, cw * 0.55);
         });
       });
     });

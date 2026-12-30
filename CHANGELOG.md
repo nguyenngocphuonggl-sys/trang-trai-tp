@@ -4,6 +4,20 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.26.3] - 2026-12-30 (`2027_01`)
+### Sửa Triệt Để Lỗi Nhân Màu Làm Tối `InstancedMesh` & Thiết Kế Lại Trụ Tiêu Gỗ Leo Lá Chân Thực
+- **Sửa lỗi gốc làm tối cả bản đồ 3D WebGL ([farm3d.js](static/js/farm3d.js)):**
+  - Three.js **nhân `material.color * instanceColor`** mỗi khi gọi `setColorAt()`. Trước đây cả **5** `InstancedMesh` (`canopyInst`, `topCanopyInst`, `frondInst`, `vineInst`, `collarInst`) đều đặt trùng màu lên `material.color` khiến màu bị **nhân bình phương tối sầm** (trụ tiêu nâu `0x9c6234` biến thành nâu đen socola, tán cà già cũng tối hơn thực tế).
+  - Đổi toàn bộ `material.color` của các `InstancedMesh` dùng `setColorAt()` về **`0xffffff`**, trả lại đúng màu gốc tươi sáng cho **cà già / cà trung / cà nhỏ**, **hàng cau**, **lá tiêu** và **vòng chân đế tím**.
+- **Thiết kế lại trụ tiêu chân thực, mảnh gọn & sáng thoáng trên 3D / 2.5D / 5D ([farm3d.js](static/js/farm3d.js), [streetview_2d.js](static/js/streetview_2d.js), [index.html](static/index.html), [demo_overlay.css](static/css/demo_overlay.css)):**
+  - **Bỏ hoàn toàn** kiểu 3 hình tròn nâu chồng nhau và khối hộp vàng vuông thô trên đỉnh trụ.
+  - **3D WebGL (`buildPlotPepperTrees3D`):** **Trụ gỗ nâu sáng mảnh** (`3.7m`, `0xd4a373`) + đầu trụ bo tròn tự nhiên (`0xe6ccb2`) + **2 vòng xoắn dây tiêu gỗ** + **3 cụm lá tiêu xanh tươi** thưa thoáng + **gié tiêu rủ nhỏ** (đỏ chín / vàng) + **vòng chân đế tím sáng** (`0xa855f7`).
+  - **2.5D Fallback & 5D Street View:** **Trụ gỗ nâu sáng thuôn dần có vân gỗ** và đầu bo tròn + **dây leo xoắn chữ S** bám sát trụ + **cặp lá tiêu hình tim xanh bóng** (có gân giữa, đung đưa nhẹ theo gió) + **chuỗi gié tiêu rủ 4 hạt** (xanh/vàng/đỏ) + **vòng chân tím nổi bật**.
+  - Cập nhật chú thích **`#hud-crop-legend`** thành **`Tiêu (trụ gỗ nâu • lá leo • chân tím)`**.
+- Tăng phiên bản **`v6.26.3`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.26.3`, cache-bust `?v=6.26.3`).
+
+---
+
 ## [v6.26.2] - 2026-12-30 (`2027_01`)
 ### Luống Rau / Luống Hoa Chân Thực Có Gió Lung Lay & Trụ Tiêu Màu Nâu Sáng Ấm (Giữ Chân Đế Tím)
 - **Nâng cấp luống rau & luống hoa chân thực kèm hiệu ứng gió thổi lung lay ([farm3d.js](static/js/farm3d.js), [streetview_2d.js](static/js/streetview_2d.js)):**
