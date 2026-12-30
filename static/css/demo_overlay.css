@@ -263,6 +263,29 @@ body.ov-demo-active .hud-btn {
   padding: 4px;
   border-radius: 10px;
   backdrop-filter: blur(8px);
+  transition: right 0.2s ease;
+}
+/* Chống đè khi mở khung chi tiết khu đất bên phải (#plot-inspector-drawer) */
+.stage-3d-wrapper .plot-inspector-drawer {
+  z-index: 60 !important;
+}
+.stage-3d-wrapper:has(#plot-inspector-drawer.open) .ov-hud-top-right {
+  right: 382px;
+}
+html[data-theme="light"] #plot-inspector-drawer #drawer-plot-variety {
+  color: rgba(255, 255, 255, 0.90) !important;
+}
+html[data-theme="light"] #plot-inspector-drawer #btn-close-drawer {
+  background: rgba(255, 255, 255, 0.20) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.40) !important;
+}
+@media (max-width: 900px) {
+  .stage-3d-wrapper:has(#plot-inspector-drawer.open) .ov-hud-top-right {
+    right: 8px;
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 [data-theme="light"] .ov-hud-top-right {
   background: rgba(255, 255, 255, 0.92);

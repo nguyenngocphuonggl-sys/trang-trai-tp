@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trang trại T&amp;P — Quản Lý Trang Trại Thông Minh 3D (Vụ 2027)</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23059669'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E🌿%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=6.20.1" />
-  <link rel="stylesheet" href="/static/css/demo_overlay.css?v=6.20.1" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=6.21.0" />
+  <link rel="stylesheet" href="/static/css/demo_overlay.css?v=6.21.0" />
   <!-- Import Map cho Three.js ES Modules local (Tuân thủ AGENTS.md) -->
   <script type="importmap">
     {
@@ -77,7 +77,7 @@
 
       <div class="sidebar-footer">
         <button class="version-pill-btn" id="btn-sidebar-version" title="Xem lịch sử phiên bản & bản sao lưu">
-          <span>🔖 <strong id="sidebar-version-label">v6.20.1</strong></span>
+          <span>🔖 <strong id="sidebar-version-label">v6.21.0</strong></span>
           <span id="sidebar-version-sub" style="font-size:10.5px;opacity:0.8;">Bản mới nhất</span>
         </button>
       </div>
@@ -2157,7 +2157,8 @@
             </div>
             <div class="form-group">
               <label>Vị trí đã chọn (tự lấy)</label>
-              <div id="pin-coord-preview" class="form-control" style="font-size:12px;color:var(--emerald-400);font-weight:700;">X: 0 • Z: 0 • 695m</div>
+              <div id="pin-coord-preview" class="form-control" style="font-size:12px;color:#065f46;font-weight:700;">X: 0 • Z: 0 • 695m</div>
+              <input type="hidden" id="pin-tree-edit-id" value="" />
               <input type="hidden" id="pin-tree-x" value="0" />
               <input type="hidden" id="pin-tree-z" value="0" />
             </div>
@@ -2166,9 +2167,15 @@
             <label for="pin-tree-note">Ghi chú (tùy chọn)</label>
             <input type="text" id="pin-tree-note" class="form-control" placeholder="VD: Trồng mới tháng 06/2027, cạnh bờ ao..." />
           </div>
-          <div style="display:flex;justify-content:flex-end;gap:8px;">
-            <button type="button" class="btn btn-secondary btn-sm" data-close-modal="modal-pin-tree">Đóng</button>
-            <button type="submit" class="btn btn-primary btn-sm">📍 Lưu ghim cây lên bản đồ</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-amber btn-sm" id="btn-pin-move-on-map" style="display:none;">↔️ Di chuyển trên bản đồ</button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-pin-delete-current" style="display:none;">🗑️ Xóa cây này</button>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="btn btn-secondary btn-sm" data-close-modal="modal-pin-tree">Đóng</button>
+              <button type="submit" class="btn btn-primary btn-sm" id="btn-pin-save-submit">📍 Lưu ghim cây lên bản đồ</button>
+            </div>
           </div>
         </form>
 
@@ -2255,7 +2262,7 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toast-container"></div>
 
-  <script type="module" src="/static/js/app.js?v=6.20.1"></script>
-  <script type="module" src="/static/js/demo_overlay.js?v=6.20.1"></script>
+  <script type="module" src="/static/js/app.js?v=6.21.0"></script>
+  <script type="module" src="/static/js/demo_overlay.js?v=6.21.0"></script>
 </body>
 </html>

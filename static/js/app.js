@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.20.1';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.21.0';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -442,7 +442,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.20.1' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.21.0' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -756,7 +756,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.20.1'}`;
+  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.21.0'}`;
   const pondBadge = document.getElementById('kpi-pond-area-badge');
   if (pondBadge && state.data?.pond_areas) {
     const pa = state.data.pond_areas;
@@ -3297,6 +3297,7 @@ function renderPinnedTreesList() {
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0;">
         <button type="button" class="btn btn-secondary btn-sm" data-focus-pin-x="${t.x}" data-focus-pin-z="${t.z}" title="Bay tới xem cây này trên bản đồ 5D">🎯 Xem</button>
+        <button type="button" class="btn btn-amber btn-sm" data-edit-pin-id="${t.id}" title="Sửa tên, loại cây hoặc di chuyển vị trí">✏️</button>
         <button type="button" class="btn btn-danger btn-sm" data-del-pin-id="${t.id}" data-del-pin-name="${(t.name || '').replace(/"/g, '&quot;')}" title="Gỡ cây khỏi bản đồ">✕</button>
       </div>
     </div>`;
@@ -3307,6 +3308,10 @@ function renderPinnedTreesList() {
     switchTab('tab-overview');
     state.farm3d?.focusPoint3D(Number(btn.dataset.focusPinX), Number(btn.dataset.focusPinZ));
   }));
+  box.querySelectorAll('[data-edit-pin-id]').forEach(btn => btn.addEventListener('click', () => {
+    const found = list.find(x => x.id === btn.dataset.editPinId);
+    if (found) openPinTreeModal(null, found);
+  }));
   box.querySelectorAll('[data-del-pin-id]').forEach(btn => btn.addEventListener('click', async () => {
     if (!confirm(`Gỡ "${btn.dataset.delPinName}" khỏi bản đồ 5D?`)) return;
     const res = await apiCall(`/api/custom-trees/${encodeURIComponent(btn.dataset.delPinId)}`, 'DELETE');
@@ -3315,12 +3320,38 @@ function renderPinnedTreesList() {
   }));
 }
 
-function openPinTreeModal(pt = null) {
-  if (pt) {
-    document.getElementById('pin-tree-x').value = String(pt.x);
-    document.getElementById('pin-tree-z').value = String(pt.z);
+function openPinTreeModal(pt = null, existingTree = null) {
+  const editIdEl = document.getElementById('pin-tree-edit-id');
+  const btnMove = document.getElementById('btn-pin-move-on-map');
+  const btnDel = document.getElementById('btn-pin-delete-current');
+  const btnSub = document.getElementById('btn-pin-save-submit');
+
+  if (existingTree) {
+    if (editIdEl) editIdEl.value = existingTree.id || '';
+    document.getElementById('pin-tree-x').value = String(existingTree.x);
+    document.getElementById('pin-tree-z').value = String(existingTree.z);
+    const tType = (existingTree.type || 'OTHER').toUpperCase();
+    document.getElementById('pin-tree-type').value = tType;
+    document.getElementById('pin-tree-name').value = existingTree.name || '';
+    document.getElementById('pin-tree-note').value = existingTree.note || '';
+    document.querySelectorAll('#pin-type-grid .pin-type-btn').forEach(b => b.classList.toggle('active', b.dataset.pinType === tType));
+    const elM = Math.round(684 + (state.farm3d?.getTerrainHeight(existingTree.x, existingTree.z) || 0));
     const preview = document.getElementById('pin-coord-preview');
-    if (preview) preview.textContent = `X: ${Number(pt.x).toFixed(1)} • Z: ${Number(pt.z).toFixed(1)} • ${pt.elevation_m || 695}m`;
+    if (preview) preview.textContent = `X: ${Number(existingTree.x).toFixed(1)} • Z: ${Number(existingTree.z).toFixed(1)} • ${elM}m`;
+    if (btnMove) btnMove.style.display = '';
+    if (btnDel) btnDel.style.display = '';
+    if (btnSub) btnSub.textContent = '💾 Lưu thay đổi';
+  } else {
+    if (editIdEl) editIdEl.value = '';
+    if (btnMove) btnMove.style.display = 'none';
+    if (btnDel) btnDel.style.display = 'none';
+    if (btnSub) btnSub.textContent = '📍 Lưu ghim cây lên bản đồ';
+    if (pt) {
+      document.getElementById('pin-tree-x').value = String(pt.x);
+      document.getElementById('pin-tree-z').value = String(pt.z);
+      const preview = document.getElementById('pin-coord-preview');
+      if (preview) preview.textContent = `X: ${Number(pt.x).toFixed(1)} • Z: ${Number(pt.z).toFixed(1)} • ${pt.elevation_m || 695}m`;
+    }
   }
   renderPinnedTreesList();
   openModal('modal-pin-tree');
@@ -3539,8 +3570,34 @@ function bindUiEvents() {
       if (nameInput) nameInput.value = btn.dataset.pinName;
     });
   });
+  document.getElementById('btn-pin-move-on-map')?.addEventListener('click', () => {
+    const editId = (document.getElementById('pin-tree-edit-id')?.value || '').trim();
+    if (!editId) return;
+    const list = state.data?.custom_trees || state.data?.special_trees || [];
+    const target = list.find(x => x.id === editId);
+    if (!target) return;
+    state.movingTree = {
+      id: target.id,
+      type: document.getElementById('pin-tree-type')?.value || target.type,
+      name: (document.getElementById('pin-tree-name')?.value || target.name).trim(),
+      note: (document.getElementById('pin-tree-note')?.value || target.note || '').trim(),
+    };
+    closeModal('modal-pin-tree');
+    setPinModeUi(true);
+    showToast(`↔️ Bấm vào vị trí mới trên bản đồ để di chuyển "${state.movingTree.name}"!`);
+  });
+  document.getElementById('btn-pin-delete-current')?.addEventListener('click', async () => {
+    const editId = (document.getElementById('pin-tree-edit-id')?.value || '').trim();
+    const nm = (document.getElementById('pin-tree-name')?.value || 'cây này').trim();
+    if (!editId || !confirm(`Xóa "${nm}" khỏi bản đồ 5D?`)) return;
+    const res = await apiCall(`/api/custom-trees/${encodeURIComponent(editId)}`, 'DELETE');
+    showToast(res.message);
+    closeModal('modal-pin-tree');
+    await loadBootstrapData();
+  });
   document.getElementById('form-pin-tree')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const editId = (document.getElementById('pin-tree-edit-id')?.value || '').trim();
     const x = Number(document.getElementById('pin-tree-x')?.value || 0);
     const z = Number(document.getElementById('pin-tree-z')?.value || 0);
     const tree_type = document.getElementById('pin-tree-type')?.value || 'ORANGE';
@@ -3550,9 +3607,12 @@ function bindUiEvents() {
       showToast('Vui lòng nhập tên cây!', true);
       return;
     }
-    const res = await apiCall('/api/custom-trees', 'POST', { tree_type, name, x, z, note });
+    const res = editId
+      ? await apiCall(`/api/custom-trees/${encodeURIComponent(editId)}`, 'PUT', { tree_type, name, x, z, note })
+      : await apiCall('/api/custom-trees', 'POST', { tree_type, name, x, z, note });
     showToast(res.message);
     document.getElementById('pin-tree-note').value = '';
+    if (document.getElementById('pin-tree-edit-id')) document.getElementById('pin-tree-edit-id').value = '';
     await loadBootstrapData();
     closeModal('modal-pin-tree');
     state.farm3d?.focusPoint3D(x, z);
@@ -4323,14 +4383,28 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('labels-3d-layer'),
     {
       onSelectPlot: (p) => renderPlotInspectorDrawer(p),
-      onPinMapClick: (pt) => {
+      onPinMapClick: async (pt) => {
         setPinModeUi(false);
-        openPinTreeModal(pt);
+        if (state.movingTree) {
+          const mt = state.movingTree;
+          state.movingTree = null;
+          try {
+            const res = await apiCall(`/api/custom-trees/${encodeURIComponent(mt.id)}`, 'PUT', {
+              tree_type: mt.type, name: mt.name, x: pt.x, z: pt.z, note: mt.note,
+            });
+            showToast(res.message);
+            await loadBootstrapData();
+            state.farm3d?.focusPoint3D(pt.x, pt.z);
+          } catch (err) {
+            showToast(err.message || 'Không di chuyển được cây!', true);
+          }
+          return;
+        }
+        openPinTreeModal(pt, null);
       },
       onPinTreeClick: (tree) => {
         if (!tree) return;
-        showToast(`${PIN_TREE_ICONS[(tree.type || 'OTHER').toUpperCase()] || '🌱'} ${tree.name}${tree.note ? ' — ' + tree.note : ''}`);
-        openPinTreeModal({ x: tree.x, z: tree.z, elevation_m: Math.round(684 + (state.farm3d?.getTerrainHeight(tree.x, tree.z) || 0)) });
+        openPinTreeModal(null, tree);
       },
       onWalkMeta: (txt) => {
         const el = document.getElementById('walk-5d-meta');

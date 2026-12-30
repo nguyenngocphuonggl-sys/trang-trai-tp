@@ -77,7 +77,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
-APP_VERSION = "6.20.1"
+APP_VERSION = "6.21.0"
 logger = logging.getLogger("tp_farm")
 if not logger.handlers:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -604,7 +604,7 @@ async def pin_auth_middleware(request: Request, call_next):
     if is_https_request(request):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") != "6.20.1":
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") != "6.21.0":
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -3882,6 +3882,32 @@ def api_create_custom_tree(payload: CustomTreeCreate):
         "id": tree_id,
         "item": {"id": tree_id, "type": t_type, "name": clean_name, "x": round(float(payload.x), 2), "z": round(float(payload.z), 2), "note": (payload.note or "").strip(), "created_at": now_str},
         "message": f"Đã ghim '{clean_name}' lên bản đồ 5D!",
+    }
+
+
+@app.put("/api/custom-trees/{tree_id}")
+def api_update_custom_tree(tree_id: str, payload: CustomTreeCreate):
+    clean_name = (payload.name or "").strip()
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="Vui lòng nhập tên cây.")
+    t_type = (payload.tree_type or "OTHER").upper().strip()
+    nx = round(float(payload.x), 2)
+    nz = round(float(payload.z), 2)
+    note = (payload.note or "").strip()
+    with get_db() as conn:
+        row = conn.execute("SELECT id, created_at FROM custom_trees WHERE id = ?", (tree_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Không tìm thấy cây đã ghim.")
+        conn.execute(
+            "UPDATE custom_trees SET tree_type = ?, name = ?, x = ?, z = ?, note = ? WHERE id = ?",
+            (t_type, clean_name, nx, nz, note, tree_id),
+        )
+        created_at = row["created_at"]
+    return {
+        "status": "ok",
+        "id": tree_id,
+        "item": {"id": tree_id, "type": t_type, "name": clean_name, "x": nx, "z": nz, "note": note, "created_at": created_at},
+        "message": f"Đã cập nhật '{clean_name}' ({nx}, {nz})!",
     }
 
 

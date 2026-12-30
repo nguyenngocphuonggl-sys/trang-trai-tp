@@ -857,7 +857,7 @@ export class Farm3DEngine {
       const oy = sp.type === 'DURIAN' ? 12.6 : (sp.type === 'MANGO' ? 10.0 : (sp.type === 'ARECA' ? 8.6 : 8.8));
       const iconWrap = `<span style="display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:50%;background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.35);flex-shrink:0;">${getTreePinSvg(tType)}</span>`;
       const labelHtml = `<span style="display:inline-flex;align-items:center;gap:5px;font-weight:700;">${iconWrap}<span>${isCustom ? '' : '* '}${escLabelText(sp.name)}</span></span>`;
-      this.createInfraLabel(labelHtml, new THREE.Vector3(sp.x + ox, this.getTerrainHeight(sp.x, sp.z) + oy, sp.z + oz), isCustom ? 'pinned' : 'special', true);
+      this.createInfraLabel(labelHtml, new THREE.Vector3(sp.x + ox, this.getTerrainHeight(sp.x, sp.z) + oy, sp.z + oz), isCustom ? 'pinned' : 'special', true, () => this.onPinTreeClick(sp));
     });
     if (soldZone && soldZone.polygon_xz?.length) {
       const sc = getPolygonCentroid(soldZone.polygon_xz);
@@ -2085,9 +2085,15 @@ export class Farm3DEngine {
     });
   }
 
-  createInfraLabel(text, pos3D, kind = 'default', isHtml = false) {
+  createInfraLabel(text, pos3D, kind = 'default', isHtml = false, onClick = null) {
     const el = document.createElement('div');
     el.className = 'label-3d-infra';
+    if (onClick) {
+      el.style.pointerEvents = 'auto';
+      el.style.cursor = 'pointer';
+      el.title = 'Bấm để sửa, di chuyển hoặc xóa cây này';
+      el.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
+    }
     if (kind === 'gate') {
       el.style.background = 'rgba(20, 83, 45, 0.92)';
       el.style.borderColor = '#4ade80';

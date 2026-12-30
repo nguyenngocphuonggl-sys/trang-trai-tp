@@ -4,6 +4,18 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.21.0] - 2026-12-30 (`2027_01`)
+### Sửa Lỗi Đè Thanh HUD Lên Khung Chi Tiết Khu Đất & Thêm Bấm Cây Để Sửa / Di Chuyển / Xóa Trực Tiếp
+- **Hết đè thanh nút góc trên phải ([demo_overlay.css](static/css/demo_overlay.css)):**
+  - Nâng `z-index: 60` cho `#plot-inspector-drawer`; khi mở khung chi tiết khu đất bên phải, thanh `.ov-hud-top-right` (`Ống & Béc`, `Nội thất`, `Ẩn KPI`, `Full`) tự động dịch sang trái (`right: 382px`, ẩn gọn trên mobile `<= 900px`) để không che nhãn trạng thái, tên khu hay nút đóng `✕`.
+  - Tăng độ tương phản cho dòng phụ `#drawer-plot-variety` (`rgba(255,255,255,0.90)`) và nút đóng `#btn-close-drawer` trên nền xanh dương header.
+- **Bấm trực tiếp vào cây trên bản đồ để Sửa / Di chuyển / Xóa ([app.py](app.py), [index.html](static/index.html), [farm3d.js](static/js/farm3d.js), [app.js](static/js/app.js)):**
+  - Thêm API **`PUT /api/custom-trees/{tree_id}`** để cập nhật loại cây, tên, ghi chú và tọa độ mới khi di chuyển cây.
+  - Gắn sự kiện click lên mọi nhãn cây trên bản đồ (`pointerEvents: 'auto'`, `cursor: 'pointer'`) và nút `✏️` trong danh sách cây đã ghim để mở hộp thoại **`#modal-pin-tree`** ở chế độ Sửa với 3 thao tác: **`💾 Lưu thay đổi`**, **`↔️ Di chuyển trên bản đồ`** (bấm vị trí mới để đặt lại), và **`🗑️ Xóa cây này`**.
+- Tăng phiên bản **`v6.21.0`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.21.0`, cache-bust `?v=6.21.0`).
+
+---
+
 ## [v6.20.1] - 2026-12-30 (`2027_01`)
 ### Quả 3D Nổi Rõ Ngoài Tán Cây, Huy Hiệu Tròn Trắng Icon SVG & Bộ Xóa Ống Nước / Béc Tưới Đầy Đủ
 - **Bổ sung quả nổi rõ theo đúng từng loài cây ([farm3d.js](static/js/farm3d.js)):**
