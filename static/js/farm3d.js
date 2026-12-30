@@ -232,6 +232,7 @@ export class Farm3DEngine {
     this.terrainMesh = null;
     this.specialTreeMeshes = [];
     this.coopChickens3D = [];
+    this.swayingGarden3D = [];
     this.pepperTreeMeshes = [];
     this.coffeeHitMeshes = [];
     this.arecaHitMeshes = [];
@@ -1666,22 +1667,22 @@ export class Farm3DEngine {
     const count = visiblePoles.length;
     const pillarInst = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.14, 0.20, 5.2, 6),
-      new THREE.MeshStandardMaterial({ color: 0xe7e5e4, emissive: 0x3b3835, emissiveIntensity: 0.16, roughness: 0.72 }),
+      new THREE.MeshStandardMaterial({ color: 0xc48f5a, emissive: 0x3f240e, emissiveIntensity: 0.24, roughness: 0.72 }),
       count
     );
     const capInst = new THREE.InstancedMesh(
       new THREE.BoxGeometry(0.46, 0.20, 0.46),
-      new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0x854d0e, emissiveIntensity: 0.35, roughness: 0.45 }),
+      new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0x713f12, emissiveIntensity: 0.28, roughness: 0.45 }),
       count
     );
     const vineInst = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.36, 0.50, 3.65, 7),
-      new THREE.MeshStandardMaterial({ color: 0x0f766e, emissive: 0x042f2e, emissiveIntensity: 0.28, roughness: 0.58 }),
+      new THREE.MeshStandardMaterial({ color: 0x9c6234, emissive: 0x45260e, emissiveIntensity: 0.34, roughness: 0.68 }),
       count
     );
     const collarInst = new THREE.InstancedMesh(
       new THREE.RingGeometry(0.46, 0.68, 12),
-      new THREE.MeshBasicMaterial({ color: 0x9333ea, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({ color: 0x9333ea, transparent: true, opacity: 0.88, side: THREE.DoubleSide }),
       count
     );
     const redSpikeInst = new THREE.InstancedMesh(
@@ -1698,8 +1699,8 @@ export class Farm3DEngine {
     const hitGeo = new THREE.CylinderGeometry(1.4, 1.4, 5.4, 6);
     const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false });
     const dummy = new THREE.Object3D();
-    const liveVineCol = new THREE.Color(0x0f766e);
-    const deadVineCol = new THREE.Color(0x7c5332);
+    const liveVineCol = new THREE.Color(0x9c6234);
+    const deadVineCol = new THREE.Color(0x5c3a21);
     const liveCollarCol = new THREE.Color(0x9333ea);
     const deadCollarCol = new THREE.Color(0xdc2626);
     let rIdx = 0;
@@ -1789,6 +1790,7 @@ export class Farm3DEngine {
   buildSpecialTrees3D(specialTrees) {
     this.specialTreeMeshes = [];
     this.coopChickens3D = [];
+    this.swayingGarden3D = [];
     if (!specialTrees || !specialTrees.length) return;
     const treeOvSp = this.rawFarmData?.tree_overrides || {};
     specialTrees.forEach(sp => {
@@ -2083,6 +2085,7 @@ export class Farm3DEngine {
       cg.add(coopSkirt, coopBody, coopRoof);
       // 10 chú gà ta (trống, mái, gà con) có đầu/mào đỏ/mỏ cam/đuôi di chuyển tự nhiên trong rào!
       this.coopChickens3D = [];
+    this.swayingGarden3D = [];
       const minX = cx - 1.5, maxX = cx + fw * 0.5 - 0.9;
       const minZ = cz - fd * 0.5 + 0.7, maxZ = cz + fd * 0.5 - 0.7;
       const chickDefs = [
@@ -2121,26 +2124,63 @@ export class Farm3DEngine {
       this.farmRoot.add(cg);
     }
 
-    // Luống vườn rau bám sát mặt đất (đế đất sâu, KHÔNG nhô lơ lửng!)
+    // Luống vườn rau thật hơn: thành gỗ viền + 4 rãnh đất vồng + bụi rau lá xòe nhiều cánh + lung lay theo gió!
+    this.swayingGarden3D = [];
     if (infra.vegetable_bed) {
       const vb = infra.vegetable_bed, cx = vb.center.x, cz = vb.center.z;
       const hx = vb.size.width * 0.5, hz = vb.size.depth * 0.5;
       const bedPoly = [[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]];
       const vg = new THREE.Group();
       const soilMesh = new THREE.Mesh(
-        buildSlopedPolygonGeometry(bedPoly, (px, pz) => this.getTerrainHeight(px, pz), 2.5, 0.24),
-        new THREE.MeshStandardMaterial({ color: 0x7c4f2b, roughness: 0.95, side: THREE.DoubleSide })
+        buildSlopedPolygonGeometry(bedPoly, (px, pz) => this.getTerrainHeight(px, pz), 2.5, 0.22),
+        new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.96, side: THREE.DoubleSide })
       );
       vg.add(soilMesh);
-      const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.8 });
-      const leafGeo = new THREE.BoxGeometry(0.48, 0.36, 0.48);
-      for (let cl = 0; cl < 10; cl++) {
-        for (let r = 0; r < 4; r++) {
+      const ridgeMat = new THREE.MeshStandardMaterial({ color: 0x85552d, roughness: 0.95 });
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0x9a6b3f, roughness: 0.88 });
+      const borderPts = [[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]];
+      for (let e = 0; e < 4; e++) {
+        const [ax, az] = borderPts[e], [bx, bz] = borderPts[(e + 1) % 4];
+        const len = Math.hypot(bx - ax, bz - az);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.22, 0.16), rimMat);
+        const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
+        rail.position.set(mx, this.getTerrainHeight(mx, mz) + 0.25, mz);
+        rail.rotation.y = -Math.atan2(bz - az, bx - ax);
+        vg.add(rail);
+      }
+      const leafMats = [
+        new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x052e16, emissiveIntensity: 0.14, roughness: 0.72 }),
+        new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x064e3b, emissiveIntensity: 0.12, roughness: 0.68 }),
+        new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x064e3b, emissiveIntensity: 0.12, roughness: 0.64 }),
+      ];
+      const heartMat = new THREE.MeshStandardMaterial({ color: 0xbef264, roughness: 0.58 });
+      const leafBladeGeo = new THREE.SphereGeometry(0.24, 6, 5);
+      const heartGeo = new THREE.SphereGeometry(0.14, 6, 5);
+      for (let r = 0; r < 4; r++) {
+        const rz = cz - vb.size.depth * 0.34 + r * (vb.size.depth * 0.225);
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(vb.size.width * 0.94, 0.16, 0.92), ridgeMat);
+        ridge.position.set(cx, this.getTerrainHeight(cx, rz) + 0.26, rz);
+        vg.add(ridge);
+        for (let cl = 0; cl < 10; cl++) {
           const lx = cx - vb.size.width * 0.44 + cl * (vb.size.width * 0.098);
-          const lz = cz - vb.size.depth * 0.34 + r * (vb.size.depth * 0.225);
-          const lf = new THREE.Mesh(leafGeo, leafMat);
-          lf.position.set(lx, this.getTerrainHeight(lx, lz) + 0.42, lz);
-          vg.add(lf);
+          const lz = rz + ((cl % 2 === 0 ? -1 : 1) * 0.04);
+          const plant = new THREE.Group();
+          plant.position.set(lx, this.getTerrainHeight(lx, lz) + 0.33, lz);
+          const leafCount = 5;
+          for (let lfIdx = 0; lfIdx < leafCount; lfIdx++) {
+            const ang = (lfIdx / leafCount) * Math.PI * 2 + (cl + r) * 0.35;
+            const blade = new THREE.Mesh(leafBladeGeo, leafMats[(lfIdx + cl + r) % 3]);
+            blade.scale.set(1.25, 0.38, 0.72);
+            blade.position.set(Math.cos(ang) * 0.22, 0.14 + (lfIdx % 2) * 0.05, Math.sin(ang) * 0.22);
+            blade.rotation.set(Math.sin(ang) * 0.42, -ang, -Math.cos(ang) * 0.42);
+            plant.add(blade);
+          }
+          const heart = new THREE.Mesh(heartGeo, heartMat);
+          heart.scale.set(0.95, 0.65, 0.95);
+          heart.position.y = 0.20;
+          plant.add(heart);
+          vg.add(plant);
+          this.swayingGarden3D.push({ mesh: plant, phase: lx * 0.48 + lz * 0.36 + r * 0.5, amp: 0.13, speed: 2.35 });
         }
       }
       this.farmRoot.add(vg);
@@ -2237,26 +2277,74 @@ export class Farm3DEngine {
       this.farmRoot.add(hg);
     }
 
-    // Luống vườn hoa bám sát mặt đất (KHÔNG nhô lơ lửng!)
+    // Luống vườn hoa thật hơn: viền gỗ + rãnh đất vồng + thân xanh + 5 cánh hoa xòe + nhụy vàng + lung lay theo gió!
     if (infra.flower_bed) {
       const fb = infra.flower_bed, cx = fb.center.x, cz = fb.center.z;
       const hx = fb.size.width * 0.5, hz = fb.size.depth * 0.5;
       const fPoly = [[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]];
       const fg = new THREE.Group();
       const soil = new THREE.Mesh(
-        buildSlopedPolygonGeometry(fPoly, (px, pz) => this.getTerrainHeight(px, pz), 2.5, 0.24),
-        new THREE.MeshStandardMaterial({ color: 0x7c4f2b, roughness: 0.95, side: THREE.DoubleSide })
+        buildSlopedPolygonGeometry(fPoly, (px, pz) => this.getTerrainHeight(px, pz), 2.5, 0.22),
+        new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.96, side: THREE.DoubleSide })
       );
       fg.add(soil);
-      const fCols = [0xef4444, 0xfacc15, 0xec4899];
-      const fGeo = new THREE.BoxGeometry(0.46, 0.38, 0.46);
-      for (let cl = 0; cl < 9; cl++) {
-        for (let r = 0; r < 4; r++) {
+      const ridgeMat = new THREE.MeshStandardMaterial({ color: 0x85552d, roughness: 0.95 });
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0x9a6b3f, roughness: 0.88 });
+      const borderPts = [[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]];
+      for (let e = 0; e < 4; e++) {
+        const [ax, az] = borderPts[e], [bx, bz] = borderPts[(e + 1) % 4];
+        const len = Math.hypot(bx - ax, bz - az);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.22, 0.16), rimMat);
+        const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
+        rail.position.set(mx, this.getTerrainHeight(mx, mz) + 0.25, mz);
+        rail.rotation.y = -Math.atan2(bz - az, bx - ax);
+        fg.add(rail);
+      }
+      const fCols = [0xef4444, 0xfacc15, 0xf472b6];
+      const petalMats = fCols.map(col => new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.14, roughness: 0.55 }));
+      const centerMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x78350f, emissiveIntensity: 0.25, roughness: 0.5 });
+      const stemMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.72 });
+      const baseLeafGeo = new THREE.SphereGeometry(0.18, 5, 4);
+      const stemGeo = new THREE.CylinderGeometry(0.035, 0.045, 0.52, 5);
+      const petalGeo = new THREE.SphereGeometry(0.14, 6, 4);
+      const centerGeo = new THREE.SphereGeometry(0.095, 6, 5);
+      for (let r = 0; r < 4; r++) {
+        const rz = cz - fb.size.depth * 0.33 + r * (fb.size.depth * 0.22);
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(fb.size.width * 0.94, 0.15, 0.85), ridgeMat);
+        ridge.position.set(cx, this.getTerrainHeight(cx, rz) + 0.26, rz);
+        fg.add(ridge);
+        for (let cl = 0; cl < 9; cl++) {
           const fx = cx - fb.size.width * 0.42 + cl * (fb.size.width * 0.105);
-          const fz = cz - fb.size.depth * 0.33 + r * (fb.size.depth * 0.22);
-          const fl = new THREE.Mesh(fGeo, new THREE.MeshStandardMaterial({ color: fCols[(r + cl) % 3], roughness: 0.65 }));
-          fl.position.set(fx, this.getTerrainHeight(fx, fz) + 0.42, fz);
-          fg.add(fl);
+          const fz = rz + ((cl % 2 === 0 ? 1 : -1) * 0.04);
+          const clump = new THREE.Group();
+          clump.position.set(fx, this.getTerrainHeight(fx, fz) + 0.32, fz);
+          for (let b = 0; b < 3; b++) {
+            const ba = (b / 3) * Math.PI * 2 + cl * 0.4;
+            const bl = new THREE.Mesh(baseLeafGeo, stemMat);
+            bl.scale.set(1.2, 0.36, 0.65);
+            bl.position.set(Math.cos(ba) * 0.16, 0.08, Math.sin(ba) * 0.16);
+            bl.rotation.y = -ba;
+            clump.add(bl);
+          }
+          const stem = new THREE.Mesh(stemGeo, stemMat);
+          stem.position.y = 0.26;
+          clump.add(stem);
+          const headY = 0.54 + ((cl + r) % 3) * 0.05;
+          const pMat = petalMats[(r + cl) % 3];
+          for (let p = 0; p < 5; p++) {
+            const pa = (p / 5) * Math.PI * 2;
+            const petal = new THREE.Mesh(petalGeo, pMat);
+            petal.scale.set(1.15, 0.35, 0.72);
+            petal.position.set(Math.cos(pa) * 0.16, headY, Math.sin(pa) * 0.16);
+            petal.rotation.set(0.2 * Math.sin(pa), -pa, -0.2 * Math.cos(pa));
+            clump.add(petal);
+          }
+          const ctr = new THREE.Mesh(centerGeo, centerMat);
+          ctr.position.y = headY + 0.05;
+          ctr.scale.set(1, 0.62, 1);
+          clump.add(ctr);
+          fg.add(clump);
+          this.swayingGarden3D.push({ mesh: clump, phase: fx * 0.52 + fz * 0.42 + r * 0.7, amp: 0.18, speed: 2.85 });
         }
       }
       this.farmRoot.add(fg);
@@ -2967,6 +3055,7 @@ export class Farm3DEngine {
     this.terrainMesh = null;
     this.specialTreeMeshes = [];
     this.coopChickens3D = [];
+    this.swayingGarden3D = [];
     this.pepperTreeMeshes = [];
     this.plotMeshes.clear();
     this.plotBorders.clear();
@@ -3592,8 +3681,7 @@ export class Farm3DEngine {
         }
       });
 
-      // 8b. Trụ hồ tiêu leo cột tách biệt rõ ràng với cà phê:
-      // trụ bê tông xám sáng lộ đỉnh + mũ vuông vàng kem + dây tiêu hẹp xanh ngọc + chùm đỏ/vàng + chân tím gọn!
+      // 8b. Trụ hồ tiêu leo cột màu nâu ấm (không làm tối bản đồ) + mũ vàng kem + chùm đỏ/vàng + chân đế tím gọn!
       const treeOvPep = this.rawFarmData?.tree_overrides || {};
       (this.plotPepperPoints.get(plot.id) || []).forEach(pp => {
         const ovP = treeOvPep[`PP:${pp.plotId}:${pp.rowNumber}:${pp.slotIndex ?? 0}`] || {};
@@ -3604,32 +3692,32 @@ export class Farm3DEngine {
         const top = this.projectFallbackPoint(pp.x, gy + 6.4, pp.z, w, h);
         const z = c.zoom;
         const vw = Math.max(1.8, 1.9 * z);
-        // Vòng chân tím gọn nhận diện nhanh trụ tiêu
+        // Vòng chân đế tím gọn nhận diện nhanh trụ tiêu
         ctx.strokeStyle = isDead ? '#dc2626' : '#9333ea';
-        ctx.lineWidth = Math.max(1.1, 1.2 * z);
+        ctx.lineWidth = Math.max(1.2, 1.25 * z);
         ctx.beginPath(); ctx.ellipse(base.x, base.y, Math.max(2.6, 2.9 * z), Math.max(1.5, 1.65 * z), 0, 0, Math.PI * 2); ctx.stroke();
-        // Trụ bê tông xám sáng vươn cao khỏi tán
-        ctx.strokeStyle = '#6b7280'; ctx.lineWidth = Math.max(2.6, 3.0 * z); ctx.lineCap = 'butt';
+        // Trụ gỗ/nâu sáng vươn cao khỏi tán
+        ctx.strokeStyle = '#7c4a21'; ctx.lineWidth = Math.max(2.6, 3.0 * z); ctx.lineCap = 'butt';
         ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y); ctx.stroke();
-        ctx.strokeStyle = '#f3f4f6'; ctx.lineWidth = Math.max(1.4, 1.7 * z);
+        ctx.strokeStyle = '#d4a373'; ctx.lineWidth = Math.max(1.4, 1.7 * z);
         ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y); ctx.stroke();
-        // Dây tiêu hẹp sắc xanh ngọc đậm (teal-emerald) quấn sát trụ
+        // Thân trụ tiêu màu nâu ấm (sáng rõ, không tối đen)
         for (let lv = 0; lv < 3; lv++) {
           const f = 0.24 + lv * 0.22;
           const lx = base.x + (top.x - base.x) * f;
           const ly = base.y + (top.y - base.y) * f;
           const rw = vw * (0.98 - lv * 0.08);
           const rh = vw * 0.62;
-          ctx.fillStyle = isDead ? '#7c5332' : (lv % 2 === 0 ? '#0f766e' : '#115e59');
+          ctx.fillStyle = isDead ? '#5c3a21' : (lv % 2 === 0 ? '#9a6334' : '#b07542');
           ctx.beginPath(); ctx.ellipse(lx, ly, rw, rh, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = isDead ? '#a16207' : '#2dd4bf';
-          ctx.beginPath(); ctx.ellipse(lx - rw * 0.2, ly - rh * 0.2, rw * 0.45, rh * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = isDead ? '#78502e' : '#d9a973';
+          ctx.beginPath(); ctx.ellipse(lx - rw * 0.2, ly - rh * 0.2, Math.max(0.6, rw * 0.45), Math.max(0.6, rh * 0.42), 0, 0, Math.PI * 2); ctx.fill();
           if (!isDead) {
             ctx.fillStyle = lv === 1 ? '#facc15' : '#e11d48';
             ctx.beginPath(); ctx.arc(lx + rw * 0.62, ly + rh * 0.16, Math.max(0.85, 0.85 * z), 0, Math.PI * 2); ctx.fill();
           }
         }
-        // Mũ trụ bê tông vàng kem nổi bật trên đỉnh (phân biệt ngay với tán cà phê tròn!)
+        // Mũ trụ vàng kem nổi bật trên đỉnh (phân biệt ngay với tán cà phê tròn!)
         const cw = Math.max(2.6, 2.8 * z);
         ctx.fillStyle = '#fef08a'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = 0.85;
         ctx.fillRect(top.x - cw * 0.5, top.y - cw * 0.42, cw, cw * 0.68);
@@ -3883,19 +3971,27 @@ export class Farm3DEngine {
       }
     }
 
-    // Luống vườn rau nâu xanh nằm ngang (giữa chuồng gà và nhà ở)
+    // Luống vườn rau với rãnh đất vồng + bụi rau lá xòe lung lay theo gió!
     if (infra.vegetable_bed) {
       const vb = infra.vegetable_bed, hw = vb.size.width * 0.5, hd = vb.size.depth * 0.5;
       const gy = this.getTerrainHeight(vb.center.x, vb.center.z) + 0.62;
-      drawQuad(vb.center.x - hw, vb.center.z - hd, vb.center.x + hw, vb.center.z + hd, gy, '#6b4423', '#4e321d', 1.2);
-      for (let cl = 0; cl < 10; cl++) {
-        for (let r = 0; r < 4; r++) {
+      drawQuad(vb.center.x - hw, vb.center.z - hd, vb.center.x + hw, vb.center.z + hd, gy, '#6b4423', '#8c5d34', 1.5);
+      for (let r = 0; r < 4; r++) {
+        const rz = vb.center.z - hd * 0.68 + r * (vb.size.depth * 0.225);
+        drawQuad(vb.center.x - hw * 0.94, rz - 0.55, vb.center.x + hw * 0.94, rz + 0.55, gy + 0.04, '#85552d', null, 0);
+        for (let cl = 0; cl < 10; cl++) {
           const px = vb.center.x - hw * 0.88 + cl * (vb.size.width * 0.098);
-          const pz = vb.center.z - hd * 0.68 + r * (vb.size.depth * 0.225);
+          const pz = rz;
           const p = this.projectFallbackPoint(px, gy + 0.25, pz, w, h);
-          const s = Math.max(2.2, 2.2 * c.zoom);
-          ctx.fillStyle = '#22c55e'; ctx.fillRect(p.x - s * 0.5, p.y - s * 0.5, s, s * 0.85);
-          ctx.fillStyle = '#86efac'; ctx.fillRect(p.x - s * 0.35, p.y - s * 0.45, s * 0.5, s * 0.35);
+          const s = Math.max(2.0, 2.0 * c.zoom);
+          const sway = Math.sin(elapsed * 2.35 + px * 0.48 + pz * 0.36) * s * 0.28;
+          ctx.fillStyle = '#16a34a';
+          for (let lf = 0; lf < 4; lf++) {
+            const a = (lf / 4) * Math.PI * 2 + (cl + r) * 0.4;
+            ctx.beginPath(); ctx.ellipse(p.x + sway + Math.cos(a) * s * 0.36, p.y + Math.sin(a) * s * 0.24, s * 0.42, s * 0.28, a, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.fillStyle = '#86efac';
+          ctx.beginPath(); ctx.arc(p.x + sway * 1.15, p.y - s * 0.08, s * 0.26, 0, Math.PI * 2); ctx.fill();
         }
       }
     }
@@ -3998,19 +4094,30 @@ export class Farm3DEngine {
       }
     }
 
-    // Luống vườn hoa nằm ngang vàng / hồng / đỏ (phía Nam nhà ở)
+    // Luống vườn hoa với rãnh đất + hoa 5 cánh nhụy vàng lung lay theo gió!
     if (infra.flower_bed) {
       const fb = infra.flower_bed, hw = fb.size.width * 0.5, hd = fb.size.depth * 0.5;
       const gy = this.getTerrainHeight(fb.center.x, fb.center.z) + 0.62;
-      drawQuad(fb.center.x - hw, fb.center.z - hd, fb.center.x + hw, fb.center.z + hd, gy, '#6b4423', '#4e321d', 1.2);
-      const fCols = ['#ef4444', '#facc15', '#ec4899'];
-      for (let cl = 0; cl < 9; cl++) {
-        for (let r = 0; r < 4; r++) {
+      drawQuad(fb.center.x - hw, fb.center.z - hd, fb.center.x + hw, fb.center.z + hd, gy, '#6b4423', '#8c5d34', 1.5);
+      const fCols = ['#ef4444', '#facc15', '#f472b6'];
+      for (let r = 0; r < 4; r++) {
+        const rz = fb.center.z - hd * 0.66 + r * (fb.size.depth * 0.22);
+        drawQuad(fb.center.x - hw * 0.94, rz - 0.5, fb.center.x + hw * 0.94, rz + 0.5, gy + 0.04, '#85552d', null, 0);
+        for (let cl = 0; cl < 9; cl++) {
           const px = fb.center.x - hw * 0.84 + cl * (fb.size.width * 0.105);
-          const pz = fb.center.z - hd * 0.66 + r * (fb.size.depth * 0.22);
+          const pz = rz;
           const p = this.projectFallbackPoint(px, gy + 0.26, pz, w, h);
-          const s = Math.max(2.3, 2.3 * c.zoom);
-          ctx.fillStyle = fCols[(r + cl) % 3]; ctx.fillRect(p.x - s * 0.5, p.y - s * 0.5, s, s * 0.88);
+          const s = Math.max(2.1, 2.1 * c.zoom);
+          const sway = Math.sin(elapsed * 2.85 + px * 0.52 + pz * 0.42) * s * 0.38;
+          ctx.fillStyle = '#15803d';
+          ctx.beginPath(); ctx.ellipse(p.x, p.y + s * 0.12, s * 0.68, s * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = fCols[(r + cl) % 3];
+          for (let pt = 0; pt < 5; pt++) {
+            const a = (pt / 5) * Math.PI * 2 + sway * 0.1;
+            ctx.beginPath(); ctx.arc(p.x + sway + Math.cos(a) * s * 0.34, p.y - s * 0.2 + Math.sin(a) * s * 0.28, s * 0.24, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath(); ctx.arc(p.x + sway, p.y - s * 0.2, s * 0.16, 0, Math.PI * 2); ctx.fill();
         }
       }
     }
@@ -4305,6 +4412,17 @@ export class Farm3DEngine {
           ch.mesh.position.set(nx, this.getTerrainHeight(nx, nz) + 0.18 + hop, nz);
           if (Math.hypot(vx, vz) > 0.01) ch.mesh.rotation.y = Math.atan2(-vz, vx);
         });
+      }
+
+      // Hiệu ứng gió thổi lung lay nhẹ trên các luống rau & luống hoa (WebGL 3D)
+      if (this.swayingGarden3D?.length) {
+        for (let gi = 0; gi < this.swayingGarden3D.length; gi++) {
+          const item = this.swayingGarden3D[gi];
+          const w1 = Math.sin(elapsed * item.speed + item.phase);
+          const w2 = Math.sin(elapsed * item.speed * 1.85 + item.phase * 1.4) * 0.35;
+          item.mesh.rotation.z = (w1 + w2) * item.amp;
+          item.mesh.rotation.x = Math.cos(elapsed * item.speed * 0.82 + item.phase) * item.amp * 0.55;
+        }
       }
 
       if (typeof this.onBeforeRenderTick === 'function') {

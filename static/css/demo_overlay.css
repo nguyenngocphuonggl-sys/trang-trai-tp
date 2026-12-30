@@ -502,7 +502,7 @@ body.ov-hike-active .hud-crop-legend,
   height: 13px;
   border-radius: 2px;
   display: inline-block;
-  background: linear-gradient(180deg, #fef08a 0 22%, #e7e5e4 22% 35%, #0f766e 35% 84%, #9333ea 84% 100%);
+  background: linear-gradient(180deg, #fef08a 0 22%, #c48f5a 22% 40%, #9c6234 40% 84%, #9333ea 84% 100%);
   border: 1px solid #475569;
 }
 .hud-crop-legend .hcl-sep {

@@ -4,6 +4,19 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.26.2] - 2026-12-30 (`2027_01`)
+### Luống Rau / Luống Hoa Chân Thực Có Gió Lung Lay & Trụ Tiêu Màu Nâu Sáng Ấm (Giữ Chân Đế Tím)
+- **Nâng cấp luống rau & luống hoa chân thực kèm hiệu ứng gió thổi lung lay ([farm3d.js](static/js/farm3d.js), [streetview_2d.js](static/js/streetview_2d.js)):**
+  - **3D WebGL (`farm3d.js`):** Thay hoàn toàn các khối lập phương `BoxGeometry` cũ bằng **viền gỗ + 4 rãnh đất vồng**; **40 bụi rau lá xòe 5 cánh** (nhân lá xanh non `#bef264`) và **36 khóm hoa** (lá nền + thân xanh + **5 cánh hoa xòe** đỏ/vàng/hồng + nhụy vàng `#f59e0b`). Toàn bộ đưa vào `this.swayingGarden3D` để **đung đưa nhịp nhàng theo sóng gió** ngay trong vòng lặp `animate()`.
+  - **2.5D Fallback (`farm3d.js`):** Vẽ rãnh đất vồng, bụi rau nhiều lá xòe và hoa 5 cánh nhụy vàng lung lay mượt theo `elapsed`.
+  - **5D Street View (`streetview_2d.js`):** Bỏ hẳn ô oval xanh phẳng & bông hoa hình kẹo mút cũ; dựng rãnh đất vồng, **bụi rau cải/xà lách 5 lá có gân**, **khóm hoa 5 cánh có cuống uốn cong + nụ phụ + nhụy vàng** và dao động liên tục theo sóng gió (`performance.now()`).
+- **Đổi màu trụ tiêu sang màu nâu sáng ấm, giữ nguyên vòng chân đế tím ([farm3d.js](static/js/farm3d.js), [streetview_2d.js](static/js/streetview_2d.js), [index.html](static/index.html), [demo_overlay.css](static/css/demo_overlay.css)):**
+  - Thay màu xanh ngọc tối (`0x0f766e` làm tối mảng lớn bản đồ khi có `760` trụ) sang **nâu gỗ ấm sáng**: **`0xc48f5a`** (lõi trụ) / **`0x9c6234`** (thân tiêu kèm `emissive` ấm) trên 3D WebGL, **`#b07542` / `#9a6334` / `#d9a973`** trên 2.5D & 5D; giữ nguyên **mũ vàng kem**, **chùm quả đỏ/vàng** và **vòng chân đế tím (`0x9333ea` / `#9333ea`)** để phân biệt rõ với cây cà phê.
+  - Cập nhật chú thích **`#hud-crop-legend`** thành **`Tiêu (trụ nâu mũ vàng • chân tím)`** kèm dải màu nâu.
+- Tăng phiên bản **`v6.26.2`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.26.2`, cache-bust `?v=6.26.2`).
+
+---
+
 ## [v6.26.1] - 2026-12-30 (`2027_01`)
 ### Tách Biệt Rõ Trụ Tiêu & Cà Phê (3D/2.5D/5D), Làm Sáng Màu Khu Cà Già & Sửa Nút `Lùi` Đi Dạo 5D
 - **Phân biệt tức thì cây cà phê và trụ tiêu kể cả khi thêm hàng trăm trụ ([farm3d.js](static/js/farm3d.js), [streetview_2d.js](static/js/streetview_2d.js), [index.html](static/index.html), [demo_overlay.css](static/css/demo_overlay.css)):**

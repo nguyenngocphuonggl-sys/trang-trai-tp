@@ -481,16 +481,24 @@ export class FarmStreetView {
       });
     }
 
-    // Nền sân nhà ở (vườn rau, vườn hoa, hiên gạch hồng có lưới gạch, góc rửa xanh bồn đỏ + vòi nước)
+    // Nền sân nhà ở (vườn rau có rãnh đất vồng, vườn hoa viền gỗ, hiên gạch hồng có lưới gạch, góc rửa xanh bồn đỏ + vòi nước)
     if (infra.vegetable_bed) {
       const vb = infra.vegetable_bed, hw = vb.size.width * 0.5, hd = vb.size.depth * 0.5;
       const y = svElev(vb.center.x, vb.center.z) + 0.1;
-      drawQuadWorld(vb.center.x - hw, vb.center.z - hd, vb.center.x + hw, vb.center.z + hd, y, '#6b4423', '#4e321d', 1.2);
+      drawQuadWorld(vb.center.x - hw, vb.center.z - hd, vb.center.x + hw, vb.center.z + hd, y, '#5c3a21', '#8c5d34', 1.4);
+      for (let r = 0; r < 3; r++) {
+        const rz = vb.center.z - hd * 0.62 + r * (vb.size.depth * 0.31);
+        drawQuadWorld(vb.center.x - hw * 0.94, rz - 0.65, vb.center.x + hw * 0.94, rz + 0.65, y + 0.03, '#7c4f2b', '#4e321d', 0.6);
+      }
     }
     if (infra.flower_bed) {
       const fb = infra.flower_bed, hw = fb.size.width * 0.5, hd = fb.size.depth * 0.5;
       const y = svElev(fb.center.x, fb.center.z) + 0.1;
-      drawQuadWorld(fb.center.x - hw, fb.center.z - hd, fb.center.x + hw, fb.center.z + hd, y, '#6b4423', '#4e321d', 1.2);
+      drawQuadWorld(fb.center.x - hw, fb.center.z - hd, fb.center.x + hw, fb.center.z + hd, y, '#5c3a21', '#8c5d34', 1.4);
+      for (let r = 0; r < 3; r++) {
+        const rz = fb.center.z - hd * 0.6 + r * (fb.size.depth * 0.3);
+        drawQuadWorld(fb.center.x - hw * 0.94, rz - 0.45, fb.center.x + hw * 0.94, rz + 0.45, y + 0.03, '#7c4f2b', '#4e321d', 0.6);
+      }
     }
     if (infra.house) {
       const hs = infra.house;
@@ -709,23 +717,23 @@ export class FarmStreetView {
           const bp = g.p, tp = proj(pp.x, g.gy + 3.9, pp.z); if (!tp) return;
           const postW = Math.max(2.4, 0.28 * bp.s);
           const colW = Math.max(3.6, 0.52 * bp.s);
-          // Vòng chân tím gọn
-          ctx.strokeStyle = isDead ? '#dc2626' : '#9333ea'; ctx.lineWidth = Math.max(1.2, 0.1 * bp.s);
+          // Vòng chân đế tím gọn phân biệt ngay với cây cà phê
+          ctx.strokeStyle = isDead ? '#dc2626' : '#9333ea'; ctx.lineWidth = Math.max(1.3, 0.11 * bp.s);
           ctx.beginPath(); ctx.ellipse(bp.x, bp.y + 0.6, colW * 1.15, Math.max(1.5, colW * 0.3), 0, 0, Math.PI * 2); ctx.stroke();
-          // Trụ bê tông đứng (viền xám đậm + lõi sáng)
-          ctx.strokeStyle = '#64748b'; ctx.lineWidth = postW + 1.2; ctx.lineCap = 'butt';
+          // Trụ gỗ nâu ấm (viền nâu đậm + lõi nâu sáng)
+          ctx.strokeStyle = '#7c4a21'; ctx.lineWidth = postW + 1.2; ctx.lineCap = 'butt';
           ctx.beginPath(); ctx.moveTo(bp.x, bp.y); ctx.lineTo(tp.x, tp.y); ctx.stroke();
-          ctx.strokeStyle = '#e7e5e4'; ctx.lineWidth = postW;
+          ctx.strokeStyle = '#d4a373'; ctx.lineWidth = postW;
           ctx.beginPath(); ctx.moveTo(bp.x, bp.y); ctx.lineTo(tp.x, tp.y); ctx.stroke();
-          // Dây lá tiêu xanh ngọc quấn sát theo chiều dọc trụ
+          // Thân trụ tiêu màu nâu ấm (sáng rõ, không làm tối bản đồ!)
           const stemH = bp.y - tp.y;
           [0.32, 0.52, 0.72].forEach((f, lv) => {
             const ly = tp.y + stemH * f;
             const rx = colW * (0.95 - lv * 0.08);
             const ry = Math.max(2.4, stemH * 0.12);
-            ctx.fillStyle = isDead ? '#7c5332' : (lv % 2 === 0 ? '#0f766e' : '#115e59');
+            ctx.fillStyle = isDead ? '#5c3a21' : (lv % 2 === 0 ? '#9a6334' : '#b07542');
             ctx.beginPath(); ctx.ellipse(bp.x, ly, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = isDead ? '#a16207' : '#2dd4bf';
+            ctx.fillStyle = isDead ? '#78502e' : '#d9a973';
             ctx.beginPath(); ctx.ellipse(bp.x - rx * 0.25, ly - ry * 0.25, rx * 0.45, ry * 0.42, 0, 0, Math.PI * 2); ctx.fill();
             if (!isDead && d < 46) {
               ctx.fillStyle = lv === 1 ? '#facc15' : '#e11d48';
@@ -979,33 +987,83 @@ export class FarmStreetView {
         pushIfVisible(gx, gz, hop, (g) => drawChicken(g, bc, wc, tc, facingRight));
       });
     }
-    // Luống vườn rau với từng bụi rau xanh đều hàng (sinh động giống bản thiết kế!)
+    // Luống vườn rau chân thực: từng bụi cải/xà lách 5 lá xòe có gân + lung lay nhẹ khi gió thổi!
+    const windNow = performance.now() * 0.0024;
     if (infra.vegetable_bed) {
       const vb = infra.vegetable_bed, hw = vb.size.width * 0.5, hd = vb.size.depth * 0.5;
       for (let cl = 0; cl < 9; cl++) {
         for (let r = 0; r < 3; r++) {
           const vx = vb.center.x - hw * 0.84 + cl * (vb.size.width * 0.105);
           const vz = vb.center.z - hd * 0.62 + r * (vb.size.depth * 0.31);
-          pushIfVisible(vx, vz, 0.14, (g) => {
-            const s = Math.max(2.6, 0.38 * g.p.s);
-            ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.ellipse(g.p.x, g.p.y - s * 0.3, s, s * 0.62, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#86efac'; ctx.beginPath(); ctx.ellipse(g.p.x - s * 0.22, g.p.y - s * 0.52, s * 0.52, s * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+          pushIfVisible(vx, vz, 0.16, (g) => {
+            const s = Math.max(3.2, 0.46 * g.p.s);
+            const sway = (Math.sin(windNow + vx * 0.5 + vz * 0.35) + 0.3 * Math.sin(windNow * 1.9 + vx)) * s * 0.18;
+            // Bóng nhỏ dưới gốc rau
+            ctx.fillStyle = 'rgba(28,16,8,0.22)';
+            ctx.beginPath(); ctx.ellipse(g.p.x, g.p.y + s * 0.08, s * 0.9, s * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+            // 5 lá cải/xà lách xòe nghiêng tự nhiên
+            const leaves = [
+              [-0.78, -0.22, -0.58, '#15803d', '#4ade80'],
+              [0.78, -0.20, 0.58, '#15803d', '#4ade80'],
+              [-0.45, -0.62, -0.28, '#16a34a', '#86efac'],
+              [0.45, -0.58, 0.28, '#16a34a', '#86efac'],
+              [0.0, -0.76, 0.0, '#22c55e', '#bbf7d0'],
+            ];
+            leaves.forEach(([ox, oy, rot, col, veinCol]) => {
+              const lx = g.p.x + ox * s + sway * (Math.abs(oy) + 0.3);
+              const ly = g.p.y + oy * s;
+              ctx.save();
+              ctx.translate(lx, ly);
+              ctx.rotate(rot + sway * 0.045);
+              ctx.fillStyle = col;
+              ctx.beginPath(); ctx.ellipse(0, 0, s * 0.46, s * 0.66, 0, 0, Math.PI * 2); ctx.fill();
+              ctx.strokeStyle = veinCol; ctx.lineWidth = Math.max(0.8, s * 0.06);
+              ctx.beginPath(); ctx.moveTo(0, s * 0.48); ctx.lineTo(0, -s * 0.42); ctx.stroke();
+              ctx.restore();
+            });
           });
         }
       }
     }
-    // Luống vườn hoa rực rỡ vàng / hồng / đỏ giống bản thiết kế!
+    // Luống vườn hoa chân thực: khóm lá xanh + thân uốn theo gió + 5 cánh hoa rực rỡ & nhụy vàng!
     if (infra.flower_bed) {
       const fb = infra.flower_bed, hw = fb.size.width * 0.5, hd = fb.size.depth * 0.5;
-      const cols = ['#ef4444', '#facc15', '#ec4899'];
+      const cols = ['#ef4444', '#facc15', '#f472b6'];
+      const darks = ['#b91c1c', '#ca8a04', '#be185d'];
       for (let cl = 0; cl < 8; cl++) {
         for (let r = 0; r < 3; r++) {
           const fx = fb.center.x - hw * 0.82 + cl * (fb.size.width * 0.115);
           const fz = fb.center.z - hd * 0.6 + r * (fb.size.depth * 0.3);
-          pushIfVisible(fx, fz, 0.16, (g) => {
-            const s = Math.max(2.6, 0.36 * g.p.s);
-            ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.ellipse(g.p.x, g.p.y - s * 0.15, s * 0.85, s * 0.42, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = cols[(cl + r) % 3]; ctx.beginPath(); ctx.arc(g.p.x, g.p.y - s * 0.55, s * 0.62, 0, Math.PI * 2); ctx.fill();
+          const cIdx = (cl + r) % 3;
+          pushIfVisible(fx, fz, 0.14, (g) => {
+            const s = Math.max(3.2, 0.44 * g.p.s);
+            const sway = (Math.sin(windNow * 1.15 + fx * 0.55 + fz * 0.4) + 0.35 * Math.sin(windNow * 2.1 + fx)) * s * 0.32;
+            const stemTopX = g.p.x + sway;
+            const stemTopY = g.p.y - s * 1.55;
+            // Bóng nhỏ + khóm lá nền dưới gốc hoa
+            ctx.fillStyle = 'rgba(28,16,8,0.2)';
+            ctx.beginPath(); ctx.ellipse(g.p.x, g.p.y + s * 0.08, s * 0.78, s * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#15803d';
+            ctx.beginPath(); ctx.ellipse(g.p.x - s * 0.36, g.p.y - s * 0.18, s * 0.48, s * 0.22, -0.45, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(g.p.x + s * 0.36, g.p.y - s * 0.18, s * 0.48, s * 0.22, 0.45, 0, Math.PI * 2); ctx.fill();
+            // Thân xanh mảnh uốn cong mềm theo gió
+            ctx.strokeStyle = '#16a34a'; ctx.lineWidth = Math.max(1.4, s * 0.12); ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(g.p.x, g.p.y); ctx.quadraticCurveTo(g.p.x + sway * 0.35, g.p.y - s * 0.8, stemTopX, stemTopY); ctx.stroke();
+            // Nụ hoa phụ nhỏ bên cạnh
+            const bx = g.p.x - s * 0.34 + sway * 0.65, by = g.p.y - s * 1.05;
+            ctx.beginPath(); ctx.moveTo(g.p.x - s * 0.05, g.p.y - s * 0.35); ctx.lineTo(bx, by); ctx.stroke();
+            ctx.fillStyle = cols[cIdx];
+            ctx.beginPath(); ctx.arc(bx, by, s * 0.22, 0, Math.PI * 2); ctx.fill();
+            // Bông hoa chính 5 cánh + nhụy vàng ấm
+            for (let p = 0; p < 5; p++) {
+              const pa = (p / 5) * Math.PI * 2 + sway * 0.05;
+              ctx.fillStyle = p % 2 === 0 ? cols[cIdx] : darks[cIdx];
+              ctx.beginPath();
+              ctx.ellipse(stemTopX + Math.cos(pa) * s * 0.34, stemTopY + Math.sin(pa) * s * 0.3, s * 0.28, s * 0.22, pa, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.fillStyle = '#fde047'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = Math.max(0.6, s * 0.04);
+            ctx.beginPath(); ctx.arc(stemTopX, stemTopY, s * 0.19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           });
         }
       }
