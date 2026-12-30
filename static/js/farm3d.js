@@ -476,7 +476,7 @@ export class Farm3DEngine {
     const w = rect.width;
     const h = rect.height;
 
-    if (this.pinMode) {
+    if (this.pinMode || (window.__tpIrrActiveTool && window.__tpIrrActiveTool !== 'SELECT')) {
       // Dò gần đúng tọa độ thế giới (x, z) trên mặt đồi 2.5D gần điểm click nhất
       let bestX = 0, bestZ = 0, bestD = Infinity;
       for (let x = -110; x <= 105; x += 2.5) {
@@ -486,9 +486,15 @@ export class Farm3DEngine {
           if (d < bestD) { bestD = d; bestX = x; bestZ = z; }
         }
       }
+      const rx = Math.round(bestX * 100) / 100;
+      const rz = Math.round(bestZ * 100) / 100;
+      if (!this.pinMode && typeof window.__tpOnFallbackIrrClick === 'function') {
+        window.__tpOnFallbackIrrClick(rx, rz);
+        return;
+      }
       this.onPinMapClick({
-        x: Math.round(bestX * 100) / 100,
-        z: Math.round(bestZ * 100) / 100,
+        x: rx,
+        z: rz,
         elevation_m: Math.round(this.terrainConfig.base_elevation_m + this.getTerrainHeight(bestX, bestZ)),
       });
       return;
@@ -847,7 +853,9 @@ export class Farm3DEngine {
     }
     if (arecaEast) {
       const em = arecaEast.start_xz;
-      this.createInfraLabel('🌴 Cau cà phê', new THREE.Vector3(em[0] + 6, this.getTerrainHeight(em[0], em[1]) + 7.2, em[1] - 9), 'areca');
+      const cfIcon = `<span style="display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:50%;background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.35);flex-shrink:0;">${getTreePinSvg('COFFEE')}</span>`;
+      const cfLabel = `<span style="display:inline-flex;align-items:center;gap:5px;font-weight:700;">${cfIcon}<span>Cây cà phê</span></span>`;
+      this.createInfraLabel(cfLabel, new THREE.Vector3(em[0] + 6, this.getTerrainHeight(em[0], em[1]) + 7.2, em[1] - 9), 'areca', true);
     }
     specialTrees.forEach(sp => {
       const tType = (sp.type || 'OTHER').toUpperCase();
@@ -904,7 +912,7 @@ export class Farm3DEngine {
     this.farmRoot.add(this.cropsGroup3D);
     plots.forEach(plot => this.buildSlopedPlotAndCrops3D(plot));
 
-    // 7. Hàng cau dọc lối đi chính & dải cau cà phê trên Kho + Trụ tiêu theo hàng + Cây đặc biệt (* cam, * ổi, cây ghim)
+    // 7. Hàng cau dọc lối đi chính & dải cây cà phê trên Kho + Trụ tiêu theo hàng + Cây đặc biệt (* cam, * ổi, cây ghim)
     this.buildArecaRow3D();
     this.buildPlotPepperTrees3D(plots);
     this.buildSpecialTrees3D(specialTrees);
@@ -2076,6 +2084,7 @@ export class Farm3DEngine {
     `;
     el.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (window.__tpIrrActiveTool && window.__tpIrrActiveTool !== 'SELECT') return;
       this.selectPlot(plot.id, true);
     });
     this.labelsLayer.appendChild(el);
@@ -2917,6 +2926,9 @@ export class Farm3DEngine {
             elevation_m: Math.round(this.terrainConfig.base_elevation_m + this.getTerrainHeight(p.x, p.z)),
           });
         }
+        return;
+      }
+      if (window.__tpIrrActiveTool && window.__tpIrrActiveTool !== 'SELECT') {
         return;
       }
       if (this.walkMode) {

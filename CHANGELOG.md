@@ -4,6 +4,23 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.21.1] - 2026-12-30 (`2027_01`)
+### Sửa Chồng Lấn Thanh HUD, Chọn Nguồn Nước Ao 1 / Ao 2 / Giếng, Sửa Ghim Ống Nhánh / Béc Tưới & Sửa Chính Tả `Cây cà phê`
+- **Hết chồng lấn thanh công cụ HUD ([demo_overlay.css](static/css/demo_overlay.css)):**
+  - Tăng khoảng chừa phải cho `.hud-top-left` lên `calc(100% - 344px)` khi đóng drawer; khi mở `#plot-inspector-drawer`, đẩy `#ov-hud-top-right` xuống hàng thứ 2 gọn gàng (`top: 62px; right: 386px;`, trên màn rất rộng `>= 1680px` giữ 1 hàng với `max-width: calc(100% - 728px)`), và tự hạ `#irr-demo-panel` (`top: 108px`) trên màn `<= 1340px` khi mở đồng thời cả 2 bảng — **0 px đè nút ở cả `1440×900` và `1280×800`**.
+- **Chọn nguồn nước bơm chính ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Thêm hộp chọn **`#irr-source-select`** ngay trong mục 1 **`Ghim ống nước & Béc tưới`**: **`Ao 1 (7×12m = 84 m²)`**, **`Ao 2 (5×15m = 75 m²)`**, và **`Giếng nước (bơm trực tiếp)`**.
+  - Nút **`⚡ Tự ghim ống chính từ ...`** đặt máy bơm đúng vị trí nguồn đã chọn và đi tuyến ống chính bám theo đường nội bộ, gắn nhãn nguồn trong danh sách đã ghim (`Bơm Ao 2`, `Ống chính (Ao 2)`, `Bơm Giếng nước`...).
+- **Sửa lỗi ghim béc / van / bơm / ống nhánh không hoạt động trên Chrome WebGL ([demo_overlay.js](static/js/demo_overlay.js), [farm3d.js](static/js/farm3d.js)):**
+  - Sửa lỗi chí mạng `f3d.webglAvailable` → **`f3d.webglReady`** ở khối sự kiện chuột (nguyên nhân khiến trước đó chỉ nút tự ghim ống chính hoạt động).
+  - Thêm **raycast trực tiếp lên `terrainMesh`**, chặn đặt nhầm khi kéo xoay camera (`moved > 6px`), hiển thị **nét vàng xem trước** khi đang chấm `Ống chính` / `Ống nhánh`, hỗ trợ click ghim/xóa trên cả **2.5D Fallback**, và luôn giữ hiển thị ống/béc đã ghim.
+  - Bổ sung `body.ov-irr-drawing` (`pointer-events: none` trên nhãn khu/cây) + chặn `selectPlot` trên nhãn khu khi đang chọn công cụ ghim/xóa để bấm rải béc không tự bật mở `#plot-inspector-drawer`.
+- **Sửa lỗi chính tả ([farm3d.js](static/js/farm3d.js), [seed_data.py](seed_data.py)):**
+  - Đổi nhãn **`🌴 Cau cà phê`** → **`Cây cà phê`** kèm huy hiệu tròn trắng chứa icon SVG cà phê sắc nét (giữ nguyên `Trồng cau` ở dải hàng cau dọc đường).
+- Tăng phiên bản **`v6.21.1`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.21.1`, cache-bust `?v=6.21.1`).
+
+---
+
 ## [v6.21.0] - 2026-12-30 (`2027_01`)
 ### Sửa Lỗi Đè Thanh HUD Lên Khung Chi Tiết Khu Đất & Thêm Bấm Cây Để Sửa / Di Chuyển / Xóa Trực Tiếp
 - **Hết đè thanh nút góc trên phải ([demo_overlay.css](static/css/demo_overlay.css)):**

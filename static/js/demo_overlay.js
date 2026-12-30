@@ -317,6 +317,14 @@ function injectToolbarAndPanels() {
           <button type="button" class="irr-btn" data-tool="DELETE" style="color:#991b1b;border-color:#991b1b;">Xóa</button>
           <button type="button" class="irr-btn" id="irr-undo" disabled>Hoàn tác</button>
         </div>
+        <div class="irr-fld" style="margin-top:5px;">
+          <label for="irr-source-select">Nguồn nước bơm chính</label>
+          <select id="irr-source-select">
+            <option value="AO1">Ao 1 (7×12m = 84 m²)</option>
+            <option value="AO2">Ao 2 (5×15m = 75 m²)</option>
+            <option value="WELL">Giếng nước (bơm trực tiếp)</option>
+          </select>
+        </div>
         <button type="button" class="irr-btn primary" id="irr-quick-main" style="width:100%;margin-top:4px;">⚡ Tự ghim ống chính từ Ao 1</button>
         <div id="irr-pipe-hint" style="display:none;background:#fef3c7;color:#111827;border-radius:6px;padding:5px 7px;font-size:12px;">
           Bấm các điểm trên bản đồ rồi bấm:
@@ -420,22 +428,37 @@ function injectToolbarAndPanels() {
   `;
   wrap.appendChild(panel);
 
+  const syncIrrCursor = () => {
+    const active = ov.irrOpen ? ov.tool : 'SELECT';
+    window.__tpIrrActiveTool = active;
+    document.body.classList.toggle('ov-irr-drawing', active !== 'SELECT');
+    const stWrap = document.querySelector('#tab-overview .stage-3d-wrapper');
+    if (stWrap) {
+      stWrap.style.cursor = active === 'DELETE' ? 'pointer' : (active === 'SELECT' ? '' : 'crosshair');
+    }
+  };
   btnIrr.addEventListener('click', () => {
     ov.irrOpen = !ov.irrOpen;
     btnIrr.classList.toggle('active', ov.irrOpen);
     panel.classList.toggle('open', ov.irrOpen);
+    syncIrrCursor();
     rebuildIrrigation();
   });
   document.getElementById('irr-close').addEventListener('click', () => {
     ov.irrOpen = false;
     btnIrr.classList.remove('active');
     panel.classList.remove('open');
+    syncIrrCursor();
   });
   panel.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => {
     ov.tool = b.dataset.tool; ov.draftPipe = null;
     document.getElementById('irr-pipe-hint').style.display = 'none';
     panel.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('active', x === b));
+    syncIrrCursor();
+    rebuildIrrigation();
     if (ov.tool === 'DELETE') showDemoToast('Chế độ Xóa: bấm vào ống, béc, van hoặc bơm trên bản đồ để xóa!');
+    else if (ov.tool === 'MAIN_PIPE' || ov.tool === 'BRANCH_PIPE') showDemoToast('Bấm các điểm trên bản đồ để vẽ đường ống, sau đó bấm Hoàn tất!');
+    else if (['EMITTER', 'PUMP', 'VALVE'].includes(ov.tool)) showDemoToast('Bấm lên vị trí bất kỳ trên bản đồ để ghim đối tượng!');
   }));
   const bulkDel = (label, fn) => {
     pushUndo();
@@ -470,20 +493,59 @@ function injectToolbarAndPanels() {
       ov.plan.pipes = []; ov.plan.emitters = []; ov.plan.pumps = []; ov.plan.valves = [];
     });
   });
-  document.getElementById('irr-quick-main')?.addEventListener('click', () => {
+  const srcSel = document.getElementById('irr-source-select');
+  const quickMainBtn = document.getElementById('irr-quick-main');
+  const srcLabels = { AO1: 'Ao 1', AO2: 'Ao 2', WELL: 'Giếng nước' };
+  const updateQuickMainLabel = () => {
+    const s = srcSel?.value || 'AO1';
+    if (quickMainBtn) quickMainBtn.textContent = `⚡ Tự ghim ống chính từ ${srcLabels[s] || 'Ao 1'}`;
+  };
+  srcSel?.addEventListener('change', updateQuickMainLabel);
+  quickMainBtn?.addEventListener('click', () => {
+    const src = srcSel?.value || 'AO1';
+    const srcName = srcLabels[src] || 'Ao 1';
+    const infra = getData()?.infrastructure_3d || {};
     pushUndo();
-    const id = `MN-${Date.now() % 10000}`;
-    ov.plan.pipes.push({
-      id, kind: 'MAIN', mat: 'PVC', dia: 49,
-      pts: [[-7.5, -14.0], [-22.0, -6.0], [-24.0, 16.0], [-26.0, 54.0]],
+    // Thay thế bộ ống/bơm tự động cũ cùng nguồn để tránh chồng trùng khi bấm lại
+    ov.plan.pipes = ov.plan.pipes.filter(p => p.autoSource !== src);
+    ov.plan.pumps = ov.plan.pumps.filter(p => p.autoSource !== src);
+    const id = `MN-${src}-${Date.now() % 10000}`;
+    let pumpPos = [-19.5, -14.0];
+    let lines = [];
+    if (src === 'AO1') {
+      const p1 = infra.pond_1?.center || { x: -7.5, z: -14.0 };
+      const p1w = (infra.pond_1?.size?.width || 24.0) / 2;
+      pumpPos = [Math.round((p1.x - p1w) * 10) / 10, p1.z];
+      lines = [
+        [pumpPos, [-22.0, -6.0], [-24.0, 16.0], [-26.0, 54.0]],
+        [pumpPos, [-22.0, -6.0], [10.0, -7.0], [24.0, -8.0], [42.0, -9.0]],
+      ];
+    } else if (src === 'AO2') {
+      const p2 = infra.pond_2?.center || { x: 12.0, z: -21.5 };
+      const p2w = (infra.pond_2?.size?.width || 13.5) / 2;
+      pumpPos = [Math.round((p2.x + p2w + 0.6) * 10) / 10, -14.0];
+      lines = [
+        [pumpPos, [24.0, -8.0], [24.0, -40.0], [18.0, -74.0]],
+        [pumpPos, [24.0, -8.0], [42.0, -9.0], [76.0, -10.5]],
+        [pumpPos, [24.0, -8.0], [10.0, -7.0], [-22.0, -6.0], [-24.0, 16.0]],
+      ];
+    } else {
+      const wl = infra.well?.center || { x: 3.2, z: 63.0 };
+      pumpPos = [Math.round((wl.x - 2.2) * 10) / 10, Math.round((wl.z - 1.2) * 10) / 10];
+      lines = [
+        [pumpPos, [-26.0, pumpPos[1]], [-26.0, 54.0], [-24.0, 16.0], [-22.0, -6.0]],
+        [[-22.0, -6.0], [10.0, -7.0], [24.0, -8.0]],
+      ];
+    }
+    ov.plan.pumps.push({ id: `P-${src}-${Date.now() % 10000}`, x: pumpPos[0], z: pumpPos[1], source: src, sourceLabel: srcName, autoSource: src });
+    lines.forEach((pts, i) => {
+      ov.plan.pipes.push({
+        id: `${id}-${i + 1}`, kind: 'MAIN', mat: 'PVC', dia: 49,
+        pts, source: src, sourceLabel: srcName, autoSource: src,
+      });
     });
-    ov.plan.pipes.push({
-      id: `${id}-E`, kind: 'MAIN', mat: 'PVC', dia: 49,
-      pts: [[-7.5, -14.0], [12.0, -21.5], [24.0, -8.0], [42.0, -9.0]],
-    });
-    if (!ov.plan.pumps.length) ov.plan.pumps.push({ id: `P-${Date.now() % 10000}`, x: -12.0, z: -14.0 });
     rebuildIrrigation();
-    showDemoToast('Đã ghim ống chính từ Ao 1 & Ao 2 + Máy bơm (tự lưu)!');
+    showDemoToast(`Đã ghim ống chính & máy bơm từ ${srcName} (tự lưu)!`);
   });
   document.getElementById('irr-undo').addEventListener('click', () => {
     if (!ov.undoStack.length) return;
@@ -614,12 +676,16 @@ function renderPinnedIrrList() {
   const box = document.getElementById('irr-pinned-list');
   if (!box) return;
   const rows = [];
-  ov.plan.pumps.forEach(pm => rows.push({ type: 'PUMP', id: pm.id, label: `⚡ Bơm (${Math.round(pm.x)}, ${Math.round(pm.z)})` }));
+  ov.plan.pumps.forEach(pm => {
+    const srcTag = pm.sourceLabel ? ` ${pm.sourceLabel}` : '';
+    rows.push({ type: 'PUMP', id: pm.id, label: `⚡ Bơm${srcTag} (${Math.round(pm.x)}, ${Math.round(pm.z)})` });
+  });
   ov.plan.valves.forEach(v => rows.push({ type: 'VALVE', id: v.id, label: `🔴 Van (${Math.round(v.x)}, ${Math.round(v.z)})` }));
   ov.plan.pipes.forEach(pp => {
     let len = 0;
     for (let i = 1; i < (pp.pts || []).length; i++) len += Math.hypot(pp.pts[i][0] - pp.pts[i - 1][0], pp.pts[i][1] - pp.pts[i - 1][1]);
-    rows.push({ type: 'PIPE', id: pp.id, label: `${pp.kind === 'MAIN' ? '🔵 Ống chính' : '💠 Ống nhánh'} Ø${pp.dia || 16} · ${Math.round(len)} m` });
+    const srcTag = pp.sourceLabel ? ` (${pp.sourceLabel})` : '';
+    rows.push({ type: 'PIPE', id: pp.id, label: `${pp.kind === 'MAIN' ? '🔵 Ống chính' : '💠 Ống nhánh'}${srcTag} Ø${pp.dia || 16} · ${Math.round(len)} m` });
   });
   ov.plan.emitters.slice(0, 18).forEach(em => rows.push({ type: 'EMITTER', id: em.id, label: `💧 Béc (${Math.round(em.x)}, ${Math.round(em.z)})` }));
   const moreEm = Math.max(0, ov.plan.emitters.length - 18);
@@ -798,51 +864,73 @@ function rebuildIrrigation() {
   if (!f3d?.scene || !f3d.webglReady) return;
   if (!ov.irrGroup3D) { ov.irrGroup3D = new THREE.Group(); f3d.scene.add(ov.irrGroup3D); }
   while (ov.irrGroup3D.children.length) ov.irrGroup3D.remove(ov.irrGroup3D.children[0]);
-  const hasAny = (ov.plan.pipes.length + ov.plan.emitters.length + ov.plan.pumps.length + ov.plan.valves.length) > 0;
+  const hasAny = (ov.plan.pipes.length + ov.plan.emitters.length + ov.plan.pumps.length + ov.plan.valves.length + (ov.draftPipe?.pts?.length || 0)) > 0;
   if (!ov.irrOpen && !hasAny) return;
 
   const hAt = (x, z) => f3d.getTerrainHeight(x, z);
   ov.plan.pipes.forEach(pp => {
     if (pp.pts.length < 2) return;
     const isSel = ov.selected?.type === 'PIPE' && ov.selected?.id === pp.id;
-    const pts = pp.pts.map(([x, z]) => new THREE.Vector3(x, hAt(x, z) + 1.05, z));
-    const r = pp.kind === 'MAIN' ? Math.max(0.32, (pp.dia || 49) / 110) : Math.max(0.18, (pp.dia || 16) / 100);
+    const lift = pp.kind === 'MAIN' ? 1.35 : 1.15;
+    const pts = pp.pts.map(([x, z]) => new THREE.Vector3(x, hAt(x, z) + lift, z));
+    const r = pp.kind === 'MAIN' ? Math.max(0.36, (pp.dia || 49) / 100) : Math.max(0.24, (pp.dia || 16) / 72);
     const m = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(8, pts.length * 5), r, 6, false),
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(8, pts.length * 6), r, 6, false),
       new THREE.MeshBasicMaterial({ color: isSel ? 0xfbbf24 : (pp.kind === 'MAIN' ? 0x0284c7 : 0x06b6d4) })
     );
+    m.renderOrder = 12;
     m.userData = { irrType: 'PIPE', irrId: pp.id };
     ov.irrGroup3D.add(m);
     if (isSel) {
       pp.pts.forEach(([x, z], idx) => {
         const nd = new THREE.Mesh(new THREE.SphereGeometry(1.15, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-        nd.position.set(x, hAt(x, z) + 1.5, z);
+        nd.position.set(x, hAt(x, z) + 1.65, z);
         nd.userData = { irrType: 'PIPE_NODE', irrId: pp.id, nodeIdx: idx };
         ov.irrGroup3D.add(nd);
       });
     }
   });
+  // Xem trước đường ống đang chấm dở (màu vàng nổi bật) trước khi bấm Hoàn tất
+  if (ov.draftPipe && ov.draftPipe.pts.length) {
+    ov.draftPipe.pts.forEach(([x, z]) => {
+      const nd = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      nd.position.set(x, hAt(x, z) + 1.65, z);
+      nd.renderOrder = 22;
+      ov.irrGroup3D.add(nd);
+    });
+    if (ov.draftPipe.pts.length >= 2) {
+      const dPts = ov.draftPipe.pts.map(([x, z]) => new THREE.Vector3(x, hAt(x, z) + 1.55, z));
+      const dm = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(dPts), Math.max(8, dPts.length * 5), 0.30, 6, false),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+      );
+      dm.renderOrder = 21;
+      ov.irrGroup3D.add(dm);
+    }
+  }
   ov.plan.pumps.forEach(pm => {
     const sel = ov.selected?.type === 'PUMP' && ov.selected?.id === pm.id;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.2, 2.4), new THREE.MeshStandardMaterial({ color: sel ? 0xfbbf24 : 0x1d4ed8 }));
-    m.position.set(pm.x, hAt(pm.x, pm.z) + 1.3, pm.z); m.userData = { irrType: 'PUMP', irrId: pm.id }; ov.irrGroup3D.add(m);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.5, 2.7), new THREE.MeshStandardMaterial({ color: sel ? 0xfbbf24 : 0x1d4ed8, emissive: sel ? 0x92400e : 0x1e3a8a, emissiveIntensity: 0.35 }));
+    m.position.set(pm.x, hAt(pm.x, pm.z) + 1.45, pm.z); m.renderOrder = 18; m.userData = { irrType: 'PUMP', irrId: pm.id }; ov.irrGroup3D.add(m);
   });
   ov.plan.valves.forEach(vl => {
     const sel = ov.selected?.type === 'VALVE' && ov.selected?.id === vl.id;
-    const m = new THREE.Mesh(new THREE.OctahedronGeometry(1.3), new THREE.MeshStandardMaterial({ color: sel ? 0xfbbf24 : 0xf97316 }));
-    m.position.set(vl.x, hAt(vl.x, vl.z) + 1.4, vl.z); m.userData = { irrType: 'VALVE', irrId: vl.id }; ov.irrGroup3D.add(m);
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(1.5), new THREE.MeshStandardMaterial({ color: sel ? 0xfbbf24 : 0xf97316, emissive: sel ? 0x92400e : 0x9a3412, emissiveIntensity: 0.35 }));
+    m.position.set(vl.x, hAt(vl.x, vl.z) + 1.65, vl.z); m.renderOrder = 18; m.userData = { irrType: 'VALVE', irrId: vl.id }; ov.irrGroup3D.add(m);
   });
   ov.plan.emitters.forEach(em => {
     const sel = ov.selected?.type === 'EMITTER' && ov.selected?.id === em.id;
     const gy = hAt(em.x, em.z);
-    const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 1.7, 7), new THREE.MeshBasicMaterial({ color: sel ? 0xfbbf24 : 0x0ea5e9 }));
-    hd.position.set(em.x, gy + 0.9, em.z); hd.userData = { irrType: 'EMITTER', irrId: em.id }; ov.irrGroup3D.add(hd);
+    const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 2.1, 8), new THREE.MeshBasicMaterial({ color: sel ? 0xfbbf24 : 0x0284c7 }));
+    hd.position.set(em.x, gy + 1.15, em.z); hd.renderOrder = 18; hd.userData = { irrType: 'EMITTER', irrId: em.id }; ov.irrGroup3D.add(hd);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.68, 8, 8), new THREE.MeshBasicMaterial({ color: sel ? 0xfef08a : 0x38bdf8 }));
+    cap.position.set(em.x, gy + 2.35, em.z); cap.renderOrder = 19; cap.userData = { irrType: 'EMITTER', irrId: em.id }; ov.irrGroup3D.add(cap);
     if (ov.showSpray) {
       const rg = new THREE.Mesh(
-        new THREE.CircleGeometry(Number(em.radius || 5.5), 20),
-        new THREE.MeshBasicMaterial({ color: sel ? 0xfbbf24 : 0x38bdf8, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+        new THREE.CircleGeometry(Number(em.radius || 5.5), 24),
+        new THREE.MeshBasicMaterial({ color: sel ? 0xfbbf24 : 0x38bdf8, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
       );
-      rg.rotation.x = -Math.PI / 2; rg.position.set(em.x, gy + 0.65, em.z); ov.irrGroup3D.add(rg);
+      rg.rotation.x = -Math.PI / 2; rg.position.set(em.x, gy + 0.78, em.z); rg.renderOrder = 6; ov.irrGroup3D.add(rg);
     }
   });
   // Vòng cam đánh dấu cây chưa được tưới (InstancedMesh mượt)
@@ -913,27 +1001,42 @@ function attachEngineHooks() {
       }
       ctx.restore();
     }
-    if (!ov.irrOpen) return;
+    const hasAnyIrr = (ov.plan.pipes.length + ov.plan.emitters.length + ov.plan.pumps.length + ov.plan.valves.length + (ov.draftPipe?.pts?.length || 0)) > 0;
+    if (!ov.irrOpen && !hasAnyIrr) return;
     const pr = (x, z) => f3d.projectFallbackPoint(x, f3d.getTerrainHeight(x, z) + 0.85, z, w, h);
     ov.plan.pipes.forEach(pp => {
       ctx.beginPath();
       pp.pts.forEach(([x, z], i) => { const p = pr(x, z); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
       ctx.strokeStyle = pp.kind === 'MAIN' ? '#0284c7' : '#06b6d4';
-      ctx.lineWidth = pp.kind === 'MAIN' ? 4 : 2.2; ctx.stroke();
+      ctx.lineWidth = pp.kind === 'MAIN' ? 4.2 : 2.6; ctx.stroke();
     });
+    if (ov.draftPipe && ov.draftPipe.pts.length) {
+      ctx.save();
+      ctx.beginPath();
+      ov.draftPipe.pts.forEach(([x, z], i) => { const p = pr(x, z); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+      ctx.setLineDash([6, 4]); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3.2; ctx.stroke();
+      ctx.setLineDash([]);
+      ov.draftPipe.pts.forEach(([x, z]) => {
+        const p = pr(x, z); ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#713f12'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      });
+      ctx.restore();
+    }
     ov.plan.emitters.forEach(em => {
       const p = pr(em.x, em.z);
       if (ov.showSpray) {
         const edge = pr(em.x + Number(em.radius || 5), em.z);
         const r = Math.max(8, Math.hypot(edge.x - p.x, edge.y - p.y));
         ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(56,189,248,0.26)'; ctx.fill();
+        ctx.fillStyle = 'rgba(56,189,248,0.28)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(2,132,199,0.55)'; ctx.lineWidth = 1.1; ctx.stroke();
       }
-      ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x, p.y, 4.6, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.3; ctx.stroke();
     });
-    ov.plan.pumps.forEach(pm => { const p = pr(pm.x, pm.z); ctx.fillStyle = '#1d4ed8'; ctx.fillRect(p.x - 5, p.y - 5, 10, 10); });
-    ov.plan.valves.forEach(vl => { const p = pr(vl.x, vl.z); ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill(); });
-    if (ov.showDry && ov.drySet.size) {
+    ov.plan.pumps.forEach(pm => { const p = pr(pm.x, pm.z); ctx.fillStyle = '#1d4ed8'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4; ctx.fillRect(p.x - 5.5, p.y - 5.5, 11, 11); ctx.strokeRect(p.x - 5.5, p.y - 5.5, 11, 11); });
+    ov.plan.valves.forEach(vl => { const p = pr(vl.x, vl.z); ctx.fillStyle = '#f97316'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
+    if (ov.irrOpen && ov.showDry && ov.drySet.size) {
       ctx.strokeStyle = 'rgba(234,88,12,0.72)'; ctx.lineWidth = 1.1;
       getAllCoffeePoints().forEach(tr => {
         if (!ov.drySet.has(tr.id)) return;
@@ -943,16 +1046,64 @@ function attachEngineHooks() {
     }
   };
 
+  // Hàm xử lý ghim/xóa trực tiếp theo tọa độ (x, z) dùng chung cho cả 3D WebGL và 2.5D Fallback
+  const applyIrrClickAt = (rawX, rawZ, pickedUd = null) => {
+    const x = Math.round(rawX * 10) / 10, z = Math.round(rawZ * 10) / 10;
+    if (ov.tool === 'DELETE') {
+      if (pickedUd) { pushUndo(); deleteIrrItem(pickedUd.irrType, pickedUd.irrId); return; }
+      let best = null, bestD = 4.2;
+      const tryPt = (type, id, px, pz) => { const d = Math.hypot(px - x, pz - z); if (d < bestD) { bestD = d; best = { type, id }; } };
+      ov.plan.pumps.forEach(p => tryPt('PUMP', p.id, p.x, p.z));
+      ov.plan.valves.forEach(v => tryPt('VALVE', v.id, v.x, v.z));
+      ov.plan.emitters.forEach(em => tryPt('EMITTER', em.id, em.x, em.z));
+      ov.plan.pipes.forEach(pp => {
+        const pts = pp.pts || [];
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+          const l2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
+          const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2));
+          tryPt('PIPE', pp.id, ax + t * (bx - ax), az + t * (bz - az));
+        }
+      });
+      if (best) { pushUndo(); deleteIrrItem(best.type, best.id); }
+      return;
+    }
+    if (ov.tool === 'PUMP') { pushUndo(); ov.plan.pumps.push({ id: `P-${Date.now() % 10000}`, x, z }); rebuildIrrigation(); showDemoToast('Đã đặt máy bơm'); }
+    else if (ov.tool === 'VALVE') { pushUndo(); ov.plan.valves.push({ id: `V-${Date.now() % 10000}`, x, z }); rebuildIrrigation(); showDemoToast('Đã đặt van khóa'); }
+    else if (ov.tool === 'EMITTER') {
+      pushUndo();
+      const rad = Number(document.getElementById('irr-auto-rad')?.value || 5.5);
+      ov.plan.emitters.push({ id: `EM-${Date.now() % 10000}`, x, z, radius: rad, spacing: 9 });
+      rebuildIrrigation(); showDemoToast('Đã đặt béc tưới');
+    } else if (ov.tool === 'MAIN_PIPE' || ov.tool === 'BRANCH_PIPE') {
+      if (!ov.draftPipe) ov.draftPipe = { kind: ov.tool === 'MAIN_PIPE' ? 'MAIN' : 'BRANCH', pts: [] };
+      ov.draftPipe.pts.push([x, z]);
+      document.getElementById('irr-pipe-hint').style.display = '';
+      rebuildIrrigation();
+      showDemoToast(`Đã chấm điểm thứ ${ov.draftPipe.pts.length} — bấm Hoàn tất khi xong`);
+    }
+  };
+  window.__tpOnFallbackIrrClick = (x, z) => {
+    if (!ov.irrOpen || ov.tool === 'SELECT') return;
+    applyIrrClickAt(x, z, null);
+  };
+
   // Kéo thả bơm / van / béc / đỉnh ống & đặt mới trên bản đồ 3D WebGL
   const dom = f3d.container;
-  if (dom && f3d.webglAvailable) {
+  if (dom && f3d.webglReady) {
     const ray = new THREE.Raycaster();
     const ptr = new THREE.Vector2();
-    const hitPlane = (clientX, clientY) => {
+    let ovDownPos = null;
+    const hitTerrainOrPlane = (clientX, clientY) => {
       const rect = dom.getBoundingClientRect();
       ptr.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       ptr.y = -((clientY - rect.top) / rect.height) * 2 + 1;
       ray.setFromCamera(ptr, f3d.camera);
+      const targets = [f3d.terrainMesh, ...Array.from(f3d.plotMeshes?.values() || [])].filter(Boolean);
+      if (targets.length) {
+        const hits = ray.intersectObjects(targets, false);
+        if (hits.length) return hits[0].point;
+      }
       const pt = new THREE.Vector3();
       return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -10), pt) ? pt : null;
     };
@@ -967,8 +1118,12 @@ function attachEngineHooks() {
     };
 
     dom.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('#irr-demo-panel, .hud-toolbar, .ov-hud-top-right, #walk-5d-panel, #plot-inspector-drawer, .label-3d-infra')) {
+        ovDownPos = null;
+        return;
+      }
+      ovDownPos = { x: e.clientX, y: e.clientY };
       if (!ov.irrOpen || ov.tool !== 'SELECT' || !f3d.camera) return;
-      if (e.target.closest('#irr-demo-panel, .hud-toolbar, .ov-hud-top-right, #walk-5d-panel')) return;
       const ud = pickIrr(e.clientX, e.clientY);
       if (ud) {
         if (ud.irrType === 'PIPE_NODE') {
@@ -986,7 +1141,7 @@ function attachEngineHooks() {
     });
     window.addEventListener('pointermove', (e) => {
       if (!ov.dragging || !f3d.camera) return;
-      const pt = hitPlane(e.clientX, e.clientY); if (!pt) return;
+      const pt = hitTerrainOrPlane(e.clientX, e.clientY); if (!pt) return;
       if (!ov.dragging.moved) { pushUndo(); ov.dragging.moved = true; }
       const nx = Math.round(pt.x * 10) / 10, nz = Math.round(pt.z * 10) / 10;
       if (ov.dragging.irrType === 'PIPE_NODE') {
@@ -1007,46 +1162,11 @@ function attachEngineHooks() {
         return;
       }
       if (!ov.irrOpen || ov.tool === 'SELECT' || !f3d.camera) return;
-      if (e.target.closest('#irr-demo-panel, .hud-toolbar, .ov-hud-top-right, #walk-5d-panel')) return;
-      if (ov.tool === 'DELETE') {
-        const ud = pickIrr(e.clientX, e.clientY);
-        if (ud) { pushUndo(); deleteIrrItem(ud.irrType, ud.irrId); return; }
-        // Dự phòng khoảng cách rộng 3.5m khi bấm hơi lệch ống / béc nhỏ trên 3D!
-        const ptD = hitPlane(e.clientX, e.clientY);
-        if (ptD) {
-          let best = null, bestD = 3.8;
-          const tryPt = (type, id, px, pz) => { const d = Math.hypot(px - ptD.x, pz - ptD.z); if (d < bestD) { bestD = d; best = { type, id }; } };
-          ov.plan.pumps.forEach(p => tryPt('PUMP', p.id, p.x, p.z));
-          ov.plan.valves.forEach(v => tryPt('VALVE', v.id, v.x, v.z));
-          ov.plan.emitters.forEach(em => tryPt('EMITTER', em.id, em.x, em.z));
-          ov.plan.pipes.forEach(pp => {
-            const pts = pp.pts || [];
-            for (let i = 0; i < pts.length - 1; i++) {
-              const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
-              const l2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
-              const t = Math.max(0, Math.min(1, ((ptD.x - ax) * (bx - ax) + (ptD.z - az) * (bz - az)) / l2));
-              tryPt('PIPE', pp.id, ax + t * (bx - ax), az + t * (bz - az));
-            }
-          });
-          if (best) { pushUndo(); deleteIrrItem(best.type, best.id); }
-        }
-        return;
-      }
-      const pt = hitPlane(e.clientX, e.clientY); if (!pt) return;
-      const x = Math.round(pt.x * 10) / 10, z = Math.round(pt.z * 10) / 10;
-      if (ov.tool === 'PUMP') { pushUndo(); ov.plan.pumps.push({ id: `P-${Date.now() % 10000}`, x, z }); rebuildIrrigation(); showDemoToast('Đã đặt máy bơm'); }
-      else if (ov.tool === 'VALVE') { pushUndo(); ov.plan.valves.push({ id: `V-${Date.now() % 10000}`, x, z }); rebuildIrrigation(); showDemoToast('Đã đặt van khóa'); }
-      else if (ov.tool === 'EMITTER') {
-        pushUndo();
-        const rad = Number(document.getElementById('irr-auto-rad')?.value || 5.5);
-        ov.plan.emitters.push({ id: `EM-${Date.now() % 10000}`, x, z, radius: rad, spacing: 9 });
-        rebuildIrrigation(); showDemoToast('Đã đặt béc tưới');
-      } else if (ov.tool === 'MAIN_PIPE' || ov.tool === 'BRANCH_PIPE') {
-        if (!ov.draftPipe) ov.draftPipe = { kind: ov.tool === 'MAIN_PIPE' ? 'MAIN' : 'BRANCH', pts: [] };
-        ov.draftPipe.pts.push([x, z]);
-        document.getElementById('irr-pipe-hint').style.display = '';
-        showDemoToast(`Đã chấm điểm thứ ${ov.draftPipe.pts.length} — bấm Hoàn tất khi xong`);
-      }
+      if (!ovDownPos || Math.hypot(e.clientX - ovDownPos.x, e.clientY - ovDownPos.y) > 6) return;
+      if (e.target.closest('#irr-demo-panel, .hud-toolbar, .ov-hud-top-right, #walk-5d-panel, #plot-inspector-drawer, .label-3d-infra')) return;
+      const ud = ov.tool === 'DELETE' ? pickIrr(e.clientX, e.clientY) : null;
+      const pt = hitTerrainOrPlane(e.clientX, e.clientY);
+      if (ud || pt) applyIrrClickAt(pt ? pt.x : 0, pt ? pt.z : 0, ud);
     });
   }
   window.addEventListener('keydown', (e) => {

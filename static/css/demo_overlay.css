@@ -234,9 +234,9 @@ body.ov-demo-active.ov-kpi-hidden .stage-3d-wrapper {
 }
 .irr-plan-item.active { background: #dcfce7; border-color: #065f46; font-weight: 700; }
 
-/* 10 nút gốc gọn bên trái + 3 nút mới ở góc phải trên -> KHÔNG BAO GIỜ CHỒNG HAY CẮT NÚT ở 1440px */
+/* 10 nút gốc gọn bên trái + cụm nút mới bên phải -> KHÔNG BAO GIỜ CHỒNG HAY CẮT NÚT */
 body.ov-demo-active .hud-top-left {
-  max-width: calc(100% - 292px) !important;
+  max-width: calc(100% - 344px) !important;
   right: auto !important;
 }
 body.ov-demo-active .hud-toolbar {
@@ -255,7 +255,7 @@ body.ov-demo-active .hud-btn {
   position: absolute;
   top: 12px;
   right: 12px;
-  z-index: 25;
+  z-index: 26;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -263,14 +263,37 @@ body.ov-demo-active .hud-btn {
   padding: 4px;
   border-radius: 10px;
   backdrop-filter: blur(8px);
-  transition: right 0.2s ease;
+  transition: right 0.2s ease, top 0.2s ease;
 }
-/* Chống đè khi mở khung chi tiết khu đất bên phải (#plot-inspector-drawer) */
+/* Chống đè tuyệt đối khi mở khung chi tiết khu đất bên phải (#plot-inspector-drawer) */
 .stage-3d-wrapper .plot-inspector-drawer {
   z-index: 60 !important;
 }
+.stage-3d-wrapper:has(#plot-inspector-drawer.open) .hud-top-left {
+  max-width: calc(100% - 396px) !important;
+}
 .stage-3d-wrapper:has(#plot-inspector-drawer.open) .ov-hud-top-right {
-  right: 382px;
+  top: 62px;
+  right: 386px;
+}
+body.ov-irr-drawing .label-3d-plot,
+body.ov-irr-drawing .label-3d-infra {
+  pointer-events: none !important;
+  opacity: 0.72;
+}
+@media (min-width: 1680px) {
+  .stage-3d-wrapper:has(#plot-inspector-drawer.open) .hud-top-left {
+    max-width: calc(100% - 728px) !important;
+  }
+  .stage-3d-wrapper:has(#plot-inspector-drawer.open) .ov-hud-top-right {
+    top: 12px;
+    right: 386px;
+  }
+}
+@media (max-width: 1340px) {
+  .stage-3d-wrapper:has(#plot-inspector-drawer.open):has(#irr-demo-panel.open) #irr-demo-panel {
+    top: 108px;
+  }
 }
 html[data-theme="light"] #plot-inspector-drawer #drawer-plot-variety {
   color: rgba(255, 255, 255, 0.90) !important;
@@ -281,6 +304,9 @@ html[data-theme="light"] #plot-inspector-drawer #btn-close-drawer {
   border: 1px solid rgba(255, 255, 255, 0.40) !important;
 }
 @media (max-width: 900px) {
+  body.ov-demo-active .hud-top-left {
+    max-width: calc(100% - 20px) !important;
+  }
   .stage-3d-wrapper:has(#plot-inspector-drawer.open) .ov-hud-top-right {
     right: 8px;
     opacity: 0;

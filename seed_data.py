@@ -323,7 +323,7 @@ INITIAL_PLOTS = [
         "name": "Khu cà nhỏ (19 hàng cà)",
         "crop_type": "COFFEE_YOUNG",
         "variety": "Cà phê Robusta TRS1 (trồng dưới 6 năm)",
-        "intercrop_variety": "Trồng cau cà phê dải trên Kho",
+        "intercrop_variety": "Trồng cây cà phê dải trên Kho",
         "area_m2": 9400,
         "planted_year": 2022,
         "tree_count": 760,
@@ -389,7 +389,7 @@ def build_initial_plot_rows():
     # 19 hàng cà Khu cà nhỏ (chạy dọc phía Đông Nam theo bản phác thảo)
     for r in range(1, 20):
         areca = 1 if r <= 7 else 0
-        note = "Dải đầu trên Kho: trồng cau cà phê" if r <= 7 else ""
+        note = "Dải đầu trên Kho: trồng cây cà phê" if r <= 7 else ""
         rows.append({
             "plot_id": "LOT-CF-NHO",
             "row_number": r,
