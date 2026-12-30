@@ -397,7 +397,19 @@ function injectToolbarAndPanels() {
       </div>
 
       <div class="irr-sec">
-        <div class="irr-sec-t">5. Lưu nhiều phương án</div>
+        <div class="irr-sec-t">5. Xóa nhanh ống nước / béc đã ghim</div>
+        <div class="irr-grid" style="grid-template-columns:1fr 1fr;gap:4px;">
+          <button type="button" class="irr-btn danger" id="irr-del-emitters">Xóa tất cả béc</button>
+          <button type="button" class="irr-btn danger" id="irr-del-branch">Xóa ống nhánh</button>
+          <button type="button" class="irr-btn danger" id="irr-del-main">Xóa ống chính</button>
+          <button type="button" class="irr-btn danger" id="irr-del-pv">Xóa bơm &amp; van</button>
+        </div>
+        <button type="button" class="irr-btn danger" id="irr-clear-all" style="width:100%;margin-top:4px;font-weight:800;">🗑️ Xóa sạch toàn bộ đã ghim</button>
+        <div id="irr-pinned-list" style="display:flex;flex-direction:column;gap:3px;max-height:145px;overflow-y:auto;margin-top:5px;"></div>
+      </div>
+
+      <div class="irr-sec">
+        <div class="irr-sec-t">6. Lưu nhiều phương án</div>
         <div style="display:flex;gap:4px;">
           <input type="text" id="irr-plan-name" placeholder="Tên phương án..." style="flex:1;height:29px;padding:0 6px;border-radius:6px;border:1px solid #64748b;" />
           <button type="button" class="irr-btn primary" id="irr-plan-save">Lưu</button>
@@ -423,7 +435,41 @@ function injectToolbarAndPanels() {
     ov.tool = b.dataset.tool; ov.draftPipe = null;
     document.getElementById('irr-pipe-hint').style.display = 'none';
     panel.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('active', x === b));
+    if (ov.tool === 'DELETE') showDemoToast('Chế độ Xóa: bấm vào ống, béc, van hoặc bơm trên bản đồ để xóa!');
   }));
+  const bulkDel = (label, fn) => {
+    pushUndo();
+    fn();
+    ov.selected = null;
+    renderIrrProps();
+    rebuildIrrigation();
+    showDemoToast(`Đã ${label}! (Bấm Hoàn tác để khôi phục)`);
+  };
+  document.getElementById('irr-del-emitters')?.addEventListener('click', () => {
+    if (!ov.plan.emitters.length) return showDemoToast('Không có béc nào để xóa.');
+    bulkDel(`xóa ${ov.plan.emitters.length} béc tưới`, () => { ov.plan.emitters = []; });
+  });
+  document.getElementById('irr-del-branch')?.addEventListener('click', () => {
+    const cnt = ov.plan.pipes.filter(p => p.kind === 'BRANCH').length;
+    if (!cnt) return showDemoToast('Không có ống nhánh nào để xóa.');
+    bulkDel(`xóa ${cnt} ống nhánh`, () => { ov.plan.pipes = ov.plan.pipes.filter(p => p.kind !== 'BRANCH'); });
+  });
+  document.getElementById('irr-del-main')?.addEventListener('click', () => {
+    const cnt = ov.plan.pipes.filter(p => p.kind === 'MAIN').length;
+    if (!cnt) return showDemoToast('Không có ống chính nào để xóa.');
+    bulkDel(`xóa ${cnt} ống chính`, () => { ov.plan.pipes = ov.plan.pipes.filter(p => p.kind !== 'MAIN'); });
+  });
+  document.getElementById('irr-del-pv')?.addEventListener('click', () => {
+    if (!ov.plan.pumps.length && !ov.plan.valves.length) return showDemoToast('Không có bơm/van nào để xóa.');
+    bulkDel(`xóa ${ov.plan.pumps.length} bơm & ${ov.plan.valves.length} van`, () => { ov.plan.pumps = []; ov.plan.valves = []; });
+  });
+  document.getElementById('irr-clear-all')?.addEventListener('click', () => {
+    const total = ov.plan.pipes.length + ov.plan.emitters.length + ov.plan.pumps.length + ov.plan.valves.length;
+    if (!total) return showDemoToast('Phương án đang trống!');
+    bulkDel('xóa sạch toàn bộ ống nước & béc tưới', () => {
+      ov.plan.pipes = []; ov.plan.emitters = []; ov.plan.pumps = []; ov.plan.valves = [];
+    });
+  });
   document.getElementById('irr-quick-main')?.addEventListener('click', () => {
     pushUndo();
     const id = `MN-${Date.now() % 10000}`;
@@ -561,6 +607,34 @@ function renderPlans() {
     localStorage.setItem(LS_KEY, JSON.stringify(ov.plans));
     if (ov.activePlanId === b.dataset.delP) { ov.activePlanId = ov.plans[0].id; ov.plan = structuredClone(ov.plans[0]); }
     rebuildIrrigation(); renderPlans();
+  }));
+}
+
+function renderPinnedIrrList() {
+  const box = document.getElementById('irr-pinned-list');
+  if (!box) return;
+  const rows = [];
+  ov.plan.pumps.forEach(pm => rows.push({ type: 'PUMP', id: pm.id, label: `⚡ Bơm (${Math.round(pm.x)}, ${Math.round(pm.z)})` }));
+  ov.plan.valves.forEach(v => rows.push({ type: 'VALVE', id: v.id, label: `🔴 Van (${Math.round(v.x)}, ${Math.round(v.z)})` }));
+  ov.plan.pipes.forEach(pp => {
+    let len = 0;
+    for (let i = 1; i < (pp.pts || []).length; i++) len += Math.hypot(pp.pts[i][0] - pp.pts[i - 1][0], pp.pts[i][1] - pp.pts[i - 1][1]);
+    rows.push({ type: 'PIPE', id: pp.id, label: `${pp.kind === 'MAIN' ? '🔵 Ống chính' : '💠 Ống nhánh'} Ø${pp.dia || 16} · ${Math.round(len)} m` });
+  });
+  ov.plan.emitters.slice(0, 18).forEach(em => rows.push({ type: 'EMITTER', id: em.id, label: `💧 Béc (${Math.round(em.x)}, ${Math.round(em.z)})` }));
+  const moreEm = Math.max(0, ov.plan.emitters.length - 18);
+  if (!rows.length) {
+    box.innerHTML = '<div style="font-size:11.5px;color:#64748b;padding:3px 2px;">Chưa có ống/béc nào được ghim.</div>';
+    return;
+  }
+  box.innerHTML = rows.map(r => `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:11.5px;padding:3px 6px;border-radius:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;">
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.label}</span>
+      <button type="button" class="irr-btn danger" data-pin-del-type="${r.type}" data-pin-del-id="${r.id}" style="min-height:20px;padding:0 6px;font-size:10.5px;flex-shrink:0;">Xóa</button>
+    </div>`).join('') + (moreEm > 0 ? `<div style="font-size:11px;color:#475569;text-align:center;padding:2px;">...và ${moreEm} béc nữa (dùng nút "Xóa tất cả béc" ở trên)</div>` : '');
+  box.querySelectorAll('[data-pin-del-id]').forEach(btn => btn.addEventListener('click', () => {
+    pushUndo();
+    deleteIrrItem(btn.dataset.pinDelType, btn.dataset.pinDelId);
   }));
 }
 
@@ -718,6 +792,7 @@ function rebuildIrrigation() {
   set('irr-st-cov', `${fmtNum(st.covered)} / ${fmtNum(st.total)}`);
   set('irr-st-dry', `${fmtNum(st.dry.size)} cây`);
   set('irr-st-cost', fmtVnd(st.cost));
+  renderPinnedIrrList();
 
   const f3d = getEngine();
   if (!f3d?.scene || !f3d.webglReady) return;
@@ -935,7 +1010,26 @@ function attachEngineHooks() {
       if (e.target.closest('#irr-demo-panel, .hud-toolbar, .ov-hud-top-right, #walk-5d-panel')) return;
       if (ov.tool === 'DELETE') {
         const ud = pickIrr(e.clientX, e.clientY);
-        if (ud) { pushUndo(); deleteIrrItem(ud.irrType, ud.irrId); }
+        if (ud) { pushUndo(); deleteIrrItem(ud.irrType, ud.irrId); return; }
+        // Dự phòng khoảng cách rộng 3.5m khi bấm hơi lệch ống / béc nhỏ trên 3D!
+        const ptD = hitPlane(e.clientX, e.clientY);
+        if (ptD) {
+          let best = null, bestD = 3.8;
+          const tryPt = (type, id, px, pz) => { const d = Math.hypot(px - ptD.x, pz - ptD.z); if (d < bestD) { bestD = d; best = { type, id }; } };
+          ov.plan.pumps.forEach(p => tryPt('PUMP', p.id, p.x, p.z));
+          ov.plan.valves.forEach(v => tryPt('VALVE', v.id, v.x, v.z));
+          ov.plan.emitters.forEach(em => tryPt('EMITTER', em.id, em.x, em.z));
+          ov.plan.pipes.forEach(pp => {
+            const pts = pp.pts || [];
+            for (let i = 0; i < pts.length - 1; i++) {
+              const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+              const l2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
+              const t = Math.max(0, Math.min(1, ((ptD.x - ax) * (bx - ax) + (ptD.z - az) * (bz - az)) / l2));
+              tryPt('PIPE', pp.id, ax + t * (bx - ax), az + t * (bz - az));
+            }
+          });
+          if (best) { pushUndo(); deleteIrrItem(best.type, best.id); }
+        }
         return;
       }
       const pt = hitPlane(e.clientX, e.clientY); if (!pt) return;

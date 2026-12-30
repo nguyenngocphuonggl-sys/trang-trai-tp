@@ -4,6 +4,18 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.20.1] - 2026-12-30 (`2027_01`)
+### Quả 3D Nổi Rõ Ngoài Tán Cây, Huy Hiệu Tròn Trắng Icon SVG & Bộ Xóa Ống Nước / Béc Tưới Đầy Đủ
+- **Bổ sung quả nổi rõ theo đúng từng loài cây ([farm3d.js](static/js/farm3d.js)):**
+  - Sửa lỗi quả 3D trước đó nằm *bên trong* vòm lá nên góc nhìn trên cao/nghiêng chỉ thấy khối xanh. Nay đặt **6–7 quả quanh mép ngoài tán + 2 quả sáng ngay trên đỉnh vòm** (Sầu riêng có gai & cuống nâu, Xoài vàng thon dài, Cam tròn rực, Ổi xanh ruột hồng nhạt).
+  - Đặt icon SVG trái cây `15×15` trong **huy hiệu tròn trắng `21×21 px`** có bóng đổ nhẹ trên nhãn cây ghim để nhận diện ngay lập tức.
+- **Đầy đủ chức năng xóa ống nước / béc tưới đã ghim ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Mục **`5. Xóa nhanh ống nước / béc đã ghim`**: 4 nút xóa theo loại (**`Xóa tất cả béc`**, **`Xóa ống nhánh`**, **`Xóa ống chính`**, **`Xóa bơm & van`**) + nút **`🗑️ Xóa sạch toàn bộ đã ghim`** (có hỗ trợ **`Hoàn tác` / `Ctrl+Z`** và tự lưu `localStorage`).
+  - **Danh sách đã ghim (`#irr-pinned-list`)**: hiển thị từng máy bơm, van, ống (Ø + mét dài), béc kèm nút **`Xóa`** riêng từng dòng.
+  - Mở rộng vùng bắt bấm dự phòng **`3,8 m`** khi dùng công cụ **`Xóa`** trực tiếp trên bản đồ 3D.
+
+---
+
 ## [v6.20.0] - 2026-12-29 (`2027_01`)
 ### Icon Cây SVG Theo Loài, 10 Gà Di Chuyển Trong Chuồng, Đường Nhựa Mặt Tiền & Ghim Ống Nước / Béc Tưới
 - **Icon cây SVG sắc nét riêng cho từng loài ([farm3d.js](static/js/farm3d.js)):** thay thế emoji dễ lệch trên Windows (`🌳` sầu riêng, `🍈` ổi) bằng bộ **10 icon SVG `15×15`** (`getTreePinSvg`: Sầu riêng có gai, Xoài vàng, Cam, Ổi ruột hồng, Bơ, Mít, Hồ tiêu, Cà phê quả đỏ, Cau) an toàn HTML qua `escLabelText()`.

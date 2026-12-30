@@ -854,8 +854,9 @@ export class Farm3DEngine {
       const isCustom = String(sp.id || '').startsWith('CT-');
       const ox = sp.type === 'ORANGE' ? -1.0 : (sp.type === 'DURIAN' ? 0 : (sp.type === 'GUAVA' ? 6.5 : 0));
       const oz = sp.type === 'ORANGE' ? -1.0 : (sp.type === 'DURIAN' ? -2.0 : (sp.type === 'MANGO' ? -2.4 : (isCustom ? -2.2 : -1.5)));
-      const oy = sp.type === 'DURIAN' ? 12.2 : (sp.type === 'MANGO' ? 9.6 : (sp.type === 'ARECA' ? 8.2 : 8.4));
-      const labelHtml = `<span style="display:inline-flex;align-items:center;gap:4px;">${getTreePinSvg(tType)}<span>${isCustom ? '' : '* '}${escLabelText(sp.name)}</span></span>`;
+      const oy = sp.type === 'DURIAN' ? 12.6 : (sp.type === 'MANGO' ? 10.0 : (sp.type === 'ARECA' ? 8.6 : 8.8));
+      const iconWrap = `<span style="display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:50%;background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.35);flex-shrink:0;">${getTreePinSvg(tType)}</span>`;
+      const labelHtml = `<span style="display:inline-flex;align-items:center;gap:5px;font-weight:700;">${iconWrap}<span>${isCustom ? '' : '* '}${escLabelText(sp.name)}</span></span>`;
       this.createInfraLabel(labelHtml, new THREE.Vector3(sp.x + ox, this.getTerrainHeight(sp.x, sp.z) + oy, sp.z + oz), isCustom ? 'pinned' : 'special', true);
     });
     if (soldZone && soldZone.polygon_xz?.length) {
@@ -1603,23 +1604,50 @@ export class Farm3DEngine {
         g.add(puff);
       }
 
+      // Vẽ QUẢ nổi bật BÊN NGOÀI & TRÊN VÒM tán cây để nhìn rõ ngay cả từ góc TOP & ISOMETRIC 3D!
       if (st.fruitCount > 0) {
-        const distR = tType === 'DURIAN' ? st.r * 0.66 : st.r * 0.56;
-        const fy = tType === 'PEPPER' ? st.trunkH * 0.58 : (tType === 'DURIAN' ? st.trunkH * 0.72 : (st.trunkH + st.r * 0.42));
-        for (let k = 0; k < st.fruitCount; k++) {
-          const ang = (k / st.fruitCount) * Math.PI * 2;
+        const outerCount = tType === 'ORANGE' ? 7 : 6;
+        const rimR = tType === 'DURIAN' ? st.r * 1.18 : (tType === 'MANGO' ? st.r * 1.16 : st.r * 1.05);
+        const topY = tType === 'DURIAN' ? st.trunkH * 1.05 : (st.trunkH + st.r * 0.92);
+        const sideY = tType === 'PEPPER' ? st.trunkH * 0.62 : (tType === 'DURIAN' ? st.trunkH * 0.92 : (st.trunkH + st.r * 0.56));
+        const fColor = tType === 'DURIAN' ? 0xa3be22 : (tType === 'MANGO' ? 0xfacc15 : (tType === 'ORANGE' ? 0xf97316 : (tType === 'GUAVA' ? 0xbef264 : st.fruit)));
+        const fEmissive = tType === 'DURIAN' ? 0x365314 : (tType === 'MANGO' ? 0x854d0e : (tType === 'ORANGE' ? 0x9a3412 : (tType === 'GUAVA' ? 0x3f6212 : st.fruitEmissive)));
+        const fSize = tType === 'DURIAN' ? 0.68 : (tType === 'MANGO' ? 0.56 : (tType === 'ORANGE' ? 0.54 : (tType === 'GUAVA' ? 0.48 : Math.max(0.42, st.fruitR * 1.25))));
+        const fruitMat = new THREE.MeshStandardMaterial({ color: fColor, emissive: fEmissive, emissiveIntensity: 0.28, roughness: tType === 'DURIAN' ? 0.78 : 0.32 });
+
+        // Quả vòng quanh mép ngoài tán (không bị lá che!)
+        for (let k = 0; k < outerCount; k++) {
+          const ang = (k / outerCount) * Math.PI * 2;
           const fruit = new THREE.Mesh(
-            new THREE.SphereGeometry(st.fruitR * (tType === 'DURIAN' ? 1.05 : 1.0), 8, 8),
-            new THREE.MeshStandardMaterial({
-              color: tType === 'DURIAN' ? 0x84a020 : st.fruit,
-              emissive: st.fruitEmissive,
-              roughness: tType === 'DURIAN' ? 0.82 : 0.35,
-            })
+            tType === 'DURIAN' ? new THREE.DodecahedronGeometry(fSize, 0) : new THREE.SphereGeometry(fSize, 10, 10),
+            fruitMat
           );
-          if (tType === 'MANGO') fruit.scale.set(0.75, 1.25, 0.72);
-          else if (tType === 'DURIAN') fruit.scale.set(0.88, 1.18, 0.88);
-          fruit.position.set(Math.cos(ang) * distR, fy + (k % 2) * 0.28, Math.sin(ang) * distR);
+          if (tType === 'MANGO') fruit.scale.set(0.72, 1.32, 0.72);
+          else if (tType === 'DURIAN') fruit.scale.set(0.88, 1.22, 0.88);
+          else if (tType === 'GUAVA') fruit.scale.set(0.95, 1.05, 0.95);
+          fruit.position.set(Math.cos(ang) * rimR, sideY + (k % 2) * 0.45, Math.sin(ang) * rimR);
           g.add(fruit);
+          // Điểm hồng nhạt đầu quả ổi / cuống nâu quả sầu riêng để nhìn khác biệt hẳn
+          if (tType === 'GUAVA') {
+            const blush = new THREE.Mesh(new THREE.SphereGeometry(fSize * 0.36, 6, 6), new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.4 }));
+            blush.position.set(Math.cos(ang) * (rimR + fSize * 0.52), sideY + (k % 2) * 0.45 + fSize * 0.2, Math.sin(ang) * (rimR + fSize * 0.52));
+            g.add(blush);
+          } else if (tType === 'DURIAN') {
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.42, 5), new THREE.MeshStandardMaterial({ color: 0x713f12 }));
+            stem.position.set(Math.cos(ang) * rimR, sideY + (k % 2) * 0.45 + fSize * 1.15, Math.sin(ang) * rimR);
+            g.add(stem);
+          }
+        }
+        // Thêm 2 quả sáng nổi ngay TRÊN ĐỈNH vòm lá để nhìn thẳng từ trên cao vẫn nhận ra ngay!
+        for (let t = 0; t < 2; t++) {
+          const ang = t * Math.PI + 0.6;
+          const topF = new THREE.Mesh(
+            tType === 'DURIAN' ? new THREE.DodecahedronGeometry(fSize * 0.95, 0) : new THREE.SphereGeometry(fSize * 0.95, 9, 9),
+            fruitMat
+          );
+          if (tType === 'MANGO') topF.scale.set(0.72, 1.3, 0.72);
+          topF.position.set(Math.cos(ang) * st.r * 0.48, topY + (tType === 'DURIAN' ? 1.55 : 0.75), Math.sin(ang) * st.r * 0.48);
+          g.add(topF);
         }
       }
 
