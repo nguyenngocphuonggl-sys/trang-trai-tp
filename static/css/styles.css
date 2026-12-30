@@ -5561,3 +5561,55 @@ html[data-theme="dark"] #nav-pests { background: rgba(244, 63, 94, 0.13); border
 html[data-theme="dark"] #nav-categories { background: rgba(249, 115, 22, 0.13); border: 1px solid rgba(251, 146, 60, 0.30); }
 html[data-theme="dark"] #nav-guide { background: rgba(20, 184, 166, 0.13); border: 1px solid rgba(45, 212, 191, 0.30); }
 html[data-theme="dark"] .sidebar .nav-btn.active { border: 2px solid #60a5fa !important; box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.25); }
+
+/* ============================================================================
+   POLISH v6.23.1: ĐỒNG NHẤT KIỂU CHỮ IN ĐẬM NÉT MẢNH, CÂN BẰNG, DỄ ĐỌC TIẾNG VIỆT
+   Không còn tình trạng nút đang chọn dày cộp (800/900) bên cạnh nút mảnh (500/600)
+   ============================================================================ */
+html, body, button, input, select, textarea {
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+.sidebar .nav-btn,
+html[data-theme="light"] .sidebar .nav-btn,
+html[data-theme="light"] .sidebar .nav-btn.active,
+html[data-theme="dark"] .sidebar .nav-btn,
+html[data-theme="dark"] .sidebar .nav-btn.active {
+  font-weight: 600 !important;
+  letter-spacing: 0.01em;
+}
+.sidebar .nav-section-label,
+html[data-theme="light"] .sidebar .nav-section-label {
+  font-weight: 600 !important;
+}
+.nav-badge,
+.hud-btn,
+.btn,
+.btn-primary,
+.btn-secondary,
+.btn-danger,
+.irr-btn,
+.irr-sec-t,
+.irr-hd h4,
+.irr-kv .v,
+.ov-kchip-more,
+.ov-kchip-lbl,
+html[data-theme="light"] header.topbar .filter-group label,
+html[data-theme="light"] header.topbar #btn-global-more,
+html[data-theme="light"] header.topbar #btn-theme-toggle,
+html[data-theme="light"] #compass-heading-text {
+  font-weight: 600 !important;
+}
+.brand-title,
+.topbar-title-group h1,
+.ov-kchip-val,
+#kpi-strip .kpi-card .kpi-value,
+.hv-kpi-big,
+.modal-header h3,
+.hv-page-head h2,
+.hv-sec-head h2,
+.hv-drawer-head h3 {
+  font-weight: 700 !important;
+  letter-spacing: -0.01em;
+}

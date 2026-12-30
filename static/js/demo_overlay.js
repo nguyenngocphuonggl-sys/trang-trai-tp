@@ -16,29 +16,58 @@ const UNIT_PRICES = {
   VALVE: 65000,
   PUMP: 6000000,
 };
-const LS_KEY = 'tp_farm_irr_overlay_plans_v1';
+const LS_KEY = 'tp_farm_irr_overlay_plans_v2';
 const fmtVnd = (n) => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0)) + ' ₫';
 const fmtNum = (n) => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0));
 
 const DEFAULT_PLAN = {
   id: 'PA-1',
-  name: 'PA1: Mẫu Ao 1 → Vườn cà lớn',
-  pumps: [{ id: 'P-1', x: -16.5, z: -8.0 }],
-  valves: [{ id: 'V-1', x: -22.5, z: -6.0 }, { id: 'V-2', x: -23.0, z: 14.0 }],
-  pipes: [
-    { id: 'PP-1', kind: 'MAIN', mat: 'PVC', dia: 49, pts: [[-16.5, -8.0], [-22.5, -6.0], [-23.0, 14.0]] },
-    { id: 'PP-2', kind: 'BRANCH', mat: 'PE', dia: 16, pts: [[-22.5, -6.0], [-48.0, -6.0], [-76.0, -6.0]] },
-    { id: 'PP-3', kind: 'BRANCH', mat: 'PE', dia: 16, pts: [[-23.0, 14.0], [-48.0, 14.0], [-76.0, 14.0]] },
-  ],
-  emitters: [
-    { id: 'EM-1', x: -34.0, z: -6.0, radius: 6.0, spacing: 9 },
-    { id: 'EM-2', x: -50.0, z: -6.0, radius: 6.0, spacing: 9 },
-    { id: 'EM-3', x: -66.0, z: -6.0, radius: 6.0, spacing: 9 },
-    { id: 'EM-4', x: -34.0, z: 14.0, radius: 6.0, spacing: 9 },
-    { id: 'EM-5', x: -50.0, z: 14.0, radius: 6.0, spacing: 9 },
-    { id: 'EM-6', x: -66.0, z: 14.0, radius: 6.0, spacing: 9 },
-  ],
+  name: 'PA1: Thiết kế tưới mới',
+  pumps: [],
+  valves: [],
+  pipes: [],
+  emitters: [],
 };
+
+function pointInPoly(x, z, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], zi = poly[i][1];
+    const xj = poly[j][0], zj = poly[j][1];
+    const hit = ((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / ((zj - zi) || 1e-9) + xi);
+    if (hit) inside = !inside;
+  }
+  return inside;
+}
+
+function inferPlotIdAt(x, z) {
+  const plots = getData()?.plots || [];
+  for (const p of plots) {
+    if (Array.isArray(p.polygon_xz) && p.polygon_xz.length >= 3 && pointInPoly(x, z, p.polygon_xz)) {
+      return p.id;
+    }
+  }
+  return null;
+}
+
+function getItemZone(item) {
+  if (!item) return null;
+  if (item.plotId && item.plotId !== 'ALL') return item.plotId;
+  if (item.targetZone && item.targetZone !== 'ALL') return item.targetZone;
+  if (typeof item.x === 'number' && typeof item.z === 'number') return inferPlotIdAt(item.x, item.z);
+  if (Array.isArray(item.pts) && item.pts.length) {
+    const mid = item.pts[Math.floor(item.pts.length / 2)];
+    return inferPlotIdAt(mid[0], mid[1]);
+  }
+  return null;
+}
+
+function isInActiveZone(item, activeZone, isMainPipe = false) {
+  if (!activeZone || activeZone === 'ALL') return true;
+  if (item.targetZone === activeZone || item.plotId === activeZone) return true;
+  if (isMainPipe && (!item.targetZone || item.targetZone === 'ALL') && !item.plotId) return true;
+  return getItemZone(item) === activeZone;
+}
 
 function loadPlans() {
   try {
@@ -438,7 +467,8 @@ function injectToolbarAndPanels() {
           <button type="button" class="irr-btn danger" id="irr-del-main">Xóa ống chính</button>
           <button type="button" class="irr-btn danger" id="irr-del-pv">Xóa bơm &amp; van</button>
         </div>
-        <button type="button" class="irr-btn danger" id="irr-clear-all" style="width:100%;margin-top:4px;font-weight:800;">🗑️ Xóa sạch toàn bộ đã ghim</button>
+        <button type="button" class="irr-btn danger" id="irr-del-zone" style="width:100%;margin-top:4px;font-weight:600;display:none;">Xóa ống &amp; béc khu đang chọn</button>
+        <button type="button" class="irr-btn danger" id="irr-clear-all" style="width:100%;margin-top:4px;font-weight:600;">🗑️ Xóa sạch toàn bộ đã ghim</button>
         <div id="irr-pinned-list" style="display:flex;flex-direction:column;gap:3px;max-height:145px;overflow-y:auto;margin-top:5px;"></div>
       </div>
 
@@ -513,6 +543,15 @@ function injectToolbarAndPanels() {
     if (!ov.plan.pumps.length && !ov.plan.valves.length) return showDemoToast('Không có bơm/van nào để xóa.');
     bulkDel(`xóa ${ov.plan.pumps.length} bơm & ${ov.plan.valves.length} van`, () => { ov.plan.pumps = []; ov.plan.valves = []; });
   });
+  document.getElementById('irr-del-zone')?.addEventListener('click', () => {
+    const z = ov.targetZone;
+    if (!z || z === 'ALL') return showDemoToast('Hãy chọn 1 khu cụ thể (Cà già / Cà trung / Cà nhỏ).');
+    bulkDel(`xóa ống & béc riêng của ${zoneLabels[z] || z}`, () => {
+      ov.plan.emitters = ov.plan.emitters.filter(em => getItemZone(em) !== z);
+      ov.plan.pipes = ov.plan.pipes.filter(pp => pp.targetZone !== z && getItemZone(pp) !== z);
+      ov.plan.valves = ov.plan.valves.filter(v => getItemZone(v) !== z);
+    });
+  });
   document.getElementById('irr-clear-all')?.addEventListener('click', () => {
     const total = ov.plan.pipes.length + ov.plan.emitters.length + ov.plan.pumps.length + ov.plan.valves.length;
     if (!total) return showDemoToast('Phương án đang trống!');
@@ -539,7 +578,14 @@ function injectToolbarAndPanels() {
     ov.targetZone = zoneId || 'ALL';
     if (zoneSel) zoneSel.value = ov.targetZone;
     if (autoPlotSel) autoPlotSel.value = ov.targetZone;
-    if (zoneBadge) zoneBadge.textContent = `Đang làm: ${zoneLabels[ov.targetZone] || 'Toàn trang trại'}`;
+    if (zoneBadge) zoneBadge.textContent = ov.targetZone === 'ALL'
+      ? 'Đang làm: Toàn trang trại (cả 3 khu)'
+      : `Đang lọc riêng: ${zoneLabels[ov.targetZone] || ov.targetZone}`;
+    const dzBtn = document.getElementById('irr-del-zone');
+    if (dzBtn) {
+      dzBtn.style.display = ov.targetZone === 'ALL' ? 'none' : '';
+      dzBtn.textContent = `Xóa ống & béc của ${zoneLabels[ov.targetZone] || ov.targetZone}`;
+    }
     panel.querySelectorAll('[data-irr-zone]').forEach(btn => btn.classList.toggle('active', btn.dataset.irrZone === ov.targetZone));
     updateQuickMainLabel();
     const f3d = getEngine();
@@ -587,23 +633,24 @@ function injectToolbarAndPanels() {
       const p2w = (infra.pond_2?.size?.width || 13.5) / 2;
       pumpPos = [Math.round((p2.x + p2w + 0.6) * 10) / 10, -14.0];
       routeTrung = [pumpPos, [24.0, -8.0], [24.0, -40.0], [18.0, -74.0]];
-      routeNho = [pumpPos, [24.0, -8.0], [42.0, -9.0], [76.0, -10.5]];
+      routeNho = [pumpPos, [24.0, -8.0], [42.0, -9.0], [42.0, 56.0]];
       routeGia = [pumpPos, [24.0, -8.0], [10.0, -7.0], [-22.0, -6.0], [-24.0, 16.0]];
     } else {
       const wl = infra.well?.center || { x: 3.2, z: 63.0 };
       pumpPos = [Math.round((wl.x - 2.2) * 10) / 10, Math.round((wl.z - 1.2) * 10) / 10];
-      routeNho = [pumpPos, [24.0, pumpPos[1]], [24.0, 20.0], [24.0, -8.0]];
+      routeNho = [pumpPos, [24.0, pumpPos[1]], [42.0, 56.0], [42.0, -9.0]];
       routeGia = [pumpPos, [-26.0, pumpPos[1]], [-26.0, 54.0], [-24.0, 16.0], [-22.0, -6.0]];
       routeTrung = [pumpPos, [-26.0, pumpPos[1]], [-26.0, 54.0], [-24.0, 16.0], [-22.0, -6.0], [10.0, -7.0], [24.0, -8.0], [24.0, -40.0]];
     }
-    const lines = zId === 'LOT-CF-GIA' ? [routeGia]
-      : (zId === 'LOT-CF-TRUNG' ? [routeTrung]
-        : (zId === 'LOT-CF-NHO' ? [routeNho] : [routeGia, routeTrung, routeNho]));
-    ov.plan.pumps.push({ id: `P-${src}-${Date.now() % 10000}`, x: pumpPos[0], z: pumpPos[1], source: src, sourceLabel: srcName, autoSource: src });
-    lines.forEach((pts, i) => {
+    const routeList = zId === 'LOT-CF-GIA' ? [{ pts: routeGia, tz: 'LOT-CF-GIA' }]
+      : (zId === 'LOT-CF-TRUNG' ? [{ pts: routeTrung, tz: 'LOT-CF-TRUNG' }]
+        : (zId === 'LOT-CF-NHO' ? [{ pts: routeNho, tz: 'LOT-CF-NHO' }]
+          : [{ pts: routeGia, tz: 'LOT-CF-GIA' }, { pts: routeTrung, tz: 'LOT-CF-TRUNG' }, { pts: routeNho, tz: 'LOT-CF-NHO' }]));
+    ov.plan.pumps.push({ id: `P-${src}-${Date.now() % 10000}`, x: pumpPos[0], z: pumpPos[1], source: src, sourceLabel: srcName, autoSource: src, targetZone: zId });
+    routeList.forEach(({ pts, tz }, i) => {
       ov.plan.pipes.push({
         id: `${id}-${i + 1}`, kind: 'MAIN', mat: 'PVC', dia: 49,
-        pts, source: src, sourceLabel: zTag, autoSource: autoKey,
+        pts, source: src, sourceLabel: zId === 'ALL' ? `${srcName} → ${zoneCodes[tz]}` : zTag, autoSource: autoKey, targetZone: tz, plotId: tz,
       });
     });
     ov.draftPipe = null;
@@ -666,18 +713,23 @@ function injectToolbarAndPanels() {
     const allPts = getAllCoffeePoints();
     if (!allPts.length) { showDemoToast('Đang tải dữ liệu cây, vui lòng thử lại!'); return; }
     pushUndo();
+    // Thay thế sạch béc & ống nhánh CŨ của đúng khu đang chọn (tránh chồng đè hay sót khu cũ)
+    const tSet = new Set(targetPlots);
+    ov.plan.emitters = ov.plan.emitters.filter(em => !tSet.has(getItemZone(em)));
+    ov.plan.pipes = ov.plan.pipes.filter(pp => !(pp.kind === 'BRANCH' && tSet.has(getItemZone(pp))));
     let totalPlaced = 0, totalBranches = 0;
     targetPlots.forEach(tPid => {
-      const pts = allPts.filter(t => t.plotId === tPid);
-      if (!pts.length) return;
       const plot = getData()?.plots?.find(p => p.id === tPid);
+      const poly = plot?.polygon_xz || [];
+      const pts = allPts.filter(t => t.plotId === tPid && (!poly.length || pointInPoly(t.x, t.z, poly)));
+      if (!pts.length) return;
       const isH = (plot?.row_orientation || 'HORIZONTAL') === 'HORIZONTAL';
       const byLine = {};
       const placed = [];
       pts.forEach(tr => {
         if (placed.every(p => Math.hypot(tr.x - p.x, tr.z - p.z) >= step)) {
           placed.push(tr);
-          ov.plan.emitters.push({ id: `EM-${Date.now() % 10000}-${totalPlaced + placed.length}`, x: tr.x, z: tr.z, radius: rad, spacing: step, plotId: tPid });
+          ov.plan.emitters.push({ id: `EM-${Date.now() % 10000}-${totalPlaced + placed.length}`, x: tr.x, z: tr.z, radius: rad, spacing: step, plotId: tPid, targetZone: tPid });
           const bucket = Math.round((isH ? tr.z : tr.x) / 4.2);
           (byLine[bucket] = byLine[bucket] || []).push(tr);
         }
@@ -687,12 +739,12 @@ function injectToolbarAndPanels() {
         Object.values(byLine).forEach(arr => {
           if (arr.length < 2) return;
           arr.sort((a, b) => (isH ? a.x - b.x : a.z - b.z));
-          ov.plan.pipes.push({ id: `BR-${Date.now() % 10000}-${totalBranches++}`, kind: 'BRANCH', mat: 'PE', dia: 16, plotId: tPid, pts: [[arr[0].x, arr[0].z], [arr[arr.length - 1].x, arr[arr.length - 1].z]] });
+          ov.plan.pipes.push({ id: `BR-${Date.now() % 10000}-${totalBranches++}`, kind: 'BRANCH', mat: 'PE', dia: 16, plotId: tPid, targetZone: tPid, pts: [[arr[0].x, arr[0].z], [arr[arr.length - 1].x, arr[arr.length - 1].z]] });
         });
       }
     });
     rebuildIrrigation();
-    showDemoToast(`Đã rải ${totalPlaced} béc${totalBranches ? ` & ${totalBranches} ống nhánh` : ''} cho ${pid === 'ALL' ? 'toàn trang trại' : (zoneLabels[pid] || pid)}!`);
+    showDemoToast(`Đã rải ${totalPlaced} béc${totalBranches ? ` & ${totalBranches} ống nhánh` : ''} riêng cho ${pid === 'ALL' ? 'toàn trang trại' : (zoneLabels[pid] || pid)}!`);
   });
   document.getElementById('irr-prop-del').addEventListener('click', () => {
     if (!ov.selected) return;
@@ -766,22 +818,24 @@ function renderPlans() {
 function renderPinnedIrrList() {
   const box = document.getElementById('irr-pinned-list');
   if (!box) return;
+  const z = (ov.irrOpen && ov.targetZone && ov.targetZone !== 'ALL') ? ov.targetZone : 'ALL';
   const rows = [];
   ov.plan.pumps.forEach(pm => {
     const srcTag = pm.sourceLabel ? ` ${pm.sourceLabel}` : '';
     rows.push({ type: 'PUMP', id: pm.id, label: `⚡ Bơm${srcTag} (${Math.round(pm.x)}, ${Math.round(pm.z)})` });
   });
-  ov.plan.valves.forEach(v => rows.push({ type: 'VALVE', id: v.id, label: `🔴 Van (${Math.round(v.x)}, ${Math.round(v.z)})` }));
-  ov.plan.pipes.forEach(pp => {
+  ov.plan.valves.filter(v => z === 'ALL' || isInActiveZone(v, z)).forEach(v => rows.push({ type: 'VALVE', id: v.id, label: `🔴 Van (${Math.round(v.x)}, ${Math.round(v.z)})` }));
+  ov.plan.pipes.filter(pp => z === 'ALL' || isInActiveZone(pp, z, pp.kind === 'MAIN')).forEach(pp => {
     let len = 0;
     for (let i = 1; i < (pp.pts || []).length; i++) len += Math.hypot(pp.pts[i][0] - pp.pts[i - 1][0], pp.pts[i][1] - pp.pts[i - 1][1]);
     const srcTag = pp.sourceLabel ? ` (${pp.sourceLabel})` : '';
     rows.push({ type: 'PIPE', id: pp.id, label: `${pp.kind === 'MAIN' ? '🔵 Ống chính' : '💠 Ống nhánh'}${srcTag} Ø${pp.dia || 16} · ${Math.round(len)} m` });
   });
-  ov.plan.emitters.slice(0, 18).forEach(em => rows.push({ type: 'EMITTER', id: em.id, label: `💧 Béc (${Math.round(em.x)}, ${Math.round(em.z)})` }));
-  const moreEm = Math.max(0, ov.plan.emitters.length - 18);
+  const visEm = ov.plan.emitters.filter(em => z === 'ALL' || isInActiveZone(em, z));
+  visEm.slice(0, 18).forEach(em => rows.push({ type: 'EMITTER', id: em.id, label: `💧 Béc (${Math.round(em.x)}, ${Math.round(em.z)})` }));
+  const moreEm = Math.max(0, visEm.length - 18);
   if (!rows.length) {
-    box.innerHTML = '<div style="font-size:11.5px;color:#64748b;padding:3px 2px;">Chưa có ống/béc nào được ghim.</div>';
+    box.innerHTML = `<div style="font-size:11.5px;color:#64748b;padding:3px 2px;">${z === 'ALL' ? 'Chưa có ống/béc nào được ghim.' : 'Khu đang chọn chưa có ống/béc nào.'}</div>`;
     return;
   }
   box.innerHTML = rows.map(r => `
@@ -914,21 +968,26 @@ function enhanceWalk5DPanel() {
 
 // ==================== 4. TÍNH TOÁN & VẼ TƯỚI LÊN CẢ WEBGL 3D GỐC VÀ 2.5D FALLBACK GỐC ====================
 function computeStats() {
+  const z = (ov.irrOpen && ov.targetZone && ov.targetZone !== 'ALL') ? ov.targetZone : 'ALL';
+  const visPipes = z === 'ALL' ? ov.plan.pipes : ov.plan.pipes.filter(pp => isInActiveZone(pp, z, pp.kind === 'MAIN'));
+  const visEmitters = z === 'ALL' ? ov.plan.emitters : ov.plan.emitters.filter(em => isInActiveZone(em, z));
+  const visValves = z === 'ALL' ? ov.plan.valves : ov.plan.valves.filter(v => isInActiveZone(v, z));
+  const visPumps = ov.plan.pumps;
   let mainM = 0, branchM = 0, mainCost = 0, branchCost = 0;
-  ov.plan.pipes.forEach(pp => {
+  visPipes.forEach(pp => {
     let len = 0;
     for (let i = 1; i < pp.pts.length; i++) len += Math.hypot(pp.pts[i][0] - pp.pts[i - 1][0], pp.pts[i][1] - pp.pts[i - 1][1]);
     if (pp.kind === 'MAIN') { mainM += len; mainCost += len * (UNIT_PRICES.PIPE_MAIN[pp.mat] || 22000); }
     else { branchM += len; branchCost += len * (UNIT_PRICES.PIPE_BRANCH[pp.mat] || 3500); }
   });
-  const coffee = getAllCoffeePoints();
+  const coffee = getAllCoffeePoints().filter(tr => z === 'ALL' || tr.plotId === z);
   const dry = new Set(); let cov = 0;
   coffee.forEach(tr => {
-    if (ov.plan.emitters.some(em => Math.hypot(tr.x - em.x, tr.z - em.z) <= Number(em.radius || 5))) cov++;
+    if (visEmitters.some(em => Math.hypot(tr.x - em.x, tr.z - em.z) <= Number(em.radius || 5))) cov++;
     else dry.add(tr.id);
   });
-  const cost = Math.round(mainCost + branchCost + ov.plan.emitters.length * 12000 + ov.plan.valves.length * 65000 + ov.plan.pumps.length * 6000000);
-  return { mainM, branchM, mainCost: Math.round(mainCost), branchCost: Math.round(branchCost), covered: cov, total: coffee.length, dry, cost };
+  const cost = Math.round(mainCost + branchCost + visEmitters.length * 12000 + visValves.length * 65000 + visPumps.length * 6000000);
+  return { mainM, branchM, mainCost: Math.round(mainCost), branchCost: Math.round(branchCost), covered: cov, total: coffee.length, dry, cost, visPipes, visEmitters, visValves, visPumps };
 }
 
 function rebuildIrrigation() {
@@ -944,8 +1003,8 @@ function rebuildIrrigation() {
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   set('irr-st-main', `${fmtNum(st.mainM)} m`);
   set('irr-st-branch', `${fmtNum(st.branchM)} m`);
-  set('irr-st-pv', `${ov.plan.pumps.length} / ${ov.plan.valves.length}`);
-  set('irr-st-em', fmtNum(ov.plan.emitters.length));
+  set('irr-st-pv', `${st.visPumps.length} / ${st.visValves.length}`);
+  set('irr-st-em', fmtNum(st.visEmitters.length));
   set('irr-st-cov', `${fmtNum(st.covered)} / ${fmtNum(st.total)}`);
   set('irr-st-dry', `${fmtNum(st.dry.size)} cây`);
   set('irr-st-cost', fmtVnd(st.cost));
@@ -955,7 +1014,7 @@ function rebuildIrrigation() {
   if (!f3d?.scene || !f3d.webglReady) return;
   if (!ov.irrGroup3D) { ov.irrGroup3D = new THREE.Group(); f3d.scene.add(ov.irrGroup3D); }
   while (ov.irrGroup3D.children.length) ov.irrGroup3D.remove(ov.irrGroup3D.children[0]);
-  const hasAny = (ov.plan.pipes.length + ov.plan.emitters.length + ov.plan.pumps.length + ov.plan.valves.length + (ov.draftPipe?.pts?.length || 0)) > 0;
+  const hasAny = (st.visPipes.length + st.visEmitters.length + st.visPumps.length + st.visValves.length + (ov.draftPipe?.pts?.length || 0)) > 0;
   if (!ov.irrOpen && !hasAny) return;
 
   const hAt = (x, z) => f3d.getTerrainHeight(x, z);
@@ -974,7 +1033,7 @@ function rebuildIrrigation() {
       ov.irrGroup3D.add(zLine);
     }
   }
-  ov.plan.pipes.forEach(pp => {
+  st.visPipes.forEach(pp => {
     if (pp.pts.length < 2) return;
     const isSel = ov.selected?.type === 'PIPE' && ov.selected?.id === pp.id;
     const lift = pp.kind === 'MAIN' ? 1.35 : 1.15;
@@ -1014,17 +1073,17 @@ function rebuildIrrigation() {
       ov.irrGroup3D.add(dm);
     }
   }
-  ov.plan.pumps.forEach(pm => {
+  st.visPumps.forEach(pm => {
     const sel = ov.selected?.type === 'PUMP' && ov.selected?.id === pm.id;
     const m = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.5, 2.7), new THREE.MeshStandardMaterial({ color: sel ? 0xfbbf24 : 0x1d4ed8, emissive: sel ? 0x92400e : 0x1e3a8a, emissiveIntensity: 0.35 }));
     m.position.set(pm.x, hAt(pm.x, pm.z) + 1.45, pm.z); m.renderOrder = 18; m.userData = { irrType: 'PUMP', irrId: pm.id }; ov.irrGroup3D.add(m);
   });
-  ov.plan.valves.forEach(vl => {
+  st.visValves.forEach(vl => {
     const sel = ov.selected?.type === 'VALVE' && ov.selected?.id === vl.id;
     const m = new THREE.Mesh(new THREE.OctahedronGeometry(1.5), new THREE.MeshStandardMaterial({ color: sel ? 0xfbbf24 : 0xf97316, emissive: sel ? 0x92400e : 0x9a3412, emissiveIntensity: 0.35 }));
     m.position.set(vl.x, hAt(vl.x, vl.z) + 1.65, vl.z); m.renderOrder = 18; m.userData = { irrType: 'VALVE', irrId: vl.id }; ov.irrGroup3D.add(m);
   });
-  ov.plan.emitters.forEach(em => {
+  st.visEmitters.forEach(em => {
     const sel = ov.selected?.type === 'EMITTER' && ov.selected?.id === em.id;
     const gy = hAt(em.x, em.z);
     const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 2.1, 8), new THREE.MeshBasicMaterial({ color: sel ? 0xfbbf24 : 0x0284c7 }));
@@ -1034,7 +1093,7 @@ function rebuildIrrigation() {
     if (ov.showSpray) {
       const rg = new THREE.Mesh(
         new THREE.CircleGeometry(Number(em.radius || 5.5), 24),
-        new THREE.MeshBasicMaterial({ color: sel ? 0xfbbf24 : 0x38bdf8, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: sel ? 0xfbbf24 : 0x38bdf8, transparent: true, opacity: 0.21, side: THREE.DoubleSide, depthWrite: false })
       );
       rg.rotation.x = -Math.PI / 2; rg.position.set(em.x, gy + 0.78, em.z); rg.renderOrder = 6; ov.irrGroup3D.add(rg);
     }
@@ -1127,7 +1186,11 @@ function attachEngineHooks() {
         ctx.restore();
       }
     }
-    ov.plan.pipes.forEach(pp => {
+    const fbZone = (ov.irrOpen && ov.targetZone && ov.targetZone !== 'ALL') ? ov.targetZone : 'ALL';
+    const fbPipes = fbZone === 'ALL' ? ov.plan.pipes : ov.plan.pipes.filter(pp => isInActiveZone(pp, fbZone, pp.kind === 'MAIN'));
+    const fbEmitters = fbZone === 'ALL' ? ov.plan.emitters : ov.plan.emitters.filter(em => isInActiveZone(em, fbZone));
+    const fbValves = fbZone === 'ALL' ? ov.plan.valves : ov.plan.valves.filter(v => isInActiveZone(v, fbZone));
+    fbPipes.forEach(pp => {
       ctx.beginPath();
       pp.pts.forEach(([x, z], i) => { const p = pr(x, z); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
       ctx.strokeStyle = pp.kind === 'MAIN' ? '#0284c7' : '#06b6d4';
@@ -1145,20 +1208,20 @@ function attachEngineHooks() {
       });
       ctx.restore();
     }
-    ov.plan.emitters.forEach(em => {
+    fbEmitters.forEach(em => {
       const p = pr(em.x, em.z);
       if (ov.showSpray) {
         const edge = pr(em.x + Number(em.radius || 5), em.z);
         const r = Math.max(8, Math.hypot(edge.x - p.x, edge.y - p.y));
         ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(56,189,248,0.28)'; ctx.fill();
-        ctx.strokeStyle = 'rgba(2,132,199,0.55)'; ctx.lineWidth = 1.1; ctx.stroke();
+        ctx.fillStyle = 'rgba(56,189,248,0.22)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(2,132,199,0.5)'; ctx.lineWidth = 1.0; ctx.stroke();
       }
       ctx.beginPath(); ctx.arc(p.x, p.y, 4.6, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill();
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.3; ctx.stroke();
     });
     ov.plan.pumps.forEach(pm => { const p = pr(pm.x, pm.z); ctx.fillStyle = '#1d4ed8'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4; ctx.fillRect(p.x - 5.5, p.y - 5.5, 11, 11); ctx.strokeRect(p.x - 5.5, p.y - 5.5, 11, 11); });
-    ov.plan.valves.forEach(vl => { const p = pr(vl.x, vl.z); ctx.fillStyle = '#f97316'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
+    fbValves.forEach(vl => { const p = pr(vl.x, vl.z); ctx.fillStyle = '#f97316'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
     if (ov.irrOpen && ov.showDry && ov.drySet.size) {
       ctx.strokeStyle = 'rgba(234,88,12,0.72)'; ctx.lineWidth = 1.1;
       getAllCoffeePoints().forEach(tr => {
@@ -1191,13 +1254,14 @@ function attachEngineHooks() {
       if (best) { pushUndo(); deleteIrrItem(best.type, best.id); }
       return;
     }
-    if (ov.tool === 'PUMP') { pushUndo(); ov.plan.pumps.push({ id: `P-${Date.now() % 10000}`, x, z }); rebuildIrrigation(); showDemoToast('Đã đặt máy bơm'); }
-    else if (ov.tool === 'VALVE') { pushUndo(); ov.plan.valves.push({ id: `V-${Date.now() % 10000}`, x, z }); rebuildIrrigation(); showDemoToast('Đã đặt van khóa'); }
+    const clickedZone = inferPlotIdAt(x, z) || (ov.targetZone !== 'ALL' ? ov.targetZone : null);
+    if (ov.tool === 'PUMP') { pushUndo(); ov.plan.pumps.push({ id: `P-${Date.now() % 10000}`, x, z, plotId: clickedZone }); rebuildIrrigation(); showDemoToast('Đã đặt máy bơm'); }
+    else if (ov.tool === 'VALVE') { pushUndo(); ov.plan.valves.push({ id: `V-${Date.now() % 10000}`, x, z, plotId: clickedZone }); rebuildIrrigation(); showDemoToast('Đã đặt van khóa'); }
     else if (ov.tool === 'EMITTER') {
       pushUndo();
       const rad = Number(document.getElementById('irr-auto-rad')?.value || 5.5);
-      ov.plan.emitters.push({ id: `EM-${Date.now() % 10000}`, x, z, radius: rad, spacing: 9 });
-      rebuildIrrigation(); showDemoToast('Đã đặt béc tưới');
+      ov.plan.emitters.push({ id: `EM-${Date.now() % 10000}`, x, z, radius: rad, spacing: 9, plotId: clickedZone, targetZone: clickedZone });
+      rebuildIrrigation(); showDemoToast(`Đã đặt béc tưới${clickedZone ? ` (${zoneCodes[clickedZone] || clickedZone})` : ''}`);
     } else if (ov.tool === 'MAIN_PIPE' || ov.tool === 'BRANCH_PIPE') {
       if (!ov.draftPipe) ov.draftPipe = { kind: ov.tool === 'MAIN_PIPE' ? 'MAIN' : 'BRANCH', pts: [] };
       ov.draftPipe.pts.push([x, z]);

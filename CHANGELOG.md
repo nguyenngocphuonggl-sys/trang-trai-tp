@@ -4,6 +4,20 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.23.1] - 2026-12-30 (`2027_01`)
+### Cô Lập Triệt Để Ống & Béc Theo Từng Khu Vực & Đồng Nhất Kiểu Chữ In Đậm Nét Mảnh
+- **Sửa triệt để lỗi chọn `Khu cà nhỏ` nhưng vẫn hiện / dính ống & béc của `Khu cà già` ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Chuyển sang lưu trữ **`tp_farm_irr_overlay_plans_v2`** với phương án mặc định **trống hoàn toàn** (không tự nạp ống/béc mẫu bên `CF-GIA`).
+  - Thêm bộ hàm **`pointInPoly`**, **`inferPlotIdAt`**, **`getItemZone`**, **`isInActiveZone`** lọc đồng bộ **bản đồ 3D WebGL**, **2.5D Fallback**, **thống kê tổng hợp (`computeStats`)**, và **danh sách `#irr-pinned-list`** theo đúng **`ov.targetZone`** đang chọn (ẩn hoàn toàn ống nhánh, béc và vòng cam của khu khác).
+  - **`Rải tự động`** xóa sạch béc & ống nhánh cũ của **riêng khu đang chọn** rồi mới tạo mới (lọc theo đúng đa giác `polygon_xz`); **`⚡ Ghim ống chính Ao 2 → CF-NHO`** chạy thẳng vào bên trong `Khu cà nhỏ`; bổ sung nút **`Xóa ống & béc của Khu ...`** (`#irr-del-zone`).
+- **Đồng nhất kiểu chữ in đậm nét mảnh, dễ đọc tiếng Việt ([styles.css](static/css/styles.css), [demo_overlay.css](static/css/demo_overlay.css)):**
+  - Chuẩn hóa font stack hệ thống + `-webkit-font-smoothing: antialiased`.
+  - Đồng nhất **`font-weight: 600`** cho **cả tab đang chọn và tab không chọn** trên menu trái (nhận diện tab đang chọn bằng viền xanh `2.5px`, badge xanh và bóng nhẹ, không còn chữ dày `800` cạnh chữ mảnh `600`).
+  - Hạ các mức `font-weight: 800/900` quá dày trên nút, nhãn, tiêu đề bảng/panel về **`600`**, giữ **`700`** gọn sắc cho tiêu đề chính và con số KPI.
+- Tăng phiên bản **`v6.23.1`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.23.1`, cache-bust `?v=6.23.1`).
+
+---
+
 ## [v6.23.0] - 2026-12-30 (`2027_01`)
 ### Chọn Khu Vực Thiết Kế Ống & Béc, Bấm Trực Tiếp Mọi Loại Cây & Chức Năng Báo Cây Chết / Thay Cây / Trồng Mới
 - **Chọn khu vực thiết kế ống & béc ([demo_overlay.js](static/js/demo_overlay.js)):**
