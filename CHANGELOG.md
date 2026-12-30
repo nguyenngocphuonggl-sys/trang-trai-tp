@@ -4,6 +4,19 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.25.0] - 2026-12-30 (`2027_01`)
+### Chỉnh Sửa Ống Chính Linh Hoạt Toàn Diện (8 Công Cụ + Chọn Từ Danh Sách) & Định Tuyến Gọn Cụm Hàng Tiêu / Sầu Riêng / Ăn Trái
+- **Sửa lỗi ống chính tràn zigzag qua các nhánh rẽ phụ của vườn ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - **`⚡ Ghim ống chính [nguồn] → [Tiêu / Sầu riêng / Ăn trái / Cau]`** nay chỉ đi **1 tuyến ống chính ngắn, vuông góc gọn gàng** từ nguồn nước tới đầu cụm hàng gần nhất (ví dụ `Ao 2 → Tiêu`: **`65 m`, `2 mốc`**, thay vì **`435 m` zigzag** qua cả 20 trụ tiêu).
+  - **`Rải tự động`** cho cụm cây (`Tiêu`, `Sầu riêng`, `Ăn trái`, `Cau`) **gom đúng các cụm hàng tách biệt**, vẽ **ống nhánh PE Ø16 gọn dọc từng hàng** và nối các cụm bằng **ống nối chữ L dọc mép** (không còn đường chéo cắt ngang giữa vườn cà phê).
+- **Chỉnh sửa ống chính & ống nhánh linh hoạt toàn diện ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Nâng cấp mục **`3. Di chuyển / Sửa đối tượng`** lên **8 nút chỉnh nhanh**: **`+ Kéo dài 5m`**, **`− Thu ngắn 5m`**, **`+ Điểm uốn`**, **`− Xóa điểm uốn`**, **`✂️ Cắt đôi ống`**, **`⇄ Chính/Nhánh`** (đổi tức thì PVC Ø49 ↔ PE Ø16), **`↳ Vẽ tiếp đầu cuối`**, và **`⇄ Đảo 2 đầu`**.
+  - **Tự động chọn ống vừa tạo** ngay sau khi bấm `⚡ Ghim ống chính` hoặc `Hoàn tất` để kéo chỉnh tức thì.
+  - **Bấm trực tiếp tên xanh của ống / bơm / van / béc trong `#irr-pinned-list`** để chọn, tô vàng, mở 8 nút sửa & tự focus camera vào đúng đoạn ống đó; theo dõi `ov.selectedNodeIdx` khi bấm chấm vàng để xóa đúng điểm uốn đang chọn.
+- Tăng phiên bản **`v6.25.0`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.25.0`, cache-bust `?v=6.25.0`).
+
+---
+
 ## [v6.24.1] - 2026-12-30 (`2027_01`)
 ### Nối Kín Ống Chính Với Mọi Ống Phụ, Rải Đủ 100% Hàng Cây & Sửa Hiển Thị Số Lượng Trong `Quản lý hàng cây`
 - **Nối kín ống chính với mọi ống phụ ([demo_overlay.js](static/js/demo_overlay.js)):**
