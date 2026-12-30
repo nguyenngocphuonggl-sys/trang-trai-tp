@@ -1206,22 +1206,63 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   border: 1px solid var(--border-subtle);
   background: rgba(16, 185, 129, 0.12);
   color: #ecfdf5;
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
 }
 .row-qty-btn:hover {
   background: var(--emerald-600);
+  color: #ffffff;
 }
 
 .row-qty-input {
-  width: 40px;
+  width: 46px;
   text-align: center;
-  padding: 2px 3px;
+  padding: 3px 4px;
   background: var(--bg-input);
   border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  color: #fff;
-  font-size: 12px;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Chế độ sáng: đảm bảo số lượng cây & nút -/+ trong Quản lý hàng cây đọc cực rõ */
+html[data-theme="light"] #modal-rows .row-qty-input {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1.5px solid #94a3b8 !important;
+  font-weight: 600 !important;
+}
+html[data-theme="light"] #modal-rows .row-qty-input:focus {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
+}
+html[data-theme="light"] #modal-rows .row-qty-btn {
+  background: #eff6ff !important;
+  color: #1e3a8a !important;
+  border: 1px solid #93c5fd !important;
+  font-weight: 700 !important;
+}
+html[data-theme="light"] #modal-rows .row-qty-btn:hover {
+  background: #2563eb !important;
+  color: #ffffff !important;
+  border-color: #1d4ed8 !important;
+}
+html[data-theme="light"] #modal-rows input[type="text"],
+html[data-theme="light"] #modal-rows .form-control {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #94a3b8 !important;
+}
+html[data-theme="light"] #modal-rows .modal-header p,
+html[data-theme="light"] #modal-rows .modal-header small,
+html[data-theme="light"] #modal-rows .modal-header span {
+  color: rgba(255, 255, 255, 0.92) !important;
+}
+html[data-theme="light"] #modal-rows .modal-header .drawer-close {
+  background: rgba(255, 255, 255, 0.2) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.4) !important;
 }
 
 #modal-rows .data-table th,

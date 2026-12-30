@@ -4,6 +4,19 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.24.1] - 2026-12-30 (`2027_01`)
+### Nối Kín Ống Chính Với Mọi Ống Phụ, Rải Đủ 100% Hàng Cây & Sửa Hiển Thị Số Lượng Trong `Quản lý hàng cây`
+- **Nối kín ống chính với mọi ống phụ ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Khi bấm **`Rải tự động`**, hệ thống tự tạo thêm **ống gom chính (`HDR-CF-GIA` / `HDR-CF-TRUNG` / `HDR-CF-NHO`, PVC Ø49)** chạy dọc/ngang đầu các hàng và **gắn trực tiếp điểm đầu của mọi ống nhánh (`BR-...`) đúng tại T-joint** trên ống gom (đồng thời tự nối vào ống chính nguồn `Ao 1 / Ao 2 / Giếng` nếu đã ghim) — **0% hở**.
+- **Rải đủ 100% các hàng cây ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Gom toàn bộ cây vào từng hàng thực tế (`rowClusters` theo đúng `rowStep`) trước khi rải béc; đặt béc độc lập trên **từng hàng** (mỗi hàng ít nhất 1 béc, không bị bước `9 m` bỏ sót hàng kế bên hay bỏ hàng ngắn ở rìa phải).
+  - Xác minh thực tế: **`Khu cà nhỏ`** đạt **`21` hàng / `148` béc / `Ống gom CF-NHO 108 m`** (phủ kín từ rìa trái đến rìa phải); **`Khu cà già`** đạt **`36` hàng / `204` béc / `Ống gom CF-GIA 143 m`** (**`0 cây` chưa tưới**).
+- **Sửa lỗi mất số & nút mờ trong **`#modal-rows`** ([styles.css](static/css/styles.css)):**
+  - Sửa `.row-qty-input` (`color: #fff` trên nền trắng) → **chữ `#0f172a` sắc nét trên nền `#ffffff`, viền `#94a3b8`**, rộng `46 px`; sửa `.row-qty-btn` (`−` / `+`) sang xanh navy `#1e3a8a` trên nền `#eff6ff`; làm sáng mô tả phụ & nút đóng `✕` trên thanh tiêu đề xanh dương.
+- Tăng phiên bản **`v6.24.1`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.24.1`, cache-bust `?v=6.24.1`).
+
+---
+
 ## [v6.24.0] - 2026-12-30 (`2027_01`)
 ### Đổi `Hoàn tác` → `↩ Quay lại`, Kéo 2 Đầu / Di Chuyển / Thu Ngắn / Kéo Dài Ống & Thêm Khu `Tiêu`, `Sầu riêng`, `Ăn trái`, `Cau`
 - **Đổi toàn bộ chữ `Hoàn tác` → `↩ Quay lại` ([demo_overlay.js](static/js/demo_overlay.js)):** cập nhật nhãn nút `#irr-undo` và toàn bộ thông báo toast; đổi tên công cụ `Chọn / Kéo` → **`Di chuyển / Sửa`**.

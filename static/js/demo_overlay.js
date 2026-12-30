@@ -852,38 +852,135 @@ function injectToolbarAndPanels() {
     const allPts = getAllCoffeePoints();
     if (!allPts.length) { showDemoToast('Đang tải dữ liệu cây, vui lòng thử lại!'); return; }
     pushUndo();
-    // Thay thế sạch béc & ống nhánh CŨ của đúng khu đang chọn (tránh chồng đè hay sót khu cũ)
+    // Thay thế sạch béc, ống nhánh & ống gom tự động CŨ của đúng khu đang chọn
     const tSet = new Set(targetPlots);
     ov.plan.emitters = ov.plan.emitters.filter(em => !tSet.has(getItemZone(em)));
-    ov.plan.pipes = ov.plan.pipes.filter(pp => !(pp.kind === 'BRANCH' && tSet.has(getItemZone(pp))));
-    let totalPlaced = 0, totalBranches = 0;
+    ov.plan.pipes = ov.plan.pipes.filter(pp => !((pp.kind === 'BRANCH' && tSet.has(getItemZone(pp))) || (pp.autoHeader && tSet.has(pp.targetZone))));
+    let totalPlaced = 0, totalBranches = 0, totalRows = 0;
+    const nowTag = Date.now() % 10000;
     targetPlots.forEach(tPid => {
       const plot = getData()?.plots?.find(p => p.id === tPid);
       const poly = plot?.polygon_xz || [];
       const pts = allPts.filter(t => t.plotId === tPid && (!poly.length || pointInPoly(t.x, t.z, poly)));
       if (!pts.length) return;
       const isH = (plot?.row_orientation || 'HORIZONTAL') === 'HORIZONTAL';
-      const byLine = {};
-      const placed = [];
-      pts.forEach(tr => {
-        if (placed.every(p => Math.hypot(tr.x - p.x, tr.z - p.z) >= step)) {
-          placed.push(tr);
-          ov.plan.emitters.push({ id: `EM-${Date.now() % 10000}-${totalPlaced + placed.length}`, x: tr.x, z: tr.z, radius: rad, spacing: step, plotId: tPid, targetZone: tPid });
-          const bucket = Math.round((isH ? tr.z : tr.x) / 4.2);
-          (byLine[bucket] = byLine[bucket] || []).push(tr);
+      const isOld = plot?.crop_type === 'COFFEE_OLD';
+      const isYoung = plot?.crop_type === 'COFFEE_YOUNG';
+      const rowStep = isH ? (isOld ? 4.1 : (isYoung ? 6.8 : 4.8)) : (isOld ? 5.0 : (isYoung ? 5.4 : 4.8));
+
+      // 1) Gom TOÀN BỘ cây vào từng hàng thực tế TRƯỚC (không bỏ sót bất kỳ hàng nào!)
+      const sortedAll = [...pts].sort((a, b) => (isH ? (a.z - b.z) : (a.x - b.x)));
+      const rowClusters = [];
+      sortedAll.forEach(tr => {
+        const coord = isH ? tr.z : tr.x;
+        const last = rowClusters[rowClusters.length - 1];
+        if (!last || Math.abs(coord - last.avg) > rowStep * 0.48) {
+          rowClusters.push({ sum: coord, avg: coord, trees: [tr] });
+        } else {
+          last.sum += coord;
+          last.trees.push(tr);
+          last.avg = last.sum / last.trees.length;
         }
       });
-      totalPlaced += placed.length;
-      if (addBranch) {
-        Object.values(byLine).forEach(arr => {
-          if (arr.length < 2) return;
-          arr.sort((a, b) => (isH ? a.x - b.x : a.z - b.z));
-          ov.plan.pipes.push({ id: `BR-${Date.now() % 10000}-${totalBranches++}`, kind: 'BRANCH', mat: 'PE', dia: 16, plotId: tPid, targetZone: tPid, pts: [[arr[0].x, arr[0].z], [arr[arr.length - 1].x, arr[arr.length - 1].z]] });
+
+      // 2) Tính tọa độ ống chính gom đầu hàng (header manifold) nối liền MỌI ống nhánh!
+      const headerPts = [];
+      let headerCoord = 0;
+      if (isH) {
+        // CF-GIA: ống gom chạy dọc mép Đông sát đường trục chính
+        const maxX = Math.max(...pts.map(t => t.x));
+        headerCoord = Math.round((maxX + 1.8) * 10) / 10;
+      } else if (tPid === 'LOT-CF-TRUNG') {
+        // CF-TRUNG: ống gom chạy ngang mép Nam sát đường Ao 1/Ao 2
+        const maxZ = Math.max(...pts.map(t => t.z));
+        headerCoord = Math.round((maxZ + 1.8) * 10) / 10;
+      } else {
+        // CF-NHO: ống gom chạy ngang mép Bắc sát Ao 1/Ao 2 nối kín từng hàng
+        const minZ = Math.min(...pts.map(t => t.z));
+        headerCoord = Math.round((minZ - 2.0) * 10) / 10;
+      }
+
+      // 3) Trên TỪNG hàng độc lập: đặt béc theo bước `step` (mỗi hàng >= 1 béc) & vẽ ống nhánh nối THẲNG vào ống gom!
+      rowClusters.forEach(cl => {
+        totalRows++;
+        cl.trees.sort((a, b) => (isH ? (a.x - b.x) : (a.z - b.z)));
+        const rowPlaced = [];
+        cl.trees.forEach((tr, ti) => {
+          if (ti === 0 || Math.hypot(tr.x - rowPlaced[rowPlaced.length - 1].x, tr.z - rowPlaced[rowPlaced.length - 1].z) >= step) {
+            rowPlaced.push(tr);
+          }
+        });
+        if (!rowPlaced.length) rowPlaced.push(cl.trees[0]);
+        rowPlaced.forEach(tr => {
+          totalPlaced++;
+          ov.plan.emitters.push({
+            id: `EM-${nowTag}-${totalPlaced}`,
+            x: tr.x, z: tr.z, radius: rad, spacing: step,
+            plotId: tPid, targetZone: tPid,
+          });
+        });
+
+        if (addBranch) {
+          const rAvg = Math.round(cl.avg * 10) / 10;
+          const headPt = isH ? [headerCoord, rAvg] : [rAvg, headerCoord];
+          headerPts.push(headPt);
+          const first = cl.trees[0];
+          const last = cl.trees[cl.trees.length - 1];
+          // Đảm bảo ống nhánh bắt đầu ĐÚNG TẠI ĐIỂM T-JOINT trên ống chính gom (0% hở!)
+          let branchPts;
+          if (isH) {
+            branchPts = [headPt, [last.x, rAvg], [first.x, rAvg]];
+          } else if (tPid === 'LOT-CF-TRUNG') {
+            branchPts = [headPt, [rAvg, last.z], [rAvg, first.z]];
+          } else {
+            // Hàng bị khuôn viên Nhà ở cắt đôi ở CF-NHO -> vẫn nối thẳng từ ống gom Bắc xuống cây cuối hàng
+            branchPts = [headPt, [rAvg, first.z], [rAvg, last.z]];
+          }
+          // Loại điểm trùng gần nhau
+          const cleanPts = [];
+          branchPts.forEach(pt => {
+            if (!cleanPts.length || Math.hypot(pt[0] - cleanPts[cleanPts.length - 1][0], pt[1] - cleanPts[cleanPts.length - 1][1]) > 0.4) {
+              cleanPts.push([Math.round(pt[0] * 10) / 10, Math.round(pt[1] * 10) / 10]);
+            }
+          });
+          if (cleanPts.length >= 2) {
+            ov.plan.pipes.push({
+              id: `BR-${nowTag}-${totalBranches++}`,
+              kind: 'BRANCH', mat: 'PE', dia: 16,
+              plotId: tPid, targetZone: tPid,
+              pts: cleanPts,
+            });
+          }
+        }
+      });
+
+      // 4) Tạo ống gom chính (MAIN header manifold) nối liền mọi điểm T-joint & nối vào ống chính nguồn nếu đã ghim!
+      if (addBranch && headerPts.length >= 2) {
+        headerPts.sort((a, b) => (isH ? (a[1] - b[1]) : (a[0] - b[0])));
+        const existingMain = ov.plan.pipes.find(p => p.kind === 'MAIN' && !p.autoHeader && (p.targetZone === tPid || !p.targetZone));
+        if (existingMain && existingMain.pts && existingMain.pts.length) {
+          const nearA = existingMain.pts.reduce((best, ep) => {
+            const d = Math.hypot(ep[0] - headerPts[0][0], ep[1] - headerPts[0][1]);
+            return d < best.d ? { ep, d } : best;
+          }, { ep: headerPts[0], d: Infinity });
+          const nearB = existingMain.pts.reduce((best, ep) => {
+            const d = Math.hypot(ep[0] - headerPts[headerPts.length - 1][0], ep[1] - headerPts[headerPts.length - 1][1]);
+            return d < best.d ? { ep, d } : best;
+          }, { ep: headerPts[headerPts.length - 1], d: Infinity });
+          if (nearA.d <= nearB.d && nearA.d > 0.8 && nearA.d < 35) headerPts.unshift([nearA.ep[0], nearA.ep[1]]);
+          else if (nearB.d < nearA.d && nearB.d > 0.8 && nearB.d < 35) headerPts.push([nearB.ep[0], nearB.ep[1]]);
+        }
+        ov.plan.pipes.push({
+          id: `HDR-${zoneCodes[tPid] || tPid}-${nowTag}`,
+          kind: 'MAIN', mat: 'PVC', dia: 49,
+          plotId: tPid, targetZone: tPid, autoHeader: true,
+          sourceLabel: `Ống gom ${zoneCodes[tPid] || tPid}`,
+          pts: headerPts,
         });
       }
     });
     rebuildIrrigation();
-    showDemoToast(`Đã rải ${totalPlaced} béc${totalBranches ? ` & ${totalBranches} ống nhánh` : ''} riêng cho ${pid === 'ALL' ? 'toàn trang trại' : (zoneLabels[pid] || pid)}!`);
+    showDemoToast(`Đã rải đủ ${totalRows} hàng (${totalPlaced} béc, ${totalBranches} ống nhánh nối kín ống chính) cho ${pid === 'ALL' ? 'toàn trang trại' : (zoneLabels[pid] || pid)}!`);
   });
   document.getElementById('irr-prop-del').addEventListener('click', () => {
     if (!ov.selected) return;
