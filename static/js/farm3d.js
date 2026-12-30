@@ -227,11 +227,16 @@ export class Farm3DEngine {
     this.onPinMapClick = callbacks.onPinMapClick || (() => {});
     this.onPinTreeClick = callbacks.onPinTreeClick || (() => {});
     this.onPepperClick = callbacks.onPepperClick || (() => {});
+    this.onTreeAction = callbacks.onTreeAction || (() => {});
     this.pinMode = false;
     this.terrainMesh = null;
     this.specialTreeMeshes = [];
     this.coopChickens3D = [];
     this.pepperTreeMeshes = [];
+    this.coffeeHitMeshes = [];
+    this.arecaHitMeshes = [];
+    this.coffeeRenderItems = [];
+    this.arecaRenderItems = [];
     this._lastJunctionKey = '';
     this._dirVec = new THREE.Vector3();
 
@@ -501,8 +506,34 @@ export class Farm3DEngine {
       return;
     }
 
+    // 1) Cây đặc biệt / cây đã ghim (2.5D click trực tiếp)
+    const treeOv = this.rawFarmData?.tree_overrides || {};
+    for (const sp of (this.specialTrees || [])) {
+      const ovInfo = treeOv[`CT:${sp.id}`] || {};
+      if (ovInfo.status === 'REMOVED') continue;
+      const sx = ovInfo.x != null ? Number(ovInfo.x) : sp.x;
+      const sz = ovInfo.z != null ? Number(ovInfo.z) : sp.z;
+      const gy = this.getTerrainHeight(sx, sz) + 0.3;
+      const pTop = this.projectFallbackPoint(sx, gy + 4.5, sz, w, h);
+      const pBase = this.projectFallbackPoint(sx, gy, sz, w, h);
+      if (Math.hypot(mx - pTop.x, my - pTop.y) <= 18 || Math.hypot(mx - pBase.x, my - pBase.y) <= 16) {
+        this.onTreeAction({
+          kind: 'CUSTOM', key: `CT:${sp.id}`, customId: sp.id,
+          type: (sp.type || 'OTHER').toUpperCase(), name: sp.name,
+          x: sx, z: sz, note: ovInfo.note || sp.note || '',
+          status: ovInfo.status || 'ALIVE', isMoved: ovInfo.x != null,
+          rawTree: sp,
+        });
+        return;
+      }
+    }
+
+    // 2) Trụ tiêu
     const pepperPoles = Array.from(this.plotPepperPoints.values()).flat();
     for (const pp of pepperPoles) {
+      const pKey = `PP:${pp.plotId}:${pp.rowNumber}:${pp.slotIndex ?? 0}`;
+      const ovInfo = treeOv[pKey] || {};
+      if (ovInfo.status === 'REMOVED') continue;
       const gy = this.getTerrainHeight(pp.x, pp.z) + 0.28;
       const pBase = this.projectFallbackPoint(pp.x, gy, pp.z, w, h);
       const pTop = this.projectFallbackPoint(pp.x, gy + 4.4, pp.z, w, h);
@@ -512,9 +543,43 @@ export class Farm3DEngine {
       const t = Math.max(0, Math.min(1, ((mx - pBase.x) * dx + (my - pBase.y) * dy) / l2));
       const d = Math.hypot(mx - (pBase.x + t * dx), my - (pBase.y + t * dy));
       if (d <= 15) {
-        this.onPepperClick(pp);
+        this.onTreeAction({
+          kind: 'PEPPER', key: pKey,
+          plotId: pp.plotId, plotCode: pp.plotCode, plotName: pp.plotName,
+          rowNumber: pp.rowNumber, slotIndex: pp.slotIndex ?? 0,
+          type: 'PEPPER', name: `Trụ tiêu Hàng ${pp.rowNumber} (#${(pp.slotIndex ?? 0) + 1})`,
+          x: pp.x, z: pp.z, note: ovInfo.note || '',
+          status: ovInfo.status || 'ALIVE', isMoved: !!pp.isMoved,
+          pepperCount: pp.pepperCount || 1,
+        });
         return;
       }
+    }
+
+    // 3) Hàng cau
+    for (const ar of (this.arecaRenderItems || [])) {
+      if (ar.status === 'REMOVED') continue;
+      const gy = this.getTerrainHeight(ar.x, ar.z) + 0.3;
+      const pTop = this.projectFallbackPoint(ar.x, gy + 6.4, ar.z, w, h);
+      const pBase = this.projectFallbackPoint(ar.x, gy, ar.z, w, h);
+      if (Math.hypot(mx - pTop.x, my - pTop.y) <= 14 || Math.hypot(mx - pBase.x, my - pBase.y) <= 12) {
+        this.onTreeAction(ar);
+        return;
+      }
+    }
+
+    // 4) Từng cây cà phê (chọn cây gần điểm click nhất trong bán kính 13px)
+    let bestCf = null, bestCfD = 13;
+    for (const cf of (this.coffeeRenderItems || [])) {
+      if (cf.status === 'REMOVED') continue;
+      const gy = this.getTerrainHeight(cf.x, cf.z) + 0.3;
+      const pTop = this.projectFallbackPoint(cf.x, gy + 2.2, cf.z, w, h);
+      const d = Math.hypot(mx - pTop.x, my - pTop.y);
+      if (d < bestCfD) { bestCfD = d; bestCf = cf; }
+    }
+    if (bestCf) {
+      this.onTreeAction(bestCf);
+      return;
     }
 
     const plots = this.rawFarmData.plots || [];
@@ -907,6 +972,34 @@ export class Farm3DEngine {
     this.buildGpsHtmlMarkers(vertices27);
 
     if (!this.webglReady) {
+      const treeOvInit = data.tree_overrides || {};
+      this.coffeeRenderItems = [];
+      plots.forEach(p => {
+        (this.plotCropPoints.get(p.id) || []).forEach(([baseX, baseZ], i) => {
+          const cfKey = `CF:${p.id}:${i}`;
+          const ovInfo = treeOvInit[cfKey] || {};
+          this.coffeeRenderItems.push({
+            kind: 'COFFEE', key: cfKey, plotId: p.id, plotCode: p.code || p.id,
+            plotName: p.name || p.code || p.id, treeIndex: i,
+            type: 'COFFEE', name: `Cây cà phê #${i + 1}`,
+            x: ovInfo.x != null ? Number(ovInfo.x) : baseX,
+            z: ovInfo.z != null ? Number(ovInfo.z) : baseZ,
+            baseX, baseZ, status: ovInfo.status || 'ALIVE',
+            isMoved: ovInfo.x != null, note: ovInfo.note || '',
+          });
+        });
+      });
+      this.arecaRenderItems = this.arecaPoints.map(([baseX, baseZ], i) => {
+        const aKey = `AR:${i}`;
+        const ovInfo = treeOvInit[aKey] || {};
+        return {
+          kind: 'ARECA', key: aKey, arecaIndex: i, type: 'ARECA', name: `Cây cau #${i + 1}`,
+          x: ovInfo.x != null ? Number(ovInfo.x) : baseX,
+          z: ovInfo.z != null ? Number(ovInfo.z) : baseZ,
+          baseX, baseZ, status: ovInfo.status || 'ALIVE',
+          isMoved: ovInfo.x != null, note: ovInfo.note || '',
+        };
+      });
       this.exposeState(totalTreeInstances);
       return;
     }
@@ -931,6 +1024,10 @@ export class Farm3DEngine {
     this.buildInternalPaths3D(paths);
 
     // 6. 3 Phân khu cà phê bám địa hình dốc + Cây cà phê phân biệt rõ tuổi cây (Già / Trung / Nhỏ)
+    this.coffeeHitMeshes = [];
+    this.arecaHitMeshes = [];
+    this.coffeeRenderItems = [];
+    this.arecaRenderItems = [];
     this.cropsGroup3D = new THREE.Group();
     this.farmRoot.add(this.cropsGroup3D);
     plots.forEach(plot => this.buildSlopedPlotAndCrops3D(plot));
@@ -1367,8 +1464,33 @@ export class Farm3DEngine {
     }
 
     const dummy = new THREE.Object3D();
+    const treeOv = this.rawFarmData?.tree_overrides || {};
+    const deadColor = new THREE.Color(0x7c5332);
+    const liveColor = new THREE.Color(canopyColor);
+    const liveTopColor = new THREE.Color(topCanopyColor);
     let bIdx = 0;
-    positions.forEach(([x, z], i) => {
+    const cfItemsForPlot = [];
+    positions.forEach(([baseX, baseZ], i) => {
+      const cfKey = `CF:${plot.id}:${i}`;
+      const ovInfo = treeOv[cfKey] || {};
+      const status = ovInfo.status || 'ALIVE';
+      const x = ovInfo.x != null ? Number(ovInfo.x) : baseX;
+      const z = ovInfo.z != null ? Number(ovInfo.z) : baseZ;
+      const item = {
+        kind: 'COFFEE', key: cfKey, plotId: plot.id, plotCode: plot.code || plot.id,
+        plotName: plot.name || plot.code || plot.id, treeIndex: i,
+        type: 'COFFEE', name: `Cây cà phê #${i + 1}`,
+        x, z, baseX, baseZ, status, isMoved: ovInfo.x != null, note: ovInfo.note || '',
+      };
+      cfItemsForPlot.push(item);
+      this.coffeeRenderItems.push(item);
+      if (status === 'REMOVED') {
+        dummy.position.set(0, -500, 0); dummy.scale.set(0.001, 0.001, 0.001); dummy.updateMatrix();
+        trunkInst.setMatrixAt(i, dummy.matrix);
+        canopyInst.setMatrixAt(i, dummy.matrix);
+        topCanopyInst.setMatrixAt(i, dummy.matrix);
+        return;
+      }
       const groundY = this.getTerrainHeight(x, z) + 0.28;
       const sc = 0.88 + ((i % 4) * 0.06);
 
@@ -1380,17 +1502,29 @@ export class Farm3DEngine {
 
       dummy.position.set(x, groundY + trunkH + canopyR * 0.42, z);
       dummy.rotation.set(0, i * 0.55, 0);
-      dummy.scale.set(sc * 1.06, sc * 0.74, sc * 1.06);
+      dummy.scale.set(sc * (status === 'DEAD' ? 0.82 : 1.06), sc * (status === 'DEAD' ? 0.58 : 0.74), sc * (status === 'DEAD' ? 0.82 : 1.06));
       dummy.updateMatrix();
       canopyInst.setMatrixAt(i, dummy.matrix);
+      canopyInst.setColorAt(i, status === 'DEAD' ? deadColor : liveColor);
 
       dummy.position.set(x, groundY + trunkH + canopyR * 0.92, z);
       dummy.rotation.set(0.15, i * 0.8, 0);
-      dummy.scale.set(sc * 0.92, sc * 0.8, sc * 0.92);
+      dummy.scale.set(sc * (status === 'DEAD' ? 0.65 : 0.92), sc * (status === 'DEAD' ? 0.55 : 0.8), sc * (status === 'DEAD' ? 0.65 : 0.92));
       dummy.updateMatrix();
       topCanopyInst.setMatrixAt(i, dummy.matrix);
+      topCanopyInst.setColorAt(i, status === 'DEAD' ? deadColor : liveTopColor);
 
-      if (berryInst) {
+      if (status === 'DEAD') {
+        const dRing = new THREE.Mesh(
+          new THREE.RingGeometry(canopyR * 0.85, canopyR * 1.15, 16),
+          new THREE.MeshBasicMaterial({ color: 0xdc2626, side: THREE.DoubleSide })
+        );
+        dRing.rotation.x = -Math.PI / 2;
+        dRing.position.set(x, groundY + 0.35, z);
+        this.cropsGroup3D.add(dRing);
+      }
+
+      if (berryInst && status !== 'DEAD') {
         for (let b = 0; b < berriesPerTree; b++) {
           const ang = (b / berriesPerTree) * Math.PI * 2 + (i % 7) * 0.45;
           const rad = canopyR * sc * 0.78;
@@ -1405,6 +1539,15 @@ export class Farm3DEngine {
         }
       }
     });
+    if (canopyInst.instanceColor) canopyInst.instanceColor.needsUpdate = true;
+    if (topCanopyInst.instanceColor) topCanopyInst.instanceColor.needsUpdate = true;
+    if (berryInst) {
+      berryInst.count = bIdx;
+      berryInst.instanceMatrix.needsUpdate = true;
+    }
+    canopyInst.userData = { type: 'COFFEE_INST', items: cfItemsForPlot };
+    trunkInst.userData = { type: 'COFFEE_INST', items: cfItemsForPlot };
+    this.coffeeHitMeshes.push(canopyInst, trunkInst);
 
     this.cropsGroup3D.add(trunkInst, canopyInst, topCanopyInst);
     if (berryInst) this.cropsGroup3D.add(berryInst);
@@ -1431,8 +1574,30 @@ export class Farm3DEngine {
     );
 
     const dummy = new THREE.Object3D();
+    const treeOv = this.rawFarmData?.tree_overrides || {};
+    const deadFrond = new THREE.Color(0x854d0e);
+    const liveFrond = new THREE.Color(0x22c55e);
     let fi = 0;
-    this.arecaPoints.forEach(([x, z], i) => {
+    const arItems = [];
+    this.arecaPoints.forEach(([baseX, baseZ], i) => {
+      const aKey = `AR:${i}`;
+      const ovInfo = treeOv[aKey] || {};
+      const status = ovInfo.status || 'ALIVE';
+      const x = ovInfo.x != null ? Number(ovInfo.x) : baseX;
+      const z = ovInfo.z != null ? Number(ovInfo.z) : baseZ;
+      const item = {
+        kind: 'ARECA', key: aKey, arecaIndex: i, type: 'ARECA', name: `Cây cau #${i + 1}`,
+        x, z, baseX, baseZ, status, isMoved: ovInfo.x != null, note: ovInfo.note || '',
+      };
+      arItems.push(item);
+      this.arecaRenderItems.push(item);
+      if (status === 'REMOVED') {
+        dummy.position.set(0, -500, 0); dummy.scale.set(0.001, 0.001, 0.001); dummy.updateMatrix();
+        trunkInst.setMatrixAt(i, dummy.matrix);
+        nutInst.setMatrixAt(i, dummy.matrix);
+        for (let f = 0; f < 7; f++) frondInst.setMatrixAt(fi++, dummy.matrix);
+        return;
+      }
       const gy = this.getTerrainHeight(x, z) + 0.25;
       dummy.position.set(x, gy + 3.2, z);
       dummy.rotation.set(0, 0, 0);
@@ -1441,7 +1606,7 @@ export class Farm3DEngine {
       trunkInst.setMatrixAt(i, dummy.matrix);
 
       dummy.position.set(x + 0.22, gy + 5.85, z + 0.12);
-      dummy.scale.set(1, 0.85, 1);
+      dummy.scale.set(status === 'DEAD' ? 0.001 : 1, status === 'DEAD' ? 0.001 : 0.85, status === 'DEAD' ? 0.001 : 1);
       dummy.updateMatrix();
       nutInst.setMatrixAt(i, dummy.matrix);
 
@@ -1451,9 +1616,13 @@ export class Farm3DEngine {
         dummy.rotation.set(Math.sin(ang) * 1.18, 0, -Math.cos(ang) * 1.18);
         dummy.scale.set(1, 1, 0.45);
         dummy.updateMatrix();
+        frondInst.setColorAt(fi, status === 'DEAD' ? deadFrond : liveFrond);
         frondInst.setMatrixAt(fi++, dummy.matrix);
       }
     });
+    if (frondInst.instanceColor) frondInst.instanceColor.needsUpdate = true;
+    trunkInst.userData = { type: 'ARECA_INST', items: arItems };
+    this.arecaHitMeshes.push(trunkInst);
 
     this.cropsGroup3D.add(trunkInst, frondInst, nutInst);
   }
@@ -1475,9 +1644,14 @@ export class Farm3DEngine {
     const ringGeo = new THREE.RingGeometry(0.92, 1.32, 20);
     const hitGeo = new THREE.CylinderGeometry(1.9, 1.9, 5.2, 8);
 
+    const treeOv = this.rawFarmData?.tree_overrides || {};
     plots.forEach(plot => {
       const pts = this.plotPepperPoints.get(plot.id) || [];
       pts.forEach(pp => {
+        const pKey = `PP:${pp.plotId}:${pp.rowNumber}:${pp.slotIndex ?? 0}`;
+        const ovInfo = treeOv[pKey] || {};
+        if (ovInfo.status === 'REMOVED') return;
+        const isDead = ovInfo.status === 'DEAD';
         const gy = this.getTerrainHeight(pp.x, pp.z) + 0.28;
         const g = new THREE.Group();
         g.position.set(pp.x, gy, pp.z);
@@ -1491,37 +1665,44 @@ export class Farm3DEngine {
         pillar.position.y = 2.15;
         g.add(pillar);
 
-        const vine = new THREE.Mesh(vineGeo, vineMat);
+        const vine = new THREE.Mesh(vineGeo, isDead ? new THREE.MeshStandardMaterial({ color: 0x7c5332, roughness: 0.9 }) : vineMat);
         vine.position.y = 2.25;
         g.add(vine);
 
-        const top = new THREE.Mesh(crownGeo, vineMat);
+        const top = new THREE.Mesh(crownGeo, isDead ? new THREE.MeshStandardMaterial({ color: 0x7c5332, roughness: 0.9 }) : vineMat);
         top.position.y = 4.05;
         top.scale.set(1.0, 0.72, 1.0);
         g.add(top);
 
         // Chùm quả tiêu đỏ nổi bật dễ nhận ra cả từ góc nhìn toàn cảnh lẫn Street View 5D
-        for (let b = 0; b < 6; b++) {
-          const ang = (b / 6) * Math.PI * 2;
-          const rad = b % 2 === 0 ? 1.02 : 0.88;
-          const by = 1.6 + (b % 3) * 0.95;
-          const berry = new THREE.Mesh(berryGeo, berryMat);
-          berry.position.set(Math.cos(ang) * rad, by, Math.sin(ang) * rad);
-          g.add(berry);
+        if (!isDead) {
+          for (let b = 0; b < 6; b++) {
+            const ang = (b / 6) * Math.PI * 2;
+            const rad = b % 2 === 0 ? 1.02 : 0.88;
+            const by = 1.6 + (b % 3) * 0.95;
+            const berry = new THREE.Mesh(berryGeo, berryMat);
+            berry.position.set(Math.cos(ang) * rad, by, Math.sin(ang) * rad);
+            g.add(berry);
+          }
         }
 
         const hitMesh = new THREE.Mesh(hitGeo, hitMat);
         hitMesh.position.y = 2.6;
         hitMesh.userData = {
           type: 'PLOT_PEPPER',
+          kind: 'PEPPER',
+          key: pKey,
           plotId: pp.plotId,
           plotCode: pp.plotCode,
           plotName: pp.plotName,
           rowNumber: pp.rowNumber,
           slotIndex: pp.slotIndex ?? 0,
+          name: `Trụ tiêu Hàng ${pp.rowNumber} (#${(pp.slotIndex ?? 0) + 1})`,
           x: pp.x,
           z: pp.z,
           isMoved: !!pp.isMoved,
+          status: ovInfo.status || 'ALIVE',
+          note: ovInfo.note || '',
           pepperCount: pp.pepperCount || 1,
         };
         g.add(hitMesh);
@@ -1536,7 +1717,11 @@ export class Farm3DEngine {
     this.specialTreeMeshes = [];
     this.coopChickens3D = [];
     if (!specialTrees || !specialTrees.length) return;
+    const treeOvSp = this.rawFarmData?.tree_overrides || {};
     specialTrees.forEach(sp => {
+      const ovSp = treeOvSp[`CT:${sp.id}`] || {};
+      if (ovSp.status === 'REMOVED') return;
+      const isDeadSp = ovSp.status === 'DEAD';
       const tType = (sp.type || 'OTHER').toUpperCase();
       const st = TREE_PIN_STYLES[tType] || TREE_PIN_STYLES.OTHER;
       const isCustom = String(sp.id || '').startsWith('CT-');
@@ -1544,8 +1729,16 @@ export class Farm3DEngine {
       const g = new THREE.Group();
       g.position.set(sp.x, gy, sp.z);
 
-      // Vòng ghim nổi bật dưới gốc đối với cây người dùng tự ghim thêm
-      if (isCustom) {
+      // Vòng ghim nổi bật dưới gốc đối với cây người dùng tự ghim thêm hoặc vòng đỏ nếu cây chết
+      if (isDeadSp) {
+        const dRing = new THREE.Mesh(
+          new THREE.RingGeometry(Math.max(1.8, st.r * 0.9), Math.max(2.4, st.r * 1.25), 24),
+          new THREE.MeshBasicMaterial({ color: 0xdc2626, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
+        );
+        dRing.rotation.x = -Math.PI / 2;
+        dRing.position.y = 0.28;
+        g.add(dRing);
+      } else if (isCustom) {
         const pinRing = new THREE.Mesh(
           new THREE.RingGeometry(1.45, 2.05, 24),
           new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
@@ -2993,15 +3186,42 @@ export class Farm3DEngine {
       if (!this.walkMode && this.specialTreeMeshes.length) {
         const stHits = this.raycaster.intersectObjects(this.specialTreeMeshes, false);
         if (stHits.length > 0) {
-          this.onPinTreeClick(stHits[0].object.userData.tree);
+          const sp = stHits[0].object.userData.tree;
+          const ovInfo = (this.rawFarmData?.tree_overrides || {})[`CT:${sp.id}`] || {};
+          this.onTreeAction({
+            kind: 'CUSTOM', key: `CT:${sp.id}`, customId: sp.id,
+            type: (sp.type || 'OTHER').toUpperCase(), name: sp.name,
+            x: sp.x, z: sp.z, note: ovInfo.note || sp.note || '',
+            status: ovInfo.status || 'ALIVE', isMoved: false, rawTree: sp,
+          });
           return;
         }
       }
       if (!this.walkMode && this.pepperTreeMeshes.length) {
         const ppHits = this.raycaster.intersectObjects(this.pepperTreeMeshes, false);
         if (ppHits.length > 0) {
-          this.onPepperClick(ppHits[0].object.userData);
+          this.onTreeAction(ppHits[0].object.userData);
           return;
+        }
+      }
+      if (!this.walkMode && this.arecaHitMeshes.length) {
+        const arHits = this.raycaster.intersectObjects(this.arecaHitMeshes, false);
+        if (arHits.length > 0 && arHits[0].instanceId != null) {
+          const it = arHits[0].object.userData?.items?.[arHits[0].instanceId];
+          if (it && it.status !== 'REMOVED') {
+            this.onTreeAction(it);
+            return;
+          }
+        }
+      }
+      if (!this.walkMode && this.coffeeHitMeshes.length) {
+        const cfHits = this.raycaster.intersectObjects(this.coffeeHitMeshes, false);
+        if (cfHits.length > 0 && cfHits[0].instanceId != null) {
+          const it = cfHits[0].object.userData?.items?.[cfHits[0].instanceId];
+          if (it && it.status !== 'REMOVED') {
+            this.onTreeAction(it);
+            return;
+          }
         }
       }
       const meshes = Array.from(this.plotMeshes.values());
@@ -3258,24 +3478,34 @@ export class Farm3DEngine {
       const fillDark = isOld ? '#114226' : (isYoung ? '#22c55e' : '#15803d');
       const fillTop = isOld ? '#1e6f40' : (isYoung ? '#86efac' : '#22c55e');
 
-      (this.plotCropPoints.get(plot.id) || []).forEach(([tx, tz], idx) => {
+      const treeOvFb = this.rawFarmData?.tree_overrides || {};
+      (this.plotCropPoints.get(plot.id) || []).forEach(([baseX, baseZ], idx) => {
+        const ovInfo = treeOvFb[`CF:${plot.id}:${idx}`] || {};
+        if (ovInfo.status === 'REMOVED') return;
+        const isDead = ovInfo.status === 'DEAD';
+        const tx = ovInfo.x != null ? Number(ovInfo.x) : baseX;
+        const tz = ovInfo.z != null ? Number(ovInfo.z) : baseZ;
         const gy = this.getTerrainHeight(tx, tz) + 0.3;
         const base = this.projectFallbackPoint(tx, gy, tz, w, h);
         const top = this.projectFallbackPoint(tx, gy + treeH, tz, w, h);
-        const rr = r * c.zoom;
+        const rr = r * c.zoom * (isDead ? 0.85 : 1);
         // Bóng đổ mềm
         ctx.fillStyle = 'rgba(0,0,0,0.22)';
         ctx.beginPath(); ctx.ellipse(base.x + 1.8 * c.zoom, base.y + 1.2 * c.zoom, rr * 0.95, rr * 0.55, 0, 0, Math.PI * 2); ctx.fill();
         // Thân cây nhỏ
         ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y);
         ctx.strokeStyle = '#5c3a21'; ctx.lineWidth = Math.max(1.2, 1.5 * c.zoom); ctx.stroke();
-        // Tán dưới đậm + tán trên sáng tạo khối 3D
-        ctx.fillStyle = fillDark;
+        // Tán dưới đậm + tán trên sáng (cây chết -> nâu khô + viền đỏ)
+        ctx.fillStyle = isDead ? '#7c5332' : fillDark;
         ctx.beginPath(); ctx.arc(top.x, top.y, rr, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = fillTop;
+        ctx.fillStyle = isDead ? '#a16207' : fillTop;
         ctx.beginPath(); ctx.arc(top.x - rr * 0.22, top.y - rr * 0.24, rr * 0.68, 0, Math.PI * 2); ctx.fill();
+        if (isDead) {
+          ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.arc(top.x, top.y, rr + 2, 0, Math.PI * 2); ctx.stroke();
+        }
         // Quả cà phê chín đỏ nhỏ tự nhiên (không to tròn như 2 con mắt!)
-        if (!isYoung && (idx % 2 === 0 || isOld)) {
+        if (!isDead && !isYoung && (idx % 2 === 0 || isOld)) {
           const br = Math.max(0.85, rr * 0.14);
           ctx.fillStyle = '#dc2626';
           ctx.beginPath(); ctx.arc(top.x + rr * 0.36, top.y + rr * 0.12, br, 0, Math.PI * 2); ctx.fill();
@@ -3328,21 +3558,27 @@ export class Farm3DEngine {
     });
 
     // 9. Hàng cau sinh động với 6 tàu lá xòe hình ngôi sao
-    this.arecaPoints.forEach(([ax, az]) => {
+    const treeOvAreca = this.rawFarmData?.tree_overrides || {};
+    this.arecaPoints.forEach(([baseX, baseZ], idx) => {
+      const ovInfo = treeOvAreca[`AR:${idx}`] || {};
+      if (ovInfo.status === 'REMOVED') return;
+      const isDead = ovInfo.status === 'DEAD';
+      const ax = ovInfo.x != null ? Number(ovInfo.x) : baseX;
+      const az = ovInfo.z != null ? Number(ovInfo.z) : baseZ;
       const gy = this.getTerrainHeight(ax, az) + 0.3;
       const base = this.projectFallbackPoint(ax, gy, az, w, h);
       const top = this.projectFallbackPoint(ax, gy + 6.8, az, w, h);
       ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y);
       ctx.strokeStyle = '#d6d3d1'; ctx.lineWidth = Math.max(1.8, 2.2 * c.zoom); ctx.stroke();
       const fr = Math.max(4.5, 5.2 * c.zoom);
-      ctx.strokeStyle = '#22c55e'; ctx.lineWidth = Math.max(1.6, 1.9 * c.zoom);
+      ctx.strokeStyle = isDead ? '#a16207' : '#22c55e'; ctx.lineWidth = Math.max(1.6, 1.9 * c.zoom);
       for (let f = 0; f < 6; f++) {
         const ang = (f / 6) * Math.PI * 2;
         ctx.beginPath(); ctx.moveTo(top.x, top.y);
         ctx.lineTo(top.x + Math.cos(ang) * fr, top.y + Math.sin(ang) * fr * 0.78);
         ctx.stroke();
       }
-      ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.arc(top.x, top.y, 1.8 * c.zoom, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = isDead ? '#dc2626' : '#15803d'; ctx.beginPath(); ctx.arc(top.x, top.y, 1.8 * c.zoom, 0, Math.PI * 2); ctx.fill();
     });
 
     // 9b. Cây đặc biệt giống hình thật theo từng loài (Sầu riêng tán vòm rộng + trái xanh gai, Xoài quả giọt vàng rủ, Cam/Ổi tán cụm lá hữu cơ!)

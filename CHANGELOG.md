@@ -4,6 +4,21 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.23.0] - 2026-12-30 (`2027_01`)
+### Chọn Khu Vực Thiết Kế Ống & Béc, Bấm Trực Tiếp Mọi Loại Cây & Chức Năng Báo Cây Chết / Thay Cây / Trồng Mới
+- **Chọn khu vực thiết kế ống & béc ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Thêm khối **`🎯 Khu vực thiết kế ống & béc`** ngay đầu bảng **`Ghim ống nước & Béc tưới`** gồm dropdown **`#irr-target-zone`** + 4 nút nhanh (**`Tất cả`**, **`Cà già`**, **`Cà trung`**, **`Cà nhỏ`**), đồng bộ trực tiếp với `#irr-auto-plot`, tự zoom camera và **tô viền highlight cyan quanh khu đang chọn** trên cả **3D WebGL** và **2.5D Fallback**.
+  - Nút **`⚡ Ghim ống chính [nguồn] → [khu]`** và **`Rải tự động`** tự định tuyến đúng vào khu đang chọn (hoặc cả 3 khu khi chọn `Tất cả`).
+- **Bấm trực tiếp MỌI loại cây trên bản đồ ([farm3d.js](static/js/farm3d.js)):**
+  - Hỗ trợ raycast & click trực tiếp cho **tất cả các nhóm cây**: **Cây cà phê** (`InstancedMesh` / 2.5D), **Cây cau** (`arecaHitMeshes` / 2.5D), **Trụ tiêu** (`pepperTreeMeshes` / 2.5D), và **Cây đặc biệt / tự ghim** (`specialTreeMeshes` / 2.5D / nhãn SVG).
+  - *Sửa lỗi QA:* bổ sung khởi tạo `coffeeRenderItems` & `arecaRenderItems` trước nhánh `if (!this.webglReady)` để bản đồ 2.5D Fallback cũng bấm trực tiếp được từng cây cà phê & cây cau.
+- **Hộp thoại thống nhất **`#modal-tree-action`** với đầy đủ 5+ thao tác ([app.py](app.py), [index.html](static/index.html), [app.js](static/js/app.js)):**
+  - **`↔️ Di chuyển trên bản đồ`**, **`🍂 Báo cây chết`** (đổi tán nâu khô + vòng đỏ nhận diện ngay trên bản đồ, kèm nút **`🌿 Khôi phục cây sống`**), **`🔄 Thay bằng cây khác`** (ẩn cây cũ & trồng cây loài mới đúng tọa độ cũ), **`🌱 Trồng cây mới`** (trồng ngay cạnh HOẶC chọn điểm trên bản đồ), **`↺ Về vị trí gốc`**, **`✏️ Sửa tên / ghi chú`** (cây ghim), và **`🗑️ Xóa cây`**.
+  - Lưu bền vững trạng thái cây trong bảng `meta` (`tree_overrides_json`, đồng bộ Turso & snapshot sao lưu) qua 3 API mới: **`PUT /api/tree-overrides`**, **`DELETE /api/tree-overrides/{tree_key}`**, **`POST /api/trees/replace`**.
+- Tăng phiên bản **`v6.23.0`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.23.0`, cache-bust `?v=6.23.0`).
+
+---
+
 ## [v6.22.0] - 2026-12-30 (`2027_01`)
 ### Sửa Nút Hoàn Tác Ống Nước / Giếng, Nút Mũi Tên Ẩn Thanh Menu Trái & Bấm Trụ Tiêu Để Di Chuyển / Xóa
 - **Sửa nút `Hoàn tác` khi vẽ ống chính / ống nhánh & nối từ Giếng nước ([demo_overlay.js](static/js/demo_overlay.js)):**

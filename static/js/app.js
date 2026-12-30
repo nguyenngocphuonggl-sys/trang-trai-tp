@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.22.0';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.23.0';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -442,7 +442,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.22.0' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.23.0' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(path, opts);
   const json = await res.json().catch(() => ({}));
@@ -756,7 +756,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.22.0'}`;
+  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.23.0'}`;
   const pondBadge = document.getElementById('kpi-pond-area-badge');
   if (pondBadge && state.data?.pond_areas) {
     const pa = state.data.pond_areas;
@@ -3357,22 +3357,47 @@ function openPinTreeModal(pt = null, existingTree = null) {
   openModal('modal-pin-tree');
 }
 
-function openPepperPoleModal(pp) {
-  if (!pp) return;
-  state.selectedPepper = pp;
-  const info = document.getElementById('pepper-pole-info');
-  const btnReset = document.getElementById('btn-pepper-reset');
-  const elM = Math.round(684 + (state.farm3d?.getTerrainHeight(pp.x, pp.z) || 0));
-  if (info) {
-    info.innerHTML = `
-      <div><strong>Khu:</strong> ${escapeHtml(pp.plotName || pp.plotCode || pp.plotId)}</div>
-      <div><strong>Hàng:</strong> Hàng ${pp.rowNumber} (hiện có ${pp.pepperCount || 1} trụ tiêu)</div>
-      <div><strong>Trụ số:</strong> #${(pp.slotIndex ?? 0) + 1} ${pp.isMoved ? '<span style="color:#1d4ed8;font-weight:700;">(đã di chuyển)</span>' : '<span style="color:#065f46;font-weight:700;">(xen canh giữa 2 hàng)</span>'}</div>
-      <div><strong>Vị trí:</strong> X: ${Number(pp.x).toFixed(1)} • Z: ${Number(pp.z).toFixed(1)} • ${elM} m</div>
+const TREE_TYPE_LABELS = {
+  COFFEE: 'Cà phê', PEPPER: 'Hồ tiêu', DURIAN: 'Sầu riêng', MANGO: 'Xoài',
+  ORANGE: 'Cam', GUAVA: 'Ổi', AVOCADO: 'Bơ', JACKFRUIT: 'Mít', ARECA: 'Cau', OTHER: 'Cây khác',
+};
+
+function openTreeActionModal(tree) {
+  if (!tree) return;
+  state.selectedTreeAction = tree;
+  state.taSubMode = null;
+  const sub = document.getElementById('ta-subform');
+  if (sub) sub.style.display = 'none';
+  const titleEl = document.getElementById('tree-action-title');
+  const infoEl = document.getElementById('tree-action-info');
+  const isDead = tree.status === 'DEAD';
+  const tLabel = TREE_TYPE_LABELS[(tree.type || 'OTHER').toUpperCase()] || 'Cây';
+  if (titleEl) titleEl.textContent = `🌳 ${tree.name || tLabel}`;
+  const elM = Math.round(684 + (state.farm3d?.getTerrainHeight(tree.x, tree.z) || 0));
+  const statusHtml = isDead
+    ? '<span style="color:#991b1b;font-weight:800;">🍂 Cây chết</span>'
+    : '<span style="color:#065f46;font-weight:800;">🟢 Đang sống</span>';
+  const movedHtml = tree.isMoved ? ' • <span style="color:#1d4ed8;font-weight:700;">Đã di chuyển</span>' : '';
+  const whereLine = tree.plotName
+    ? `<div><strong>Khu vực:</strong> ${escapeHtml(tree.plotName)}${tree.rowNumber ? ` • Hàng ${tree.rowNumber}` : ''}</div>`
+    : (tree.kind === 'ARECA' ? '<div><strong>Vị trí nhóm:</strong> Hàng cau dọc đường</div>' : '<div><strong>Loại bản ghi:</strong> Cây đánh dấu / tự ghim</div>');
+  if (infoEl) {
+    infoEl.innerHTML = `
+      <div><strong>Loài cây:</strong> ${escapeHtml(tLabel)} • ${statusHtml}${movedHtml}</div>
+      ${whereLine}
+      <div><strong>Tọa độ:</strong> X: ${Number(tree.x).toFixed(1)} • Z: ${Number(tree.z).toFixed(1)} • Cao ${elM} m</div>
+      ${tree.note ? `<div><strong>Ghi chú:</strong> ${escapeHtml(tree.note)}</div>` : ''}
     `;
   }
-  if (btnReset) btnReset.style.display = pp.isMoved ? '' : 'none';
-  openModal('modal-pepper-pole');
+  const btnDead = document.getElementById('btn-ta-dead');
+  const btnRevive = document.getElementById('btn-ta-revive');
+  const btnReset = document.getElementById('btn-ta-reset');
+  const btnEditC = document.getElementById('btn-ta-edit-custom');
+  if (btnDead) btnDead.style.display = isDead ? 'none' : '';
+  if (btnRevive) btnRevive.style.display = isDead ? '' : 'none';
+  if (btnReset) btnReset.style.display = (tree.isMoved || isDead) ? '' : 'none';
+  if (btnEditC) btnEditC.style.display = tree.kind === 'CUSTOM' ? '' : 'none';
+  openModal('modal-tree-action');
 }
 
 function bindSidebarCollapse() {
@@ -3392,46 +3417,143 @@ function bindSidebarCollapse() {
   document.getElementById('btn-sidebar-expand')?.addEventListener('click', () => apply(false));
 }
 
+function bindTreeActionHandlers() {
+  const openSub = (mode) => {
+    const tr = state.selectedTreeAction;
+    if (!tr) return;
+    state.taSubMode = mode;
+    const sub = document.getElementById('ta-subform');
+    const stTitle = document.getElementById('ta-subform-title');
+    const stType = document.getElementById('ta-sub-type');
+    const stName = document.getElementById('ta-sub-name');
+    const stNote = document.getElementById('ta-sub-note');
+    const btnPick = document.getElementById('btn-ta-sub-pickmap');
+    const btnSave = document.getElementById('btn-ta-sub-save');
+    if (stTitle) stTitle.textContent = mode === 'REPLACE' ? `🔄 Thay "${tr.name}" bằng cây khác` : '🌱 Trồng cây mới cạnh vị trí này';
+    const defType = mode === 'REPLACE' ? ((tr.type || 'COFFEE') === 'COFFEE' ? 'DURIAN' : 'COFFEE') : 'COFFEE';
+    if (stType) stType.value = defType;
+    if (stName) stName.value = `Cây ${TREE_TYPE_LABELS[defType].toLowerCase()} mới`;
+    if (stNote) stNote.value = mode === 'REPLACE' ? `Thay từ ${tr.name}` : 'Trồng bổ sung mới';
+    if (btnPick) btnPick.style.display = mode === 'PLANT_NEW' ? '' : 'none';
+    if (btnSave) btnSave.textContent = mode === 'REPLACE' ? '🔄 Xác nhận thay cây' : '🌱 Trồng ngay cạnh đây';
+    if (sub) sub.style.display = 'flex';
+  };
+  document.getElementById('ta-sub-type')?.addEventListener('change', (e) => {
+    const lbl = TREE_TYPE_LABELS[e.target.value] || 'Cây';
+    const stName = document.getElementById('ta-sub-name');
+    if (stName) stName.value = `Cây ${lbl.toLowerCase()} mới`;
+  });
+  document.getElementById('btn-ta-sub-cancel')?.addEventListener('click', () => {
+    state.taSubMode = null;
+    const sub = document.getElementById('ta-subform');
+    if (sub) sub.style.display = 'none';
+  });
+  document.getElementById('btn-ta-move')?.addEventListener('click', () => {
+    const tr = state.selectedTreeAction; if (!tr) return;
+    state.movingActionTree = { ...tr };
+    closeModal('modal-tree-action');
+    setPinModeUi(true);
+    showToast(`↔️ Bấm vị trí mới trên bản đồ để di chuyển "${tr.name}"!`);
+  });
+  document.getElementById('btn-ta-dead')?.addEventListener('click', async () => {
+    const tr = state.selectedTreeAction; if (!tr) return;
+    const reason = prompt(`Ghi chú lý do chết cho "${tr.name}" (có thể bỏ trống):`, 'Khô lá / chết gốc');
+    if (reason === null) return;
+    try {
+      const res = await apiCall('/api/tree-overrides', 'PUT', { key: tr.key, status: 'DEAD', note: reason || 'Cây chết' });
+      closeModal('modal-tree-action');
+      showToast(res.message);
+      await loadBootstrapData();
+    } catch (err) { showToast(err.message || 'Không đánh dấu được cây chết!', true); }
+  });
+  document.getElementById('btn-ta-revive')?.addEventListener('click', async () => {
+    const tr = state.selectedTreeAction; if (!tr) return;
+    try {
+      const res = await apiCall('/api/tree-overrides', 'PUT', { key: tr.key, status: 'ALIVE', note: '' });
+      closeModal('modal-tree-action');
+      showToast('Đã khôi phục cây về trạng thái đang sống!');
+      await loadBootstrapData();
+    } catch (err) { showToast(err.message || 'Không khôi phục được cây!', true); }
+  });
+  document.getElementById('btn-ta-replace')?.addEventListener('click', () => openSub('REPLACE'));
+  document.getElementById('btn-ta-plant-new')?.addEventListener('click', () => openSub('PLANT_NEW'));
+  document.getElementById('btn-ta-sub-pickmap')?.addEventListener('click', () => {
+    const nType = document.getElementById('ta-sub-type')?.value || 'COFFEE';
+    const nName = (document.getElementById('ta-sub-name')?.value || '').trim() || 'Cây mới';
+    const nNote = (document.getElementById('ta-sub-note')?.value || '').trim();
+    state.plantingDraft = { tree_type: nType, name: nName, note: nNote };
+    closeModal('modal-tree-action');
+    setPinModeUi(true);
+    showToast(`🌱 Bấm vị trí bất kỳ trên bản đồ để trồng "${nName}"!`);
+  });
+  document.getElementById('btn-ta-sub-save')?.addEventListener('click', async () => {
+    const tr = state.selectedTreeAction; if (!tr) return;
+    const nType = document.getElementById('ta-sub-type')?.value || 'COFFEE';
+    const nName = (document.getElementById('ta-sub-name')?.value || '').trim() || `Cây ${TREE_TYPE_LABELS[nType] || 'mới'}`;
+    const nNote = (document.getElementById('ta-sub-note')?.value || '').trim();
+    try {
+      if (state.taSubMode === 'REPLACE') {
+        const res = await apiCall('/api/trees/replace', 'POST', {
+          source_kind: tr.kind, key: tr.key, custom_id: tr.customId || null,
+          plot_id: tr.plotId || null, row_number: tr.rowNumber || null, slot_index: tr.slotIndex ?? null,
+          x: tr.x, z: tr.z, new_type: nType, new_name: nName, note: nNote,
+        });
+        closeModal('modal-tree-action');
+        showToast(res.message);
+        await loadBootstrapData();
+      } else {
+        const nx = Math.round((Number(tr.x) + 2.5) * 100) / 100;
+        const nz = Math.round((Number(tr.z) + 1.6) * 100) / 100;
+        const res = await apiCall('/api/custom-trees', 'POST', { tree_type: nType, name: nName, x: nx, z: nz, note: nNote });
+        closeModal('modal-tree-action');
+        showToast(`Đã trồng mới '${nName}' cạnh vị trí đang xem!`);
+        await loadBootstrapData();
+        state.farm3d?.focusPoint3D(nx, nz);
+      }
+    } catch (err) { showToast(err.message || 'Không lưu được thao tác cây!', true); }
+  });
+  document.getElementById('btn-ta-reset')?.addEventListener('click', async () => {
+    const tr = state.selectedTreeAction; if (!tr) return;
+    try {
+      await apiCall(`/api/tree-overrides/${encodeURIComponent(tr.key)}`, 'DELETE');
+      if (tr.kind === 'PEPPER') {
+        const pKey = `${tr.plotId}:${tr.rowNumber}:${tr.slotIndex ?? 0}`;
+        await apiCall(`/api/pepper-positions/${encodeURIComponent(pKey)}`, 'DELETE');
+      }
+      closeModal('modal-tree-action');
+      showToast('Đã đưa cây về trạng thái & vị trí ban đầu!');
+      await loadBootstrapData();
+    } catch (err) { showToast(err.message || 'Không đặt lại được cây!', true); }
+  });
+  document.getElementById('btn-ta-edit-custom')?.addEventListener('click', () => {
+    const tr = state.selectedTreeAction;
+    if (!tr?.rawTree) return;
+    closeModal('modal-tree-action');
+    openPinTreeModal(null, tr.rawTree);
+  });
+  document.getElementById('btn-ta-delete')?.addEventListener('click', async () => {
+    const tr = state.selectedTreeAction; if (!tr) return;
+    if (!confirm(`Bạn có chắc muốn xóa "${tr.name}" khỏi bản đồ?`)) return;
+    try {
+      if (tr.kind === 'CUSTOM' && tr.customId) {
+        const res = await apiCall(`/api/custom-trees/${encodeURIComponent(tr.customId)}`, 'DELETE');
+        showToast(res.message);
+      } else if (tr.kind === 'PEPPER') {
+        const res = await apiCall('/api/pepper-poles/delete', 'POST', { plot_id: tr.plotId, row_number: tr.rowNumber, slot_index: tr.slotIndex ?? 0 });
+        showToast(res.message);
+      } else {
+        const res = await apiCall('/api/tree-overrides', 'PUT', { key: tr.key, status: 'REMOVED', note: 'Đã xóa khỏi bản đồ' });
+        showToast(res.message);
+      }
+      closeModal('modal-tree-action');
+      await loadBootstrapData();
+    } catch (err) { showToast(err.message || 'Không xóa được cây!', true); }
+  });
+}
+
 function bindUiEvents() {
   bindSidebarCollapse();
-  document.getElementById('btn-pepper-move')?.addEventListener('click', () => {
-    const pp = state.selectedPepper;
-    if (!pp) return;
-    state.movingPepper = { ...pp };
-    closeModal('modal-pepper-pole');
-    setPinModeUi(true);
-    showToast(`↔️ Bấm vị trí mới trên bản đồ để di chuyển trụ tiêu Hàng ${pp.rowNumber}!`);
-  });
-  document.getElementById('btn-pepper-reset')?.addEventListener('click', async () => {
-    const pp = state.selectedPepper;
-    if (!pp) return;
-    try {
-      const key = `${pp.plotId}:${pp.rowNumber}:${pp.slotIndex ?? 0}`;
-      const res = await apiCall(`/api/pepper-positions/${encodeURIComponent(key)}`, 'DELETE');
-      closeModal('modal-pepper-pole');
-      showToast(res.message);
-      await loadBootstrapData();
-    } catch (err) {
-      showToast(err.message || 'Không đặt lại được vị trí trụ tiêu!', true);
-    }
-  });
-  document.getElementById('btn-pepper-delete')?.addEventListener('click', async () => {
-    const pp = state.selectedPepper;
-    if (!pp) return;
-    if (!confirm(`Bạn có chắc muốn xóa 1 trụ tiêu tại ${pp.plotName || pp.plotId} (Hàng ${pp.rowNumber})?`)) return;
-    try {
-      const res = await apiCall('/api/pepper-poles/delete', 'POST', {
-        plot_id: pp.plotId,
-        row_number: pp.rowNumber,
-        slot_index: pp.slotIndex ?? 0,
-      });
-      closeModal('modal-pepper-pole');
-      showToast(res.message);
-      await loadBootstrapData();
-    } catch (err) {
-      showToast(err.message || 'Không xóa được trụ tiêu!', true);
-    }
-  });
+  bindTreeActionHandlers();
   document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
   document.querySelectorAll('[data-cost-subtab]').forEach(b => b.addEventListener('click', () => switchCostSubTab(b.dataset.costSubtab)));
   document.querySelectorAll('[data-open-picker]').forEach(btn => btn.addEventListener('click', () => openDatePicker(btn.dataset.openPicker)));
@@ -4459,23 +4581,42 @@ document.addEventListener('DOMContentLoaded', async () => {
       onSelectPlot: (p) => renderPlotInspectorDrawer(p),
       onPinMapClick: async (pt) => {
         setPinModeUi(false);
-        if (state.movingPepper) {
-          const mp = state.movingPepper;
-          state.movingPepper = null;
+        if (state.plantingDraft) {
+          const pd = state.plantingDraft;
+          state.plantingDraft = null;
           try {
-            const res = await apiCall('/api/pepper-positions', 'PUT', {
-              plot_id: mp.plotId,
-              row_number: mp.rowNumber,
-              slot_index: mp.slotIndex ?? 0,
-              x: pt.x,
-              z: pt.z,
+            const res = await apiCall('/api/custom-trees', 'POST', {
+              tree_type: pd.tree_type, name: pd.name, x: pt.x, z: pt.z, note: pd.note,
             });
             showToast(res.message);
             await loadBootstrapData();
             state.farm3d?.focusPoint3D(pt.x, pt.z);
-          } catch (err) {
-            showToast(err.message || 'Không di chuyển được trụ tiêu!', true);
-          }
+          } catch (err) { showToast(err.message || 'Không trồng được cây mới!', true); }
+          return;
+        }
+        if (state.movingActionTree) {
+          const mt = state.movingActionTree;
+          state.movingActionTree = null;
+          try {
+            if (mt.kind === 'CUSTOM' && mt.customId) {
+              const res = await apiCall(`/api/custom-trees/${encodeURIComponent(mt.customId)}`, 'PUT', {
+                tree_type: mt.type, name: mt.name, x: pt.x, z: pt.z, note: mt.note || '',
+              });
+              showToast(res.message);
+            } else if (mt.kind === 'PEPPER') {
+              const res = await apiCall('/api/pepper-positions', 'PUT', {
+                plot_id: mt.plotId, row_number: mt.rowNumber, slot_index: mt.slotIndex ?? 0, x: pt.x, z: pt.z,
+              });
+              showToast(res.message);
+            } else {
+              const res = await apiCall('/api/tree-overrides', 'PUT', {
+                key: mt.key, status: mt.status || 'ALIVE', x: pt.x, z: pt.z, note: mt.note || '',
+              });
+              showToast(res.message);
+            }
+            await loadBootstrapData();
+            state.farm3d?.focusPoint3D(pt.x, pt.z);
+          } catch (err) { showToast(err.message || 'Không di chuyển được cây!', true); }
           return;
         }
         if (state.movingTree) {
@@ -4497,11 +4638,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       },
       onPinTreeClick: (tree) => {
         if (!tree) return;
-        openPinTreeModal(null, tree);
+        const ovInfo = (state.data?.tree_overrides || {})[`CT:${tree.id}`] || {};
+        openTreeActionModal({
+          kind: 'CUSTOM', key: `CT:${tree.id}`, customId: tree.id,
+          type: (tree.type || 'OTHER').toUpperCase(), name: tree.name,
+          x: tree.x, z: tree.z, note: ovInfo.note || tree.note || '',
+          status: ovInfo.status || 'ALIVE', isMoved: false, rawTree: tree,
+        });
       },
       onPepperClick: (pp) => {
         if (!pp) return;
-        openPepperPoleModal(pp);
+        openTreeActionModal(pp);
+      },
+      onTreeAction: (tree) => {
+        if (!tree) return;
+        openTreeActionModal(tree);
       },
       onWalkMeta: (txt) => {
         const el = document.getElementById('walk-5d-meta');

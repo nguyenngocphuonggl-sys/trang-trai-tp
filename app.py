@@ -77,7 +77,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
-APP_VERSION = "6.22.0"
+APP_VERSION = "6.23.0"
 logger = logging.getLogger("tp_farm")
 if not logger.handlers:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -604,7 +604,7 @@ async def pin_auth_middleware(request: Request, call_next):
     if is_https_request(request):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ của 127.0.0.1:8686
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") != "6.22.0":
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") != "6.23.0":
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -1392,6 +1392,15 @@ def build_raw_dump(conn: sqlite3.Connection) -> Dict[str, Any]:
                 pepper_pole_positions = raw_pp
         except Exception:
             pass
+    tree_overrides = {}
+    to_row = conn.execute("SELECT value FROM meta WHERE key = 'tree_overrides_json'").fetchone()
+    if to_row and to_row["value"]:
+        try:
+            raw_to = json.loads(to_row["value"])
+            if isinstance(raw_to, dict):
+                tree_overrides = raw_to
+        except Exception:
+            pass
     return {
         "map_version": MAP_VERSION,
         "farm_meta": FARM_META,
@@ -1406,6 +1415,7 @@ def build_raw_dump(conn: sqlite3.Connection) -> Dict[str, Any]:
         "special_trees": custom_trees_list,
         "custom_trees": custom_trees_list,
         "pepper_pole_positions": pepper_pole_positions,
+        "tree_overrides": tree_overrides,
         "categories": categories_list,
         "estimation_norms": get_estimation_norms(conn),
         "landmarks": LANDMARKS,
@@ -1913,6 +1923,7 @@ def api_bootstrap(
         ("SELECT * FROM material_issues WHERE deleted_at IS NULL ORDER BY issue_date DESC, id DESC", ()),
         ("SELECT * FROM asset_events WHERE deleted_at IS NULL ORDER BY event_date DESC, id DESC", ()),
         ("SELECT value FROM meta WHERE key = 'pepper_pole_positions'", ()),
+        ("SELECT value FROM meta WHERE key = 'tree_overrides_json'", ()),
     ]
 
     with get_db() as conn:
@@ -1973,6 +1984,14 @@ def api_bootstrap(
                 pepper_pole_positions = raw_pp
         except Exception as exc:
             logger.warning("Không đọc được pepper_pole_positions: %s", exc)
+    tree_overrides = {}
+    if len(results) > 20 and results[20] and results[20][0]["value"]:
+        try:
+            raw_to = json.loads(results[20][0]["value"])
+            if isinstance(raw_to, dict):
+                tree_overrides = raw_to
+        except Exception as exc:
+            logger.warning("Không đọc được tree_overrides_json: %s", exc)
 
     # Tính sổ kho Nhập – Xuất – Tồn bình quân gia quyền động theo ngày
     inv_ledger = compute_inventory_ledger(all_purchases, all_issues, strict_validate=False)
@@ -2301,6 +2320,7 @@ def api_bootstrap(
         "special_trees": custom_trees_list,
         "custom_trees": custom_trees_list,
         "pepper_pole_positions": pepper_pole_positions,
+        "tree_overrides": tree_overrides,
         "estimation_norms": estimation_norms,
         "landmarks": LANDMARKS,
         "filters": {"season": season, "month": month},
@@ -4039,6 +4059,148 @@ def api_delete_pepper_pole(payload: PepperPoleDelete, request: Request):
     log_audit_event(role or "ADMIN", "AI (chỉ đọc)" if ai_ro else ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "POST", "/api/pepper-poles/delete", 200, get_client_ip(request), f"Xóa 1 trụ tiêu tại {payload.plot_id} hàng {payload.row_number} ({old_cnt} -> {new_cnt})")
     request.state.audit_logged = True
     return {"status": "ok", "new_pepper_count": new_cnt, "message": f"Đã xóa 1 trụ tiêu tại hàng {payload.row_number} (còn {new_cnt} trụ)."}
+
+
+class TreeOverrideUpsert(BaseModel):
+    key: str
+    status: str = "ALIVE"  # ALIVE | DEAD | REMOVED
+    x: Optional[float] = None
+    z: Optional[float] = None
+    note: Optional[str] = None
+    replaced_type: Optional[str] = None
+    replaced_name: Optional[str] = None
+
+
+class TreeReplacePayload(BaseModel):
+    source_kind: str  # COFFEE | ARECA | PEPPER | CUSTOM
+    key: str
+    custom_id: Optional[str] = None
+    plot_id: Optional[str] = None
+    row_number: Optional[int] = None
+    slot_index: Optional[int] = None
+    x: float
+    z: float
+    new_type: str
+    new_name: str
+    note: str = ""
+
+
+def _load_tree_overrides(conn) -> Dict[str, Dict[str, Any]]:
+    r = conn.execute("SELECT value FROM meta WHERE key = 'tree_overrides_json'").fetchone()
+    if r and r["value"]:
+        try:
+            d = json.loads(r["value"])
+            if isinstance(d, dict):
+                return d
+        except Exception:
+            pass
+    return {}
+
+
+def _save_tree_overrides(conn, data: Dict[str, Dict[str, Any]]) -> None:
+    conn.execute(
+        "INSERT OR REPLACE INTO meta (key, value) VALUES ('tree_overrides_json', ?)",
+        (json.dumps(data, ensure_ascii=False),),
+    )
+
+
+@app.put("/api/tree-overrides")
+def api_upsert_tree_override(payload: TreeOverrideUpsert, request: Request):
+    clean_key = (payload.key or "").strip()
+    if not clean_key:
+        raise HTTPException(status_code=400, detail="Thiếu mã cây.")
+    st = (payload.status or "ALIVE").upper().strip()
+    if st not in ("ALIVE", "DEAD", "REMOVED"):
+        raise HTTPException(status_code=400, detail="Trạng thái cây không hợp lệ.")
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with get_db() as conn:
+        ov_map = _load_tree_overrides(conn)
+        cur = dict(ov_map.get(clean_key) or {})
+        cur["status"] = st
+        if payload.x is not None:
+            cur["x"] = round(float(payload.x), 2)
+        if payload.z is not None:
+            cur["z"] = round(float(payload.z), 2)
+        if payload.note is not None:
+            cur["note"] = payload.note.strip()
+        if payload.replaced_type is not None:
+            cur["replaced_type"] = payload.replaced_type.strip().upper()
+        if payload.replaced_name is not None:
+            cur["replaced_name"] = payload.replaced_name.strip()
+        cur["updated_at"] = now_str
+        ov_map[clean_key] = cur
+        _save_tree_overrides(conn, ov_map)
+    role, ai_ro = resolve_request_role(request)
+    log_audit_event(role or "ADMIN", "AI (chỉ đọc)" if ai_ro else ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "PUT", "/api/tree-overrides", 200, get_client_ip(request), f"Cập nhật cây {clean_key}: {st}")
+    request.state.audit_logged = True
+    msg_map = {"DEAD": "Đã đánh dấu cây chết trên bản đồ!", "REMOVED": "Đã xóa cây khỏi bản đồ!", "ALIVE": "Đã cập nhật cây trên bản đồ!"}
+    return {"status": "ok", "key": clean_key, "override": cur, "message": msg_map.get(st, "Đã cập nhật cây!")}
+
+
+@app.delete("/api/tree-overrides/{tree_key:path}")
+def api_reset_tree_override(tree_key: str, request: Request):
+    with get_db() as conn:
+        ov_map = _load_tree_overrides(conn)
+        if tree_key in ov_map:
+            ov_map.pop(tree_key, None)
+            _save_tree_overrides(conn, ov_map)
+    return {"status": "ok", "message": "Đã khôi phục cây về trạng thái & vị trí ban đầu."}
+
+
+@app.post("/api/trees/replace")
+def api_replace_tree(payload: TreeReplacePayload, request: Request):
+    clean_name = (payload.new_name or "").strip()
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="Vui lòng nhập tên cây thay thế.")
+    n_type = (payload.new_type or "OTHER").upper().strip()
+    nx = round(float(payload.x), 2)
+    nz = round(float(payload.z), 2)
+    note = (payload.note or "").strip()
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    kind = (payload.source_kind or "").upper().strip()
+
+    with get_db() as conn:
+        if kind == "CUSTOM" and payload.custom_id:
+            row = conn.execute("SELECT id FROM custom_trees WHERE id = ?", (payload.custom_id,)).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Không tìm thấy cây cần thay.")
+            conn.execute(
+                "UPDATE custom_trees SET tree_type = ?, name = ?, x = ?, z = ?, note = ? WHERE id = ?",
+                (n_type, clean_name, nx, nz, note or "Đã thay cây mới", payload.custom_id),
+            )
+            ov_map = _load_tree_overrides(conn)
+            ov_map.pop(f"CT:{payload.custom_id}", None)
+            _save_tree_overrides(conn, ov_map)
+            new_id = payload.custom_id
+        else:
+            # Ẩn cây cũ (Cà phê / Cau / Trụ tiêu) & tạo cây thay thế mới đúng tọa độ cũ
+            ov_map = _load_tree_overrides(conn)
+            ov_map[payload.key] = {
+                "status": "REMOVED",
+                "replaced_type": n_type,
+                "replaced_name": clean_name,
+                "note": note,
+                "updated_at": now_str,
+            }
+            _save_tree_overrides(conn, ov_map)
+            if kind == "PEPPER" and payload.plot_id and payload.row_number:
+                prow = conn.execute(
+                    "SELECT id, pepper_count FROM plot_rows WHERE plot_id = ? AND row_number = ? AND deleted_at IS NULL",
+                    (payload.plot_id, payload.row_number),
+                ).fetchone()
+                if prow and int(prow["pepper_count"] or 0) > 0:
+                    now_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:23]
+                    conn.execute("UPDATE plot_rows SET pepper_count = ?, updated_at = ? WHERE id = ?", (max(0, int(prow["pepper_count"]) - 1), now_ts, prow["id"]))
+                    recalc_plot_counts_from_rows(conn, payload.plot_id)
+            new_id = f"CT-{datetime.now().strftime('%Y%m%d%H%M%S%f')[:18]}"
+            conn.execute(
+                "INSERT INTO custom_trees (id, tree_type, name, x, z, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (new_id, n_type, clean_name, nx, nz, note or f"Trồng thay tại ({nx}, {nz})", now_str),
+            )
+    role, ai_ro = resolve_request_role(request)
+    log_audit_event(role or "ADMIN", "AI (chỉ đọc)" if ai_ro else ROLE_LABELS.get(role or "ADMIN", "ADMIN"), "POST", "/api/trees/replace", 200, get_client_ip(request), f"Thay cây {payload.key} -> {clean_name} ({n_type})")
+    request.state.audit_logged = True
+    return {"status": "ok", "id": new_id, "message": f"Đã thay bằng '{clean_name}' ngay tại vị trí cũ!"}
 
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
