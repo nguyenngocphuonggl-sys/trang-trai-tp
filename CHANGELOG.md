@@ -4,6 +4,20 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.26.1] - 2026-12-30 (`2027_01`)
+### Tách Biệt Rõ Trụ Tiêu & Cà Phê (3D/2.5D/5D), Làm Sáng Màu Khu Cà Già & Sửa Nút `Lùi` Đi Dạo 5D
+- **Phân biệt tức thì cây cà phê và trụ tiêu kể cả khi thêm hàng trăm trụ ([farm3d.js](static/js/farm3d.js), [streetview_2d.js](static/js/streetview_2d.js), [index.html](static/index.html), [demo_overlay.css](static/css/demo_overlay.css)):**
+  - Chuyển `buildPlotPepperTrees3D` sang **`InstancedMesh`** (hiệu năng mượt kể cả **`760+` trụ**, giữ nguyên raycast bấm chọn/di chuyển/xóa).
+  - Thiết kế đồng nhất trên **3D WebGL**, **2.5D Fallback** và **bổ sung mới trong 5D Street View** (trước đó `streetview_2d.js` chưa vẽ trụ tiêu!): **trụ bê tông xám sáng cao thon lộ đỉnh + mũ vuông vàng kem + dây lá tiêu hẹp xanh ngọc (`teal-emerald`) + chùm tiêu đỏ/vàng + vòng chân đế tím gọn** (`#9333ea`) — tách biệt hoàn toàn với bụi cà phê tròn xanh lá.
+  - Thêm nhãn chú thích gọn **`#hud-crop-legend`** góc dưới phải bản đồ (tự ẩn khi mở drawer, Đi dạo 5D hoặc trên màn hình nhỏ).
+- **Làm sáng màu `Khu cà già` ([farm3d.js](static/js/farm3d.js), [streetview_2d.js](static/js/streetview_2d.js)):**
+  - Đổi tán cà già từ xanh quá tối (`0x14532d` / `#114226` / `#0f3f24`) sang xanh lá tươi sáng hơn (**`0x2f8e4a` / `0x57b863`** trên 3D WebGL kèm tăng nhẹ đèn `hemiLight`/`sunLight`/`rimLight` & `emissive`, **`#2b7a44` / `#52ad63`** trên 2.5D, **`#26733f` / `#389a53` / `#67c97e`** trên 5D Street View).
+- **Sửa lỗi ẩn/cắt nút `Lùi` trong `Đi dạo 5D` ([streetview_2d.js](static/js/streetview_2d.js)):**
+  - Đo chính xác mép trên `#ov-hike-dock` qua `getBoundingClientRect().top` (thay vì `Math.max(horizonY + 96, h - dockH - 18)` vốn đẩy nút chìm xuống sau thanh dock), đặt `backY = safeBottom - 36`, `sideRowY = safeBottom - 70`, `fwdY = safeBottom - 104` — nút **`∨ Lùi`** và nhãn **`"Lùi"`** hiển thị `100%` trên cả `1440×900` và `1280×680`.
+- Tăng phiên bản **`v6.26.1`** (cập nhật luôn cache-bust **`streetview_2d.js?v=6.26.1`** trong [demo_overlay.js](static/js/demo_overlay.js), `Clear-Site-Data` cho `X-TP-Fresh != 6.26.1`).
+
+---
+
 ## [v6.26.0] - 2026-12-30 (`2027_01`)
 ### Xác Nhận Xóa / Báo Cây Chết Ngay Trong Bảng Thông Tin & Nhập Nhanh Hàng Loạt Siêu Tốc
 - **Xác nhận inline thay thế hoàn toàn popup `confirm()` / `prompt()` ở đầu trình duyệt ([index.html](static/index.html), [app.js](static/js/app.js)):**

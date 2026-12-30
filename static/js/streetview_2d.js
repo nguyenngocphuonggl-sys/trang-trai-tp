@@ -667,10 +667,10 @@ export class FarmStreetView {
           ctx.moveTo(bp.x + tkW * 1.1, bp.y); ctx.lineTo(bp.x, bp.y - stemH * 0.08);
           ctx.stroke();
 
-          // 3 tầng cành ngang xòe trái/phải rõ ràng (cao hơn gốc để nhìn rõ thân!)
-          const dCol = isOld ? '#0f3f24' : (isYoung ? '#166534' : '#14532d');
-          const mCol = isOld ? '#156639' : (isYoung ? '#22c55e' : '#16a34a');
-          const lCol = isOld ? '#34a853' : (isYoung ? '#86efac' : '#4ade80');
+          // 3 tầng cành ngang xòe trái/phải rõ ràng (tươi sáng, không bị tối ở khu cà già!)
+          const dCol = isOld ? '#26733f' : (isYoung ? '#258547' : '#1f7a3f');
+          const mCol = isOld ? '#389a53' : (isYoung ? '#3fcf6c' : '#2eaa56');
+          const lCol = isOld ? '#67c97e' : (isYoung ? '#86efac' : '#58d47d');
           const tiers = isYoung ? [[0.48, 0.72], [0.22, 0.56]] : [[0.58, 1.0], [0.34, 0.82], [0.12, 0.58]];
           tiers.forEach(([fracFromTop, sc]) => {
             const by = tp.y + stemH * fracFromTop;
@@ -692,6 +692,53 @@ export class FarmStreetView {
               ctx.beginPath(); ctx.arc(tp.x + bx * r, cy1 + by * r, br, 0, Math.PI * 2); ctx.fill();
             });
           }
+        });
+      });
+    });
+
+    // Trụ hồ tiêu trong Đi dạo 5D: trụ bê tông xám sáng + mũ vàng kem + dây lá tiêu hẹp xanh ngọc + chùm tiêu đỏ/vàng!
+    const treeOvSv = data.tree_overrides || f3d.rawFarmData?.tree_overrides || {};
+    plotsAll.forEach(plot => {
+      (f3d.plotPepperPoints?.get(plot.id) || []).forEach((pp, idx) => {
+        const ovP = treeOvSv[`PP:${pp.plotId}:${pp.rowNumber}:${pp.slotIndex ?? 0}`] || {};
+        if (ovP.status === 'REMOVED') return;
+        const isDead = ovP.status === 'DEAD';
+        const d = Math.hypot(pp.x - camX, pp.z - camZ);
+        if (d < 1.4 || (d > 78 && idx % 2 === 1)) return;
+        pushIfVisible(pp.x, pp.z, 0, (g) => {
+          const bp = g.p, tp = proj(pp.x, g.gy + 3.9, pp.z); if (!tp) return;
+          const postW = Math.max(2.4, 0.28 * bp.s);
+          const colW = Math.max(3.6, 0.52 * bp.s);
+          // Vòng chân tím gọn
+          ctx.strokeStyle = isDead ? '#dc2626' : '#9333ea'; ctx.lineWidth = Math.max(1.2, 0.1 * bp.s);
+          ctx.beginPath(); ctx.ellipse(bp.x, bp.y + 0.6, colW * 1.15, Math.max(1.5, colW * 0.3), 0, 0, Math.PI * 2); ctx.stroke();
+          // Trụ bê tông đứng (viền xám đậm + lõi sáng)
+          ctx.strokeStyle = '#64748b'; ctx.lineWidth = postW + 1.2; ctx.lineCap = 'butt';
+          ctx.beginPath(); ctx.moveTo(bp.x, bp.y); ctx.lineTo(tp.x, tp.y); ctx.stroke();
+          ctx.strokeStyle = '#e7e5e4'; ctx.lineWidth = postW;
+          ctx.beginPath(); ctx.moveTo(bp.x, bp.y); ctx.lineTo(tp.x, tp.y); ctx.stroke();
+          // Dây lá tiêu xanh ngọc quấn sát theo chiều dọc trụ
+          const stemH = bp.y - tp.y;
+          [0.32, 0.52, 0.72].forEach((f, lv) => {
+            const ly = tp.y + stemH * f;
+            const rx = colW * (0.95 - lv * 0.08);
+            const ry = Math.max(2.4, stemH * 0.12);
+            ctx.fillStyle = isDead ? '#7c5332' : (lv % 2 === 0 ? '#0f766e' : '#115e59');
+            ctx.beginPath(); ctx.ellipse(bp.x, ly, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = isDead ? '#a16207' : '#2dd4bf';
+            ctx.beginPath(); ctx.ellipse(bp.x - rx * 0.25, ly - ry * 0.25, rx * 0.45, ry * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+            if (!isDead && d < 46) {
+              ctx.fillStyle = lv === 1 ? '#facc15' : '#e11d48';
+              const br = Math.max(1.2, rx * 0.22);
+              ctx.beginPath(); ctx.arc(bp.x + rx * 0.75, ly + ry * 0.25, br, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.arc(bp.x - rx * 0.72, ly + ry * 0.35, br * 0.85, 0, Math.PI * 2); ctx.fill();
+            }
+          });
+          // Mũ trụ vuông vàng kem ở đỉnh trụ
+          const cw = Math.max(4.5, postW * 1.9);
+          ctx.fillStyle = '#fef08a'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = 1;
+          ctx.fillRect(tp.x - cw * 0.5, tp.y - cw * 0.45, cw, cw * 0.55);
+          ctx.strokeRect(tp.x - cw * 0.5, tp.y - cw * 0.45, cw, cw * 0.55);
         });
       });
     });
@@ -1103,24 +1150,33 @@ export class FarmStreetView {
       this.arrowHitboxes.push({ x: ax, y: ay, r: r * 1.25, action });
     };
 
+    // Đo chính xác mép trên của #ov-hike-dock để nút Lùi/Tiến KHÔNG BAO GIỜ bị cắt khuất!
     const dockEl = document.getElementById('ov-hike-dock');
-    const dockH = (dockEl && dockEl.offsetHeight > 40) ? dockEl.offsetHeight : 170;
-    const dockTop = Math.max(horizonY + 96, h - dockH - 18);
+    let dockTop = h - 188;
+    if (dockEl && dockEl.offsetHeight > 40) {
+      const dRect = dockEl.getBoundingClientRect();
+      const cRect = this.canvas.getBoundingClientRect();
+      if (dRect.top > cRect.top + 100) dockTop = dRect.top - cRect.top;
+    }
+    const safeBottom = Math.max(168, Math.min(h - 10, dockTop) - 10);
+    const backY = safeBottom - 36;
+    const sideRowY = Math.max(118, safeBottom - 70);
+    const fwdY = Math.max(82, safeBottom - 104);
     const roadNav = branchInfo?.roadNav || [];
 
     if (!rowMode && roadNav.length) {
       const slots = { FWD: null, LEFT: null, RIGHT: null, BACK: null };
       roadNav.forEach(opt => { if (!slots[opt.slot]) slots[opt.slot] = opt; });
-      if (slots.FWD) drawChevron(cx, dockTop - 92, 23, 'UP', slots.FWD.short, slots.FWD.action, slots.FWD.isTurn);
-      if (slots.BACK) drawChevron(cx, dockTop - 22, 17, 'DOWN', slots.BACK.short, slots.BACK.action, slots.BACK.isTurn);
-      if (slots.LEFT) drawChevron(Math.max(88, cx - 154), dockTop - 58, 21, 'LEFT', slots.LEFT.short, slots.LEFT.action, true);
-      if (slots.RIGHT) drawChevron(Math.min(w - 88, cx + 154), dockTop - 58, 21, 'RIGHT', slots.RIGHT.short, slots.RIGHT.action, true);
+      if (slots.FWD) drawChevron(cx, fwdY, 22, 'UP', slots.FWD.short, slots.FWD.action, slots.FWD.isTurn);
+      if (slots.BACK) drawChevron(cx, backY, 17, 'DOWN', slots.BACK.short, slots.BACK.action, slots.BACK.isTurn);
+      if (slots.LEFT) drawChevron(Math.max(88, cx - 154), sideRowY, 20, 'LEFT', slots.LEFT.short, slots.LEFT.action, true);
+      if (slots.RIGHT) drawChevron(Math.min(w - 88, cx + 154), sideRowY, 20, 'RIGHT', slots.RIGHT.short, slots.RIGHT.action, true);
     } else {
-      drawChevron(cx, dockTop - 90, 23, 'UP', 'Tiến (bấm)', 1, false);
-      drawChevron(cx, dockTop - 22, 17, 'DOWN', 'Lùi', -1, false);
+      drawChevron(cx, fwdY, 22, 'UP', 'Tiến (bấm)', 1, false);
+      drawChevron(cx, backY, 17, 'DOWN', 'Lùi', -1, false);
     }
 
-    const sideY = Math.min(dockTop - 108, h * 0.52);
+    const sideY = Math.max(96, Math.min(safeBottom - 108, h * 0.52));
     const drawSideTurn = (sx, sy, isLeft) => {
       ctx.save();
       ctx.fillStyle = 'rgba(15, 26, 20, 0.72)'; ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)'; ctx.lineWidth = 1.6;

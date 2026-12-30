@@ -455,6 +455,66 @@ body.ov-hike-active .hud-compass {
   transition: background 0.35s ease;
 }
 
+/* Chú thích nhỏ góc dưới phải: phân biệt nhanh Cà phê (già/trung/nhỏ) & Trụ tiêu */
+.hud-crop-legend {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.5px solid #cbd5e1;
+  color: #0f172a;
+  font-size: 11.5px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+  pointer-events: none;
+}
+html[data-theme="dark"] .hud-crop-legend {
+  background: rgba(15, 26, 20, 0.88);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #f1f5f9;
+}
+body.ov-hike-active .hud-crop-legend,
+.stage-3d-wrapper:has(.plot-inspector-drawer.open) .hud-crop-legend {
+  display: none !important;
+}
+.hud-crop-legend .hcl-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.hud-crop-legend .hcl-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  border: 1px solid rgba(15, 23, 42, 0.25);
+}
+.hud-crop-legend .hcl-pillar {
+  width: 7px;
+  height: 13px;
+  border-radius: 2px;
+  display: inline-block;
+  background: linear-gradient(180deg, #fef08a 0 22%, #e7e5e4 22% 35%, #0f766e 35% 84%, #9333ea 84% 100%);
+  border: 1px solid #475569;
+}
+.hud-crop-legend .hcl-sep {
+  width: 1px;
+  height: 12px;
+  background: #94a3b8;
+  opacity: 0.6;
+}
+@media (max-width: 900px) {
+  .hud-crop-legend { display: none !important; }
+}
+
 @media (max-width: 900px) {
   body.ov-hike-active .hud-compass { display: none !important; }
   #ov-hike-telemetry { top: 92px; left: 8px; max-width: calc(100% - 148px); font-size: 11px; padding: 4px 10px; }
