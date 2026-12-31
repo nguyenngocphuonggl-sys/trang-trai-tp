@@ -1876,23 +1876,57 @@ export class Farm3DEngine {
         nut.position.set(0.24, st.trunkH - 0.35, 0.14);
         g.add(nut);
       } else if (tType === 'PEPPER') {
+        // Đồng nhất 100% với trụ tiêu trong buildPlotPepperTrees3D:
+        // trụ gỗ nâu sáng mảnh + đầu bo tròn + dây xoắn nâu + 3 cụm lá xanh tươi + gié đỏ/vàng + vòng chân tím!
+        const poleRing = new THREE.Mesh(
+          new THREE.RingGeometry(0.42, 0.62, 16),
+          new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.88, side: THREE.DoubleSide })
+        );
+        poleRing.rotation.x = -Math.PI / 2;
+        poleRing.position.y = 0.16;
         const pillar = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.26, 0.32, st.trunkH + 0.6, 7),
-          new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9 })
+          new THREE.CylinderGeometry(0.12, 0.17, 3.7, 7),
+          new THREE.MeshStandardMaterial({ color: 0xd4a373, emissive: 0x452d17, emissiveIntensity: 0.22, roughness: 0.78 })
         );
-        pillar.position.y = (st.trunkH + 0.6) * 0.5;
-        const vine = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.76, 1.02, st.trunkH - 0.2, 8),
-          new THREE.MeshStandardMaterial({ color: st.crown, roughness: 0.7 })
-        );
-        vine.position.y = st.trunkH * 0.5 + 0.25;
+        pillar.position.y = 1.85;
         const cap = new THREE.Mesh(
-          new THREE.SphereGeometry(0.78, 8, 6),
-          new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.68 })
+          new THREE.CylinderGeometry(0.135, 0.125, 0.14, 7),
+          new THREE.MeshStandardMaterial({ color: 0xe6ccb2, emissive: 0x3b2a19, emissiveIntensity: 0.16, roughness: 0.74 })
         );
-        cap.position.y = st.trunkH + 0.15;
-        cap.scale.set(1, 0.7, 1);
-        g.add(pillar, vine, cap);
+        cap.position.y = 3.74;
+        g.add(poleRing, pillar, cap);
+        const vineStemMat = new THREE.MeshStandardMaterial({ color: 0xb07d4b, roughness: 0.8 });
+        for (let w = 0; w < 2; w++) {
+          const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.034, 5, 10), vineStemMat);
+          wrap.position.y = 1.2 + w * 1.15;
+          wrap.rotation.set(Math.PI * 0.36, w * 1.4, 0.28);
+          g.add(wrap);
+        }
+        const leafCols = [0x46b963, 0x5fd075, 0x36a352];
+        for (let lv = 0; lv < 3; lv++) {
+          const ang = lv * 2.1;
+          const tuft = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.30, 0),
+            new THREE.MeshStandardMaterial({ color: leafCols[lv], emissive: 0x0a2e16, emissiveIntensity: 0.16, roughness: 0.68 })
+          );
+          tuft.position.set(Math.cos(ang) * 0.24, 1.15 + lv * 0.86, Math.sin(ang) * 0.24);
+          tuft.rotation.set(0.2, ang, 0.25);
+          tuft.scale.set(1.08, 0.70, 0.90);
+          g.add(tuft);
+        }
+        const redSpMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, emissive: 0x881337, emissiveIntensity: 0.25, roughness: 0.42 });
+        const goldSpMat = new THREE.MeshStandardMaterial({ color: 0xebb305, emissive: 0x713f12, emissiveIntensity: 0.2, roughness: 0.45 });
+        for (let b = 0; b < 2; b++) {
+          const angR = b * Math.PI;
+          const spR = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.05, 0.35, 5), redSpMat);
+          spR.position.set(Math.cos(angR) * 0.36, 1.38 + b * 1.05, Math.sin(angR) * 0.36);
+          spR.rotation.set(0.18 * Math.sin(angR), 0, -0.18 * Math.cos(angR));
+          const angG = b * Math.PI + 1.45;
+          const spG = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.30, 5), goldSpMat);
+          spG.position.set(Math.cos(angG) * 0.34, 1.78 + b * 0.85, Math.sin(angG) * 0.34);
+          spG.rotation.set(0.15 * Math.sin(angG), 0, -0.15 * Math.cos(angG));
+          g.add(spR, spG);
+        }
       } else if (tType === 'DURIAN') {
         // Sầu riêng: thân cao chắc + cành ngang + tán lá nhiều tầng bầu tròn tự nhiên (không giống cây thông!)
         const trunk = new THREE.Mesh(
@@ -1944,8 +1978,8 @@ export class Farm3DEngine {
         g.add(puff);
       }
 
-      // Vẽ QUẢ nổi bật BÊN NGOÀI & TRÊN VÒM tán cây để nhìn rõ ngay cả từ góc TOP & ISOMETRIC 3D!
-      if (st.fruitCount > 0) {
+      // Vẽ QUẢ nổi bật BÊN NGOÀI & TRÊN VÒM tán cây để nhìn rõ ngay cả từ góc TOP & ISOMETRIC 3D! (trừ PEPPER đã có gié tiêu riêng)
+      if (st.fruitCount > 0 && tType !== 'PEPPER') {
         const outerCount = tType === 'ORANGE' ? 7 : 6;
         const rimR = tType === 'DURIAN' ? st.r * 1.18 : (tType === 'MANGO' ? st.r * 1.16 : st.r * 1.05);
         const topY = tType === 'DURIAN' ? st.trunkH * 1.05 : (st.trunkH + st.r * 0.92);
@@ -2005,6 +2039,45 @@ export class Farm3DEngine {
     });
   }
 
+  createWaterTexture() {
+    const cv = document.createElement('canvas');
+    cv.width = 256; cv.height = 256;
+    const c = cv.getContext('2d');
+    const g = c.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, '#075985');
+    g.addColorStop(0.35, '#0284c7');
+    g.addColorStop(0.72, '#0ea5e9');
+    g.addColorStop(1, '#0c6b94');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 256, 256);
+    // Vệt ánh sáng lấp lánh dưới mặt nước
+    for (let i = 0; i < 42; i++) {
+      const rx = (i * 73) % 256;
+      const ry = (i * 41) % 256;
+      const rw = 24 + (i % 4) * 14;
+      const rh = 3 + (i % 3) * 2;
+      c.fillStyle = i % 3 === 0 ? 'rgba(186,230,253,0.28)' : 'rgba(56,189,248,0.18)';
+      c.beginPath(); c.ellipse(rx, ry, rw, rh, 0, 0, Math.PI * 2); c.fill();
+    }
+    // Các dải sóng gợn ngang dịu tự nhiên
+    c.strokeStyle = 'rgba(224,242,254,0.38)';
+    c.lineWidth = 2;
+    for (let y = 18; y < 256; y += 34) {
+      c.beginPath();
+      for (let x = 0; x <= 256; x += 16) {
+        const wy = y + Math.sin((x / 256) * Math.PI * 4 + y * 0.1) * 4.5;
+        if (x === 0) c.moveTo(x, wy);
+        else c.lineTo(x, wy);
+      }
+      c.stroke();
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    return tex;
+  }
+
   buildPond3D(pondCfg) {
     if (!pondCfg) return;
     const c = pondCfg.center;
@@ -2013,27 +2086,54 @@ export class Farm3DEngine {
     group.position.set(c.x, baseY, c.z);
     group.rotation.y = pondCfg.rot_y || 0;
 
-    // Bờ kè đất / bê tông vững chắc phía sườn dốc thấp
+    // Bờ kè bê tông/đá bậc thềm vững chắc ăn sâu xuống dốc đồi
     const bank = new THREE.Mesh(
-      new THREE.BoxGeometry(pondCfg.size.width + 2.8, 2.8, pondCfg.size.depth + 2.8),
-      new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 })
+      new THREE.BoxGeometry(pondCfg.size.width + 3.0, 3.6, pondCfg.size.depth + 3.0),
+      new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.88 })
     );
-    bank.position.y = -0.35;
+    bank.position.y = -0.68;
     group.add(bank);
 
+    // Gờ đá mép ao ẩm sẫm tạo chiều sâu tự nhiên
+    const innerRim = new THREE.Mesh(
+      new THREE.BoxGeometry(pondCfg.size.width + 0.9, 0.35, pondCfg.size.depth + 0.9),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72 })
+    );
+    innerRim.position.y = 0.96;
+    group.add(innerRim);
+
+    const waterTex = this.createWaterTexture();
     const water = new THREE.Mesh(
       new THREE.PlaneGeometry(pondCfg.size.width, pondCfg.size.depth),
       new THREE.MeshStandardMaterial({
-        color: 0x0284c7,
-        emissive: 0x082f49,
-        roughness: 0.16,
-        metalness: 0.4,
+        map: waterTex,
+        color: 0xffffff,
+        emissive: 0x0c4a6e,
+        emissiveIntensity: 0.25,
+        roughness: 0.14,
+        metalness: 0.32,
       })
     );
     water.rotation.x = -Math.PI / 2;
-    water.position.y = 1.12;
+    water.position.y = 1.16;
     group.add(water);
-    this.waterMeshes.push({ mesh: water, baseY: 1.12 });
+
+    // 3 vòng gợn sóng đồng tâm lan rộng liên tục trên mặt ao
+    const ripples = [];
+    const rCount = 3;
+    for (let i = 0; i < rCount; i++) {
+      const rp = new THREE.Mesh(
+        new THREE.RingGeometry(0.65, 0.88, 28),
+        new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
+      );
+      rp.rotation.x = -Math.PI / 2;
+      const rx = (i - 1) * (pondCfg.size.width * 0.24);
+      const rz = ((i % 2 === 0 ? -1 : 1) * pondCfg.size.depth * 0.16);
+      rp.position.set(rx, 1.22, rz);
+      group.add(rp);
+      ripples.push({ mesh: rp, phase: i / rCount, maxScale: Math.min(pondCfg.size.width, pondCfg.size.depth) * 0.32 });
+    }
+    this.waterMeshes.push({ mesh: water, baseY: 1.16, tex: waterTex, ripples });
 
     this.farmRoot.add(group);
   }
@@ -2188,8 +2288,13 @@ export class Farm3DEngine {
       const heartGeo = new THREE.SphereGeometry(0.14, 6, 5);
       for (let r = 0; r < 4; r++) {
         const rz = cz - vb.size.depth * 0.34 + r * (vb.size.depth * 0.225);
-        const ridge = new THREE.Mesh(new THREE.BoxGeometry(vb.size.width * 0.94, 0.16, 0.92), ridgeMat);
-        ridge.position.set(cx, this.getTerrainHeight(cx, rz) + 0.26, rz);
+        // Rãnh đất vồng bám sát hoàn toàn độ dốc sườn đồi (không còn tấm đất phẳng lơ lửng!)
+        const rxA = cx - vb.size.width * 0.47, rxB = cx + vb.size.width * 0.47;
+        const rPoly = [[rxA, rz - 0.46], [rxB, rz - 0.46], [rxB, rz + 0.46], [rxA, rz + 0.46]];
+        const ridge = new THREE.Mesh(
+          buildSlopedPolygonGeometry(rPoly, (px, pz) => this.getTerrainHeight(px, pz), 1.8, 0.31),
+          ridgeMat
+        );
         vg.add(ridge);
         for (let cl = 0; cl < 10; cl++) {
           const lx = cx - vb.size.width * 0.44 + cl * (vb.size.width * 0.098);
@@ -2222,16 +2327,21 @@ export class Farm3DEngine {
       const hw = hs.size.depth; // 17.0 (chiều dài dọc Bắc->Nam trong local X)
       const hd = hs.size.width; // 14.2 (chiều ngang Đông->Tây trong local Z)
       const hg = new THREE.Group();
-      hg.position.set(hs.center.x, gy + 0.45, hs.center.z);
+      hg.position.set(hs.center.x, gy, hs.center.z);
       hg.rotation.y = -Math.PI / 2; // xoay dọc 90°: local +Z -> West (mặt đường), local +X -> South!
 
-      // Bệ đá nền nhà ăn sâu xuống dốc đồi để không bị hở gầm
-      const skirt = new THREE.Mesh(
-        new THREE.BoxGeometry(hw + 0.6, 3.6, hd + 0.6),
-        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.94 })
-      );
-      skirt.position.set(0, -1.75, 0);
+      // Bệ đá nền nhà + bệ hiên & góc rửa ăn sâu xuống dốc đồi để KHÔNG BAO GIỜ hở gầm!
+      const foundationMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.94 });
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(hw + 0.6, 5.2, hd + 0.6), foundationMat);
+      skirt.position.set(0, -2.55, 0);
       hg.add(skirt);
+
+      // Nền hiên gạch hồng đào phía trước & góc rửa nước lát gạch xanh bên phải + móng đặc xuống đất
+      const porchSkirt = new THREE.Mesh(new THREE.BoxGeometry(hw - 2.9, 5.0, 3.85), foundationMat);
+      porchSkirt.position.set(-1.5, -2.48, hd * 0.5 + 1.9);
+      const washSkirt = new THREE.Mesh(new THREE.BoxGeometry(3.1, 5.0, 3.85), foundationMat);
+      washSkirt.position.set(hw * 0.5 - 1.5, -2.48, hd * 0.5 + 1.9);
+      hg.add(porchSkirt, washSkirt);
 
       // Nền hiên gạch hồng đào phía trước & góc rửa nước lát gạch xanh bên phải
       const porch = new THREE.Mesh(new THREE.BoxGeometry(hw - 3.0, 0.22, 3.8), new THREE.MeshStandardMaterial({ color: 0xf6c9ad, roughness: 0.78 }));
@@ -2340,8 +2450,12 @@ export class Farm3DEngine {
       const centerGeo = new THREE.SphereGeometry(0.095, 6, 5);
       for (let r = 0; r < 4; r++) {
         const rz = cz - fb.size.depth * 0.33 + r * (fb.size.depth * 0.22);
-        const ridge = new THREE.Mesh(new THREE.BoxGeometry(fb.size.width * 0.94, 0.15, 0.85), ridgeMat);
-        ridge.position.set(cx, this.getTerrainHeight(cx, rz) + 0.26, rz);
+        const rxA = cx - fb.size.width * 0.47, rxB = cx + fb.size.width * 0.47;
+        const rPoly = [[rxA, rz - 0.42], [rxB, rz - 0.42], [rxB, rz + 0.42], [rxA, rz + 0.42]];
+        const ridge = new THREE.Mesh(
+          buildSlopedPolygonGeometry(rPoly, (px, pz) => this.getTerrainHeight(px, pz), 1.8, 0.31),
+          ridgeMat
+        );
         fg.add(ridge);
         for (let cl = 0; cl < 9; cl++) {
           const fx = cx - fb.size.width * 0.42 + cl * (fb.size.width * 0.105);
@@ -3883,16 +3997,27 @@ export class Farm3DEngine {
       wg.addColorStop(0, '#0369a1'); wg.addColorStop(0.5, '#0284c7'); wg.addColorStop(1, '#38bdf8');
       ctx.beginPath(); corners.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y))); ctx.closePath();
       ctx.fillStyle = wg; ctx.fill(); ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 1.5; ctx.stroke();
-      // Sóng nước gợn nhẹ
-      ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.2;
-      for (let r = 0; r < 3; r++) {
-        const f = 0.25 + r * 0.25;
-        const shift = Math.sin(elapsed * 2.2 + r * 1.4) * 2.2;
+      // Sóng nước gợn nhẹ + vòng gợn đồng tâm lan rộng (2.5D Fallback)
+      ctx.strokeStyle = 'rgba(255,255,255,0.48)'; ctx.lineWidth = 1.25;
+      for (let r = 0; r < 4; r++) {
+        const f = 0.2 + r * 0.2;
+        const shift = Math.sin(elapsed * 2.1 + r * 1.4) * 3.0;
         const sx = corners[0].x + (corners[3].x - corners[0].x) * f + 6 + shift;
         const sy = corners[0].y + (corners[3].y - corners[0].y) * f;
         const ex = corners[1].x + (corners[2].x - corners[1].x) * f - 6 + shift;
         const ey = corners[1].y + (corners[2].y - corners[1].y) * f;
         ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+      }
+      const midX = (corners[0].x + corners[2].x) * 0.5;
+      const midY = (corners[0].y + corners[2].y) * 0.5;
+      const pondRad = Math.max(8, Math.hypot(corners[1].x - corners[0].x, corners[1].y - corners[0].y) * 0.18);
+      for (let rp = 0; rp < 2; rp++) {
+        const cyc = (elapsed * 0.45 + rp * 0.5) % 1;
+        ctx.strokeStyle = `rgba(224,242,254,${((1 - cyc) * 0.55).toFixed(2)})`;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.ellipse(midX + (rp === 0 ? -pondRad * 0.55 : pondRad * 0.55), midY, pondRad * (0.28 + cyc * 0.85), pondRad * (0.14 + cyc * 0.42), 0, 0, Math.PI * 2);
+        ctx.stroke();
       }
     };
     drawPond(infra.pond_1);
@@ -4421,7 +4546,19 @@ export class Farm3DEngine {
       });
 
       this.waterMeshes.forEach((w, idx) => {
-        w.mesh.position.y = w.baseY + Math.sin(elapsed * 2.0 + idx) * 0.03;
+        w.mesh.position.y = w.baseY + Math.sin(elapsed * 1.9 + idx) * 0.03;
+        if (w.tex) {
+          w.tex.offset.x = (elapsed * 0.035 + idx * 0.2) % 1;
+          w.tex.offset.y = Math.sin(elapsed * 0.55 + idx) * 0.06;
+        }
+        if (w.ripples?.length) {
+          w.ripples.forEach((r) => {
+            const cyc = (elapsed * 0.36 + r.phase + idx * 0.27) % 1;
+            const sc = 0.3 + cyc * r.maxScale;
+            r.mesh.scale.set(sc, sc, 1);
+            r.mesh.material.opacity = (1 - cyc) * 0.52;
+          });
+        }
       });
 
       // Cập nhật 10 chú gà di chuyển tự nhiên trong chuồng gà (WebGL 3D)

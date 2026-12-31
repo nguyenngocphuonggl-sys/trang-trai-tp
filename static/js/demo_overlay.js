@@ -7,7 +7,7 @@
 // =========================================================================
 
 import * as THREE from 'three';
-import { FarmStreetView } from './streetview_2d.js?v=6.27.1';
+import { FarmStreetView } from './streetview_2d.js?v=6.27.2';
 
 const UNIT_PRICES = {
   PIPE_MAIN: { PVC: 22000, HDPE: 28000, PE: 16000 },
@@ -1613,49 +1613,68 @@ function rebuildIrrigation() {
       }
     }
   }
+  const samplePipePoints = (rawPts, lift) => {
+    const out = [];
+    for (let i = 0; i < rawPts.length; i++) {
+      const a = rawPts[i];
+      if (i === 0) { out.push(new THREE.Vector3(a[0], hAt(a[0], a[1]) + lift, a[1])); continue; }
+      const p = rawPts[i - 1];
+      const segLen = Math.hypot(a[0] - p[0], a[1] - p[1]);
+      const steps = Math.max(1, Math.ceil(segLen / 4.0));
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        const sx = p[0] + (a[0] - p[0]) * t;
+        const sz = p[1] + (a[1] - p[1]) * t;
+        out.push(new THREE.Vector3(sx, hAt(sx, sz) + lift, sz));
+      }
+    }
+    return out;
+  };
   st.visPipes.forEach(pp => {
     if (pp.pts.length < 2) return;
     const isSel = ov.selected?.type === 'PIPE' && ov.selected?.id === pp.id;
-    const lift = pp.kind === 'MAIN' ? 1.15 : 0.92;
-    const pts = pp.pts.map(([x, z]) => new THREE.Vector3(x, hAt(x, z) + lift, z));
-    // Đường ống mảnh gọn, sắc nét (không to cồng kềnh che mặt vườn!)
-    const r = pp.kind === 'MAIN' ? Math.max(0.16, Math.min(0.24, (pp.dia || 49) / 245)) : Math.max(0.08, Math.min(0.12, (pp.dia || 16) / 180));
+    // Nâng cao hơn & lấy mẫu dày 4m theo dốc đồi -> ống chính KHÔNG BAO GIỜ bị đất nuốt mất!
+    const lift = pp.kind === 'MAIN' ? 1.95 : 1.48;
+    const pts = samplePipePoints(pp.pts, lift);
+    const r = pp.kind === 'MAIN' ? Math.max(0.30, Math.min(0.38, (pp.dia || 49) / 140)) : Math.max(0.13, Math.min(0.17, (pp.dia || 16) / 118));
+    // Dùng cam đậm (selected) / xanh dương hoàng gia (MAIN) / xanh cyan (BRANCH) — KHÔNG trùng vàng đồng mức!
+    const pCol = isSel ? 0xea580c : (pp.kind === 'MAIN' ? 0x1d4ed8 : 0x0ea5e9);
     const m = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(8, pts.length * 6), r, 6, false),
-      new THREE.MeshBasicMaterial({ color: isSel ? 0xfbbf24 : (pp.kind === 'MAIN' ? 0x0369a1 : 0x38bdf8) })
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(12, pts.length * 3), r, 7, false),
+      new THREE.MeshBasicMaterial({ color: pCol })
     );
-    m.renderOrder = 12;
+    m.renderOrder = pp.kind === 'MAIN' ? 16 : 12;
     m.userData = { irrType: 'PIPE', irrId: pp.id };
     ov.irrGroup3D.add(m);
-    // Luôn hiện 2 đầu kéo (Xanh lá = đầu, Cam = cuối) khi mở Di chuyển / Sửa; thêm chấm vàng giữa khi đang chọn ống
+    // Luôn hiện 2 đầu kéo (Xanh lá = đầu, Cam = cuối) khi mở Di chuyển / Sửa; thêm chấm tím/cam giữa khi đang chọn ống
     if (ov.irrOpen && ov.tool === 'SELECT') {
       pp.pts.forEach(([x, z], idx) => {
         const isStart = idx === 0;
         const isEnd = idx === pp.pts.length - 1;
         if (!isSel && !isStart && !isEnd) return;
-        const ndR = isSel ? (isStart || isEnd ? 0.85 : 0.65) : 0.56;
-        const ndCol = isStart ? 0x16a34a : (isEnd ? 0xf97316 : 0xfef08a);
+        const ndR = isSel ? (isStart || isEnd ? 0.95 : 0.72) : 0.65;
+        const ndCol = isStart ? 0x16a34a : (isEnd ? 0xea580c : 0xf472b6);
         const nd = new THREE.Mesh(new THREE.SphereGeometry(ndR, 10, 10), new THREE.MeshBasicMaterial({ color: ndCol }));
-        nd.position.set(x, hAt(x, z) + 1.45, z);
+        nd.position.set(x, hAt(x, z) + lift + 0.5, z);
         nd.renderOrder = 26;
         nd.userData = { irrType: 'PIPE_NODE', irrId: pp.id, nodeIdx: idx };
         ov.irrGroup3D.add(nd);
       });
     }
   });
-  // Xem trước đường ống đang chấm dở (màu vàng nổi bật) trước khi bấm Hoàn tất
+  // Xem trước đường ống đang chấm dở (màu cam rực để không trùng đường đồng mức vàng)
   if (ov.draftPipe && ov.draftPipe.pts.length) {
     ov.draftPipe.pts.forEach(([x, z]) => {
-      const nd = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-      nd.position.set(x, hAt(x, z) + 1.45, z);
+      const nd = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 10), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+      nd.position.set(x, hAt(x, z) + 2.0, z);
       nd.renderOrder = 22;
       ov.irrGroup3D.add(nd);
     });
     if (ov.draftPipe.pts.length >= 2) {
-      const dPts = ov.draftPipe.pts.map(([x, z]) => new THREE.Vector3(x, hAt(x, z) + 1.35, z));
+      const dPts = samplePipePoints(ov.draftPipe.pts, 1.9);
       const dm = new THREE.Mesh(
-        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(dPts), Math.max(8, dPts.length * 5), 0.14, 6, false),
-        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(dPts), Math.max(8, dPts.length * 3), 0.22, 6, false),
+        new THREE.MeshBasicMaterial({ color: 0xf97316 })
       );
       dm.renderOrder = 21;
       ov.irrGroup3D.add(dm);
@@ -1808,8 +1827,8 @@ function attachEngineHooks() {
       const isSel = ov.selected?.type === 'PIPE' && ov.selected?.id === pp.id;
       ctx.beginPath();
       pp.pts.forEach(([x, z], i) => { const p = pr(x, z); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
-      ctx.strokeStyle = isSel ? '#f59e0b' : (pp.kind === 'MAIN' ? '#0369a1' : '#38bdf8');
-      ctx.lineWidth = pp.kind === 'MAIN' ? 2.8 : 1.4; ctx.stroke();
+      ctx.strokeStyle = isSel ? '#ea580c' : (pp.kind === 'MAIN' ? '#1d4ed8' : '#0ea5e9');
+      ctx.lineWidth = pp.kind === 'MAIN' ? 4.0 : 2.0; ctx.stroke();
       if (ov.irrOpen && ov.tool === 'SELECT') {
         pp.pts.forEach(([x, z], idx) => {
           const isStart = idx === 0, isEnd = idx === pp.pts.length - 1;

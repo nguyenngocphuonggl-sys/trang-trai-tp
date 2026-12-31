@@ -4,6 +4,23 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.27.2] - 2026-12-31 (`2027_01`)
+### Đồng Nhất Trụ Tiêu Ghim Thêm, Ống Chính Bám Dốc Nổi Bật, Ao Nước Gợn Sóng Động & Bám Đất Móng Nhà / Vườn Rau
+- **Đồng nhất trụ tiêu ghim thêm (`SPECIAL_TREES`) với trụ tiêu theo hàng ([farm3d.js](static/js/farm3d.js)):**
+  - Thay khối trụ xanh + chùm quả đỏ nổi cũ trong `buildSpecialTrees3D()` bằng đúng mẫu **trụ gỗ màu mật ong mảnh (`0xd4a373`, `3.7 m`) + đầu bo tròn + dây xoắn nâu + 3 cụm lá xanh tươi + gié đỏ/vàng rủ + vòng chân tím (`0xa855f7`)**, bỏ vòng vẽ quả tròn chung cho `tType === 'PEPPER'`.
+- **Khắc phục mất đoạn ống chính & trùng màu đường đồng mức ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Bổ sung `samplePipePoints()` lấy mẫu cao độ địa hình dày **`4 m`** dọc mỗi đoạn ống với độ cao nổi **`MAIN: 1.95 m`**, **`BRANCH: 1.48 m`** → ống bám khít sườn đồi, **không còn chìm xuống đất**.
+  - Tăng kích thước & tách màu hoàn toàn khỏi đường đồng mức vàng: **`MAIN` xanh dương hoàng gia (`0x1d4ed8`, `0.30–0.38 m` / `4 px`)**, **`BRANCH` xanh lam (`0x0ea5e9`, `0.13–0.17 m` / `2 px`)**, **ống đang chọn & bản nháp cam rực (`0xea580c` / `0xf97316`)**.
+- **Nâng cấp mặt ao nước sinh động có gợn sóng ([farm3d.js](static/js/farm3d.js)):**
+  - **3D WebGL:** Thêm `createWaterTexture()` (texture gradient xanh lam-ngọc + vệt lấp lánh + sóng gợn), viền đá ướt sẫm màu trong lòng ao, **UV scroll liên tục** và **3 vòng gợn sóng đồng tâm lan rộng** trên từng ao trong `animate()`.
+  - **2.5D Fallback:** Bổ sung 4 dải sóng lấp lánh và vòng gợn đồng tâm chuyển động.
+- **Khắc phục vườn rau, vườn hoa & ngôi nhà bị nâng khỏi mặt đất ([farm3d.js](static/js/farm3d.js)):**
+  - Thay các khối `BoxGeometry` rãnh đất phẳng nằm ngang (bị hở đầu dốc) bằng **`buildSlopedPolygonGeometry`** bám sát độ dốc từng mét của đồi cho cả **luống rau** và **luống hoa**.
+  - Hạ độ cao gốc nhà `gy + 0.45 → gy`, tăng chiều sâu bệ móng đá chính (`5.2 m`) và bổ sung **`porchSkirt` / `washSkirt`** (`5.0 m`) ngay dưới hiên gạch hồng đào & góc rửa gạch xanh — **0% hở gầm**.
+- Tăng phiên bản **`v6.27.2`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.27.2`, cache-bust `?v=6.27.2`).
+
+---
+
 ## [v6.27.1] - 2026-12-31 (`2027_01`)
 ### Bỏ 760 Vòng Tròn Xanh Đánh Dấu Quanh Gốc Tiêu & Tách Ống Nhánh Tránh Cắt Qua Mái `Nhà ở / Kho / Chuồng gà`
 - **Gỡ bỏ các hình tròn xanh dương dày đặc quanh gốc tiêu ([demo_overlay.js](static/js/demo_overlay.js)):**
