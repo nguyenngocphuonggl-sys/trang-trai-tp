@@ -4,6 +4,20 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.27.6] - 2026-12-31 (`2027_01`)
+### Dựng Thẳng Bụi Rau Xanh, Viền Gỗ Luống Rau/Hoa Liền Khít & Triệt Tiêu Mảng Xanh Đâm Thủng Đất Cạnh Nhà Kho / Cây Ổi
+- **Cây rau dựng thẳng đứng tươi tự nhiên ([farm3d.js](static/js/farm3d.js)):**
+  - Nguyên nhân cũ: lá rau (`blade`) dạng dẹt bị nghiêng bẹp `24°` + `swayingGarden3D` lắc toàn bộ cụm `amp: 0.13` (~`10°`) làm cả luống trông như bị đổ nghiêng.
+  - Đã tạo hình lại **4 hàng × 10 bụi cải xanh** đứng thẳng trên thân gốc (`stem`), **6 lá ngoài cúp mở hướng lên (`33°`)** bằng pivot chuẩn Y→X (`pv.rotation.y`, `blade.rotation.x = 0.58`), **4 lá non bên trong dựng đứng hơn (`0.28`)** ôm nõn vàng chanh, và hạ gió lắc nhẹ tự nhiên (`amp: 0.038` rau, `0.068` hoa).
+- **Khung viền gỗ liền mạch bám dốc cho `Vườn rau` & `Vườn hoa` ([farm3d.js](static/js/farm3d.js)):**
+  - Thêm hàm `buildSlopedRectCurbGeometry()` thay thế các thanh `BoxGeometry` rời bị ngược dấu `rotation.z` gây khuyết bậc thang ở mép trái luống rau.
+- **Triệt tiêu mảng lục giác xanh đậm đâm thủng nền đất giữa `Nhà kho` & `Cây ổi` ([farm3d.js](static/js/farm3d.js)):**
+  - Nguyên nhân: `terrainMesh` thô (`56×56`, ô `6.78 m`, `-0.15 m`) tạo gờ lồi tại vòng san nền `warehouse` (`d = 9..16.5 m`) trồi cao `+0.35 m` xuyên thủng nền `LOT-CF-NHO (+0.28)` và vòng chân trụ tiêu (`+0.44`).
+  - Nâng độ mịn lưới đồi `segs: 56 → 112` (ô `3.39 m`), hạ offset `terrainMesh` từ `-0.15 → -0.36 m` và làm mượt biên san `warehouse` (`6.5..16.0 m`) → **0 điểm đâm thủng** trên toàn bộ vùng `[-25..15] × [8..50]`.
+- Tăng phiên bản **`v6.27.6`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.27.6`, cache-bust `?v=6.27.6`).
+
+---
+
 ## [v6.27.5] - 2026-12-31 (`2027_01`)
 ### Đàn Chó Bám Đất Mềm Mại, Nền/Góc Hiên Nhà Phẳng Vững, Xóa Sạch Bền Vững & Tự Nối Nhánh 3 `SUB-` Tiết Kiệm `116 m` Ống
 - **Sửa lỗi đàn chó chui xuống đất & bo tròn tự nhiên ([farm3d.js](static/js/farm3d.js), [streetview_2d.js](static/js/streetview_2d.js)):**
