@@ -7,7 +7,7 @@
 // =========================================================================
 
 import * as THREE from 'three';
-import { FarmStreetView } from './streetview_2d.js?v=6.27.2';
+import { FarmStreetView } from './streetview_2d.js?v=6.27.3';
 
 const UNIT_PRICES = {
   PIPE_MAIN: { PVC: 22000, HDPE: 28000, PE: 16000 },
@@ -989,10 +989,24 @@ function injectToolbarAndPanels() {
           }
         });
         const headerCoord = getSharedHeaderCoord(tPid, plot, pts);
+        const yard = getData()?.infrastructure_3d?.yard;
         const newHeadPts = [];
+        const southSubNodes = [];
+        let anchorFullX = null;
+        // Tìm hàng đầy đủ gần sát phía Đông khu nhà làm nguồn nhánh 3 (tiết kiệm ống, không chạy qua chỗ trống!)
+        rowClusters.forEach(cl => {
+          cl.trees.sort((a, b) => (isH ? (a.x - b.x) : (a.z - b.z)));
+          const segs = splitRowSegmentsAroundYard(cl.trees, isH, tPid, yard);
+          const rAvg = Math.round(cl.avg * 10) / 10;
+          if (!isH && tPid === 'LOT-CF-NHO' && segs.length === 1 && cl.trees.length >= 4 && yard?.center) {
+            const eastEdge = yard.center.x + yard.size.width * 0.5;
+            if (rAvg >= eastEdge - 0.5 && (anchorFullX === null || rAvg < anchorFullX)) {
+              anchorFullX = rAvg;
+            }
+          }
+        });
         rowClusters.forEach((cl, ci) => {
           rowsDone++;
-          cl.trees.sort((a, b) => (isH ? (a.x - b.x) : (a.z - b.z)));
           // Đặt béc giãn đều theo bước `step` (KHÔNG đặt chồng lên từng trụ tiêu!)
           const rowPlaced = [];
           cl.trees.forEach((tr, ti) => {
@@ -1012,15 +1026,19 @@ function injectToolbarAndPanels() {
           if (addBranch) {
             const rAvg = Math.round(cl.avg * 10) / 10;
             const headPt = isH ? [headerCoord, rAvg] : [rAvg, headerCoord];
-            newHeadPts.push(headPt);
-            const segs = splitRowSegmentsAroundYard(cl.trees, isH, tPid, getData()?.infrastructure_3d?.yard);
+            const segs = splitRowSegmentsAroundYard(cl.trees, isH, tPid, yard);
+            // Không kéo ống phụ chạy không có cây từ ống chính nếu cây đầu tiên cách quá xa (> 10m)!
+            const firstSeg0 = segs[0]?.[0];
+            const distFromHead = firstSeg0 ? Math.hypot(firstSeg0.x - headPt[0], firstSeg0.z - headPt[1]) : 0;
+            const attachToMain = distFromHead <= 14 || segs.length === 1;
+            if (attachToMain) newHeadPts.push(headPt);
             segs.forEach((seg, si) => {
               const first = seg[0], last = seg[seg.length - 1];
-              const rawPts = si === 0
+              const rawPts = (si === 0 && attachToMain)
                 ? (isH
                   ? [headPt, [last.x, rAvg], [first.x, rAvg]]
                   : (tPid === 'LOT-CF-TRUNG' ? [headPt, [rAvg, last.z], [rAvg, first.z]] : [headPt, [rAvg, first.z], [rAvg, last.z]]))
-                : [[rAvg, first.z], [rAvg, last.z]];
+                : (isH ? [[first.x, rAvg], [last.x, rAvg]] : [[rAvg, first.z], [rAvg, last.z]]);
               const cleanPts = [];
               rawPts.forEach(pt => {
                 const rp = [Math.round(pt[0] * 10) / 10, Math.round(pt[1] * 10) / 10];
@@ -1037,9 +1055,25 @@ function injectToolbarAndPanels() {
                 });
                 branches++;
               }
+              if (si > 0 && !isH && seg.length >= 1) {
+                southSubNodes.push([rAvg, Math.round(first.z * 10) / 10]);
+              }
             });
           }
         });
+        // Tạo 1 nhánh 3 (SUB) ngắn nối các đoạn phía Nam nhà vào nhánh phụ 1 liền kề bên Đông khu nhà (tiết kiệm ống!)
+        if (addBranch && southSubNodes.length && anchorFullX !== null) {
+          southSubNodes.sort((a, b) => a[0] - b[0]);
+          const subZ = Math.round(Math.min(...southSubNodes.map(n => n[1])) * 10) / 10;
+          const subPts = [...southSubNodes.map(n => [n[0], subZ]), [anchorFullX, subZ]];
+          ov.plan.pipes.push({
+            id: `SUB-${pid}-${nowTag}`, kind: 'BRANCH', subBranch: true, mat: 'PE', dia: 20,
+            plotId: tPid, targetZone: pid,
+            sourceLabel: `Nhánh 3 ${zoneCodes[pid]} (tách từ nhánh phụ)`,
+            pts: subPts,
+          });
+          branches++;
+        }
         // Gộp thẳng vào 1 ống chính chung duy nhất của khu đất (KHÔNG sinh thêm ống chính mới!)
         if (addBranch && newHeadPts.length) mergeIntoSharedMainHeader(tPid, isH, newHeadPts, nowTag);
       });
@@ -1101,10 +1135,21 @@ function injectToolbarAndPanels() {
         headerCoord = Math.round((minZ - 2.0) * 10) / 10;
       }
 
-      // 3) Trên TỪNG hàng độc lập: đặt béc theo bước `step` (mỗi hàng >= 1 béc) & vẽ ống nhánh nối THẲNG vào ống gom!
+      // 3) Trên TỪNG hàng độc lập: đặt béc theo bước `step` & nối nhánh 3 (SUB) ngắn ở phía Nam khu nhà thay vì chạy đoạn trống!
+      const yardCf = getData()?.infrastructure_3d?.yard;
+      const cfSouthSubNodes = [];
+      let cfAnchorFullX = null;
+      rowClusters.forEach(cl => {
+        cl.trees.sort((a, b) => (isH ? (a.x - b.x) : (a.z - b.z)));
+        const segs = splitRowSegmentsAroundYard(cl.trees, isH, tPid, yardCf);
+        const rAvg = Math.round(cl.avg * 10) / 10;
+        if (!isH && tPid === 'LOT-CF-NHO' && segs.length === 1 && cl.trees.length >= 4 && yardCf?.center) {
+          const eastEdge = yardCf.center.x + yardCf.size.width * 0.5;
+          if (rAvg >= eastEdge - 0.5 && (cfAnchorFullX === null || rAvg < cfAnchorFullX)) cfAnchorFullX = rAvg;
+        }
+      });
       rowClusters.forEach(cl => {
         totalRows++;
-        cl.trees.sort((a, b) => (isH ? (a.x - b.x) : (a.z - b.z)));
         const rowPlaced = [];
         cl.trees.forEach((tr, ti) => {
           if (ti === 0 || Math.hypot(tr.x - rowPlaced[rowPlaced.length - 1].x, tr.z - rowPlaced[rowPlaced.length - 1].z) >= step) {
@@ -1124,14 +1169,16 @@ function injectToolbarAndPanels() {
         if (addBranch) {
           const rAvg = Math.round(cl.avg * 10) / 10;
           const headPt = isH ? [headerCoord, rAvg] : [rAvg, headerCoord];
-          headerPts.push(headPt);
-          // Tách ống nhánh tránh cắt xuyên mái Nhà ở / Kho / Chuồng gà ở CF-NHO
-          const segs = splitRowSegmentsAroundYard(cl.trees, isH, tPid, getData()?.infrastructure_3d?.yard);
+          const segs = splitRowSegmentsAroundYard(cl.trees, isH, tPid, yardCf);
+          const firstSeg0 = segs[0]?.[0];
+          const distFromHead = firstSeg0 ? Math.hypot(firstSeg0.x - headPt[0], firstSeg0.z - headPt[1]) : 0;
+          const attachToMain = distFromHead <= 14 || segs.length === 1;
+          if (attachToMain) headerPts.push(headPt);
           segs.forEach((seg, si) => {
             const first = seg[0], last = seg[seg.length - 1];
             let branchPts;
-            if (si > 0) {
-              branchPts = [[rAvg, first.z], [rAvg, last.z]];
+            if (si > 0 || !attachToMain) {
+              branchPts = isH ? [[first.x, rAvg], [last.x, rAvg]] : [[rAvg, first.z], [rAvg, last.z]];
             } else if (isH) {
               branchPts = [headPt, [last.x, rAvg], [first.x, rAvg]];
             } else if (tPid === 'LOT-CF-TRUNG') {
@@ -1153,9 +1200,23 @@ function injectToolbarAndPanels() {
                 pts: cleanPts,
               });
             }
+            if (si > 0 && !isH && seg.length >= 1) {
+              cfSouthSubNodes.push([rAvg, Math.round(first.z * 10) / 10]);
+            }
           });
         }
       });
+      if (addBranch && cfSouthSubNodes.length && cfAnchorFullX !== null) {
+        cfSouthSubNodes.sort((a, b) => a[0] - b[0]);
+        const subZ = Math.round(Math.min(...cfSouthSubNodes.map(n => n[1])) * 10) / 10;
+        ov.plan.pipes.push({
+          id: `SUB-${zoneCodes[tPid] || tPid}-${nowTag}`, kind: 'BRANCH', subBranch: true, mat: 'PE', dia: 20,
+          plotId: tPid, targetZone: tPid,
+          sourceLabel: `Nhánh 3 ${zoneCodes[tPid] || tPid} (tách từ nhánh phụ)`,
+          pts: [...cfSouthSubNodes.map(n => [n[0], subZ]), [cfAnchorFullX, subZ]],
+        });
+        totalBranches++;
+      }
 
       // 4) Gộp thẳng vào 1 ống chính chung (MAIN header manifold) duy nhất của khu đất!
       if (addBranch && headerPts.length >= 2) {
@@ -1637,8 +1698,8 @@ function rebuildIrrigation() {
     const lift = pp.kind === 'MAIN' ? 1.95 : 1.48;
     const pts = samplePipePoints(pp.pts, lift);
     const r = pp.kind === 'MAIN' ? Math.max(0.30, Math.min(0.38, (pp.dia || 49) / 140)) : Math.max(0.13, Math.min(0.17, (pp.dia || 16) / 118));
-    // Dùng cam đậm (selected) / xanh dương hoàng gia (MAIN) / xanh cyan (BRANCH) — KHÔNG trùng vàng đồng mức!
-    const pCol = isSel ? 0xea580c : (pp.kind === 'MAIN' ? 0x1d4ed8 : 0x0ea5e9);
+    // Dùng cam đỏ rực (selected) / vàng đậm tươi (MAIN) / xanh ngọc (nhánh 3 SUB) / xanh lam (BRANCH) — KHÔNG trùng nâu đồng mức!
+    const pCol = isSel ? 0xef4444 : (pp.kind === 'MAIN' ? 0xf59e0b : (pp.subBranch ? 0x06b6d4 : 0x0ea5e9));
     const m = new THREE.Mesh(
       new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(12, pts.length * 3), r, 7, false),
       new THREE.MeshBasicMaterial({ color: pCol })
@@ -1827,7 +1888,7 @@ function attachEngineHooks() {
       const isSel = ov.selected?.type === 'PIPE' && ov.selected?.id === pp.id;
       ctx.beginPath();
       pp.pts.forEach(([x, z], i) => { const p = pr(x, z); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
-      ctx.strokeStyle = isSel ? '#ea580c' : (pp.kind === 'MAIN' ? '#1d4ed8' : '#0ea5e9');
+      ctx.strokeStyle = isSel ? '#dc2626' : (pp.kind === 'MAIN' ? '#f59e0b' : (pp.subBranch ? '#06b6d4' : '#0ea5e9'));
       ctx.lineWidth = pp.kind === 'MAIN' ? 4.0 : 2.0; ctx.stroke();
       if (ov.irrOpen && ov.tool === 'SELECT') {
         pp.pts.forEach(([x, z], idx) => {

@@ -4,6 +4,24 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.27.3] - 2026-12-31 (`2027_01`)
+### Ống Chính Vàng Đậm, Đồng Mức Nâu Nhạt, Bỏ Vòng Gốc Cây Ghim, Sửa Ao 1 Xám, Chống Cắt Góc Nhà/Rau & Nhánh 3 Tiết Kiệm Ống
+- **Ống chính vàng đậm tươi & đường đồng mức nâu nhạt ([farm3d.js](static/js/farm3d.js), [demo_overlay.js](static/js/demo_overlay.js)):**
+  - `MAIN` pipe → **vàng đậm tươi (`0xf59e0b` / `#f59e0b`)**, đang chọn → **đỏ cam (`0xef4444` / `#dc2626`)**, nhánh 3 `SUB` → **xanh ngọc (`0x06b6d4`)**, nhánh phụ `BRANCH` → **xanh lam (`0x0ea5e9`)**.
+  - Đường đồng mức (3D & 2.5D) → **nâu nhạt dịu (`0xb08968` / `rgba(176,137,104,0.55)`)**.
+- **Bỏ các vòng tròn dưới gốc cây mới ghim ([farm3d.js](static/js/farm3d.js)):**
+  - Gỡ bỏ `pinRing` vàng và `poleRing` tím trên các cây trong `buildSpecialTrees3D()` (`Cây ổi`, `Cây cam`, `Trụ tiêu` mới ghim...) — chỉ giữ vòng đỏ khi cây chết.
+- **Sửa lỗi `Ao 1` bị biến thành màu xám ([farm3d.js](static/js/farm3d.js)):**
+  - Nguyên nhân: `innerRim` (`0x334155`, đỉnh `1.135 m`) cao bằng đáy dao động mặt nước (`1.13 m`) nên trồi lên che kín `Ao 1`.
+  - Đã hạ `bank.position.y = -1.05` & `innerRim.position.y = 0.62` (đỉnh `0.76 m`), nâng `water.position.y = 1.24` (`renderOrder = 3`, `polygonOffset: true`) và vòng gợn `y = 1.30` (`renderOrder = 4`) → cả `Ao 1` và `Ao 2` luôn **xanh biển tươi kèm sóng & gợn đồng tâm chuyển động**.
+- **Chống mất góc & lơ lửng tại `Nhà ở`, `luống rau`, `luống hoa` ([farm3d.js](static/js/farm3d.js)):**
+  - Nâng `lawn` (`infra.yard`) từ `+0.14 → +0.42` (cao hơn mặt lô `LOT-CF-NHO +0.28`), nâng nền vườn rau/hoa `+0.48`, rãnh đất vồng `+0.56`, cây `+0.56`, chia mỗi cạnh thanh gỗ viền thành **4 đoạn nghiêng bám sát độ dốc đồi**, và đặt sàn nhà khớp `gy + 0.38` cùng bệ móng sâu.
+- **Nhánh 3 (`SUB-`) tiết kiệm ống, không chạy đoạn trống không có cây ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Áp dụng cho cả `Tiêu` và `Cà phê`: các đoạn nhánh phía Nam sân nhà (`H2..H5 (Nam)`) không kéo ngược đoạn trống qua nhà, mà nối qua **1 nhánh 3 ngắn (`SUB-`, `Ø20`, `22 m`)** tách thẳng từ nhánh phụ liền kề phía Đông khu nhà (`H6`).
+- Tăng phiên bản **`v6.27.3`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.27.3`, cache-bust `?v=6.27.3`).
+
+---
+
 ## [v6.27.2] - 2026-12-31 (`2027_01`)
 ### Đồng Nhất Trụ Tiêu Ghim Thêm, Ống Chính Bám Dốc Nổi Bật, Ao Nước Gợn Sóng Động & Bám Đất Móng Nhà / Vườn Rau
 - **Đồng nhất trụ tiêu ghim thêm (`SPECIAL_TREES`) với trụ tiêu theo hàng ([farm3d.js](static/js/farm3d.js)):**

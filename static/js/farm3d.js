@@ -1184,9 +1184,9 @@ export class Farm3DEngine {
     const rxBase = 106.0 / Math.sqrt(1.15);
     const rzBase = 128.0 / Math.sqrt(0.96);
     const lineMat = new THREE.LineBasicMaterial({
-      color: 0xfde68a,
+      color: 0xb08968,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.50,
     });
 
     // Vẽ đường đồng mức hình vòng cung đồng tâm quanh đỉnh đồi (-2, -48)
@@ -1834,7 +1834,7 @@ export class Farm3DEngine {
       const g = new THREE.Group();
       g.position.set(sp.x, gy, sp.z);
 
-      // Vòng ghim nổi bật dưới gốc đối với cây người dùng tự ghim thêm hoặc vòng đỏ nếu cây chết
+      // Chỉ hiện vòng đỏ khi cây chết; bỏ hẳn vòng tròn vàng dưới gốc cây mới ghim (trụ tiêu, cây ổi, cam...)
       if (isDeadSp) {
         const dRing = new THREE.Mesh(
           new THREE.RingGeometry(Math.max(1.8, st.r * 0.9), Math.max(2.4, st.r * 1.25), 24),
@@ -1843,14 +1843,6 @@ export class Farm3DEngine {
         dRing.rotation.x = -Math.PI / 2;
         dRing.position.y = 0.28;
         g.add(dRing);
-      } else if (isCustom) {
-        const pinRing = new THREE.Mesh(
-          new THREE.RingGeometry(1.45, 2.05, 24),
-          new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
-        );
-        pinRing.rotation.x = -Math.PI / 2;
-        pinRing.position.y = 0.25;
-        g.add(pinRing);
       }
 
       if (tType === 'ARECA') {
@@ -1876,14 +1868,7 @@ export class Farm3DEngine {
         nut.position.set(0.24, st.trunkH - 0.35, 0.14);
         g.add(nut);
       } else if (tType === 'PEPPER') {
-        // Đồng nhất 100% với trụ tiêu trong buildPlotPepperTrees3D:
-        // trụ gỗ nâu sáng mảnh + đầu bo tròn + dây xoắn nâu + 3 cụm lá xanh tươi + gié đỏ/vàng + vòng chân tím!
-        const poleRing = new THREE.Mesh(
-          new THREE.RingGeometry(0.42, 0.62, 16),
-          new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.88, side: THREE.DoubleSide })
-        );
-        poleRing.rotation.x = -Math.PI / 2;
-        poleRing.position.y = 0.16;
+        // Đồng nhất với trụ tiêu trong buildPlotPepperTrees3D (bỏ vòng tròn dư ở gốc cây mới ghim!)
         const pillar = new THREE.Mesh(
           new THREE.CylinderGeometry(0.12, 0.17, 3.7, 7),
           new THREE.MeshStandardMaterial({ color: 0xd4a373, emissive: 0x452d17, emissiveIntensity: 0.22, roughness: 0.78 })
@@ -1894,7 +1879,7 @@ export class Farm3DEngine {
           new THREE.MeshStandardMaterial({ color: 0xe6ccb2, emissive: 0x3b2a19, emissiveIntensity: 0.16, roughness: 0.74 })
         );
         cap.position.y = 3.74;
-        g.add(poleRing, pillar, cap);
+        g.add(pillar, cap);
         const vineStemMat = new THREE.MeshStandardMaterial({ color: 0xb07d4b, roughness: 0.8 });
         for (let w = 0; w < 2; w++) {
           const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.034, 5, 10), vineStemMat);
@@ -2086,20 +2071,20 @@ export class Farm3DEngine {
     group.position.set(c.x, baseY, c.z);
     group.rotation.y = pondCfg.rot_y || 0;
 
-    // Bờ kè bê tông/đá bậc thềm vững chắc ăn sâu xuống dốc đồi
+    // Bờ kè bê tông/đá bậc thềm vững chắc ăn sâu xuống dốc đồi (thấp hơn hẳn mặt nước để KHÔNG che nước!)
     const bank = new THREE.Mesh(
-      new THREE.BoxGeometry(pondCfg.size.width + 3.0, 3.6, pondCfg.size.depth + 3.0),
+      new THREE.BoxGeometry(pondCfg.size.width + 3.0, 3.2, pondCfg.size.depth + 3.0),
       new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.88 })
     );
-    bank.position.y = -0.68;
+    bank.position.y = -1.05;
     group.add(bank);
 
-    // Gờ đá mép ao ẩm sẫm tạo chiều sâu tự nhiên
+    // Gờ đá mép ao ẩm sẫm (đỉnh 0.76m < mặt nước 1.24m -> không bao giờ trồi lên biến ao thành màu xám!)
     const innerRim = new THREE.Mesh(
-      new THREE.BoxGeometry(pondCfg.size.width + 0.9, 0.35, pondCfg.size.depth + 0.9),
+      new THREE.BoxGeometry(pondCfg.size.width + 0.9, 0.28, pondCfg.size.depth + 0.9),
       new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72 })
     );
-    innerRim.position.y = 0.96;
+    innerRim.position.y = 0.62;
     group.add(innerRim);
 
     const waterTex = this.createWaterTexture();
@@ -2108,14 +2093,17 @@ export class Farm3DEngine {
       new THREE.MeshStandardMaterial({
         map: waterTex,
         color: 0xffffff,
-        emissive: 0x0c4a6e,
-        emissiveIntensity: 0.25,
-        roughness: 0.14,
-        metalness: 0.32,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.34,
+        roughness: 0.16,
+        metalness: 0.28,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
       })
     );
     water.rotation.x = -Math.PI / 2;
-    water.position.y = 1.16;
+    water.position.y = 1.24;
+    water.renderOrder = 3;
     group.add(water);
 
     // 3 vòng gợn sóng đồng tâm lan rộng liên tục trên mặt ao
@@ -2124,16 +2112,17 @@ export class Farm3DEngine {
     for (let i = 0; i < rCount; i++) {
       const rp = new THREE.Mesh(
         new THREE.RingGeometry(0.65, 0.88, 28),
-        new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false })
       );
       rp.rotation.x = -Math.PI / 2;
       const rx = (i - 1) * (pondCfg.size.width * 0.24);
       const rz = ((i % 2 === 0 ? -1 : 1) * pondCfg.size.depth * 0.16);
-      rp.position.set(rx, 1.22, rz);
+      rp.position.set(rx, 1.30, rz);
+      rp.renderOrder = 4;
       group.add(rp);
       ripples.push({ mesh: rp, phase: i / rCount, maxScale: Math.min(pondCfg.size.width, pondCfg.size.depth) * 0.32 });
     }
-    this.waterMeshes.push({ mesh: water, baseY: 1.16, tex: waterTex, ripples });
+    this.waterMeshes.push({ mesh: water, baseY: 1.24, tex: waterTex, ripples });
 
     this.farmRoot.add(group);
   }
@@ -2152,20 +2141,20 @@ export class Farm3DEngine {
       g.add(rim, fill); this.farmRoot.add(g);
     }
 
-    // Sân cỏ xanh khuôn viên nhà ở bám sát độ dốc đồi (loại bỏ tường xanh đen lơ lửng che nhà!)
+    // Sân cỏ xanh khuôn viên nhà ở cao hơn lớp đa giác LOT-CF-NHO (0.28) để KHÔNG bị đất đồi cắt mất góc!
     if (infra.yard) {
       const y = infra.yard;
       const hx = y.size.width * 0.5, hz = y.size.depth * 0.5;
       const cx = y.center.x, cz = y.center.z;
       const yardPoly = [[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]];
-      const lawnGeo = buildSlopedPolygonGeometry(yardPoly, (px, pz) => this.getTerrainHeight(px, pz), 3.0, 0.14);
+      const lawnGeo = buildSlopedPolygonGeometry(yardPoly, (px, pz) => this.getTerrainHeight(px, pz), 2.0, 0.42);
       const lawn = new THREE.Mesh(
         lawnGeo,
         new THREE.MeshStandardMaterial({ color: 0x6ab04c, roughness: 0.92, side: THREE.DoubleSide })
       );
       const curbPts = [
         [cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz], [cx - hx, cz - hz],
-      ].map(([px, pz]) => new THREE.Vector3(px, this.getTerrainHeight(px, pz) + 0.18, pz));
+      ].map(([px, pz]) => new THREE.Vector3(px, this.getTerrainHeight(px, pz) + 0.46, pz));
       const curbLine = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(curbPts),
         new THREE.LineBasicMaterial({ color: 0x3f6212, linewidth: 2 })
@@ -2261,22 +2250,30 @@ export class Farm3DEngine {
       const hx = vb.size.width * 0.5, hz = vb.size.depth * 0.5;
       const bedPoly = [[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]];
       const vg = new THREE.Group();
+      // Đặt nền vườn rau ở +0.48 (cao hơn mặt sân cỏ +0.42 & nền lô đất +0.28) để KHÔNG BAO GIỜ mất góc!
       const soilMesh = new THREE.Mesh(
-        buildSlopedPolygonGeometry(bedPoly, (px, pz) => this.getTerrainHeight(px, pz), 2.5, 0.22),
+        buildSlopedPolygonGeometry(bedPoly, (px, pz) => this.getTerrainHeight(px, pz), 1.8, 0.48),
         new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.96, side: THREE.DoubleSide })
       );
       vg.add(soilMesh);
-      const ridgeMat = new THREE.MeshStandardMaterial({ color: 0x85552d, roughness: 0.95 });
-      const rimMat = new THREE.MeshStandardMaterial({ color: 0x9a6b3f, roughness: 0.88 });
+      const ridgeMat = new THREE.MeshStandardMaterial({ color: 0x85552d, roughness: 0.95, side: THREE.DoubleSide });
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0x9a6b3f, roughness: 0.88, side: THREE.DoubleSide });
       const borderPts = [[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]];
       for (let e = 0; e < 4; e++) {
         const [ax, az] = borderPts[e], [bx, bz] = borderPts[(e + 1) % 4];
-        const len = Math.hypot(bx - ax, bz - az);
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.22, 0.16), rimMat);
-        const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
-        rail.position.set(mx, this.getTerrainHeight(mx, mz) + 0.25, mz);
-        rail.rotation.y = -Math.atan2(bz - az, bx - ax);
-        vg.add(rail);
+        const segs = 4;
+        for (let s = 0; s < segs; s++) {
+          const x1 = ax + (bx - ax) * (s / segs), z1 = az + (bz - az) * (s / segs);
+          const x2 = ax + (bx - ax) * ((s + 1) / segs), z2 = az + (bz - az) * ((s + 1) / segs);
+          const len = Math.hypot(x2 - x1, z2 - z1) + 0.08;
+          const mx = (x1 + x2) * 0.5, mz = (z1 + z2) * 0.5;
+          const y1 = this.getTerrainHeight(x1, z1), y2 = this.getTerrainHeight(x2, z2);
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.24, 0.16), rimMat);
+          rail.position.set(mx, (y1 + y2) * 0.5 + 0.50, mz);
+          rail.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+          rail.rotation.z = Math.atan2(y2 - y1, len);
+          vg.add(rail);
+        }
       }
       const leafMats = [
         new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x052e16, emissiveIntensity: 0.14, roughness: 0.72 }),
@@ -2288,11 +2285,10 @@ export class Farm3DEngine {
       const heartGeo = new THREE.SphereGeometry(0.14, 6, 5);
       for (let r = 0; r < 4; r++) {
         const rz = cz - vb.size.depth * 0.34 + r * (vb.size.depth * 0.225);
-        // Rãnh đất vồng bám sát hoàn toàn độ dốc sườn đồi (không còn tấm đất phẳng lơ lửng!)
         const rxA = cx - vb.size.width * 0.47, rxB = cx + vb.size.width * 0.47;
         const rPoly = [[rxA, rz - 0.46], [rxB, rz - 0.46], [rxB, rz + 0.46], [rxA, rz + 0.46]];
         const ridge = new THREE.Mesh(
-          buildSlopedPolygonGeometry(rPoly, (px, pz) => this.getTerrainHeight(px, pz), 1.8, 0.31),
+          buildSlopedPolygonGeometry(rPoly, (px, pz) => this.getTerrainHeight(px, pz), 1.6, 0.56),
           ridgeMat
         );
         vg.add(ridge);
@@ -2300,7 +2296,7 @@ export class Farm3DEngine {
           const lx = cx - vb.size.width * 0.44 + cl * (vb.size.width * 0.098);
           const lz = rz + ((cl % 2 === 0 ? -1 : 1) * 0.04);
           const plant = new THREE.Group();
-          plant.position.set(lx, this.getTerrainHeight(lx, lz) + 0.33, lz);
+          plant.position.set(lx, this.getTerrainHeight(lx, lz) + 0.56, lz);
           const leafCount = 5;
           for (let lfIdx = 0; lfIdx < leafCount; lfIdx++) {
             const ang = (lfIdx / leafCount) * Math.PI * 2 + (cl + r) * 0.35;
@@ -2327,7 +2323,8 @@ export class Farm3DEngine {
       const hw = hs.size.depth; // 17.0 (chiều dài dọc Bắc->Nam trong local X)
       const hd = hs.size.width; // 14.2 (chiều ngang Đông->Tây trong local Z)
       const hg = new THREE.Group();
-      hg.position.set(hs.center.x, gy, hs.center.z);
+      // Đặt sàn nhà bám khớp lên mặt sân cỏ (+0.42), bệ móng đá ăn sâu xuống sườn dốc
+      hg.position.set(hs.center.x, gy + 0.38, hs.center.z);
       hg.rotation.y = -Math.PI / 2; // xoay dọc 90°: local +Z -> West (mặt đường), local +X -> South!
 
       // Bệ đá nền nhà + bệ hiên & góc rửa ăn sâu xuống dốc đồi để KHÔNG BAO GIỜ hở gầm!
@@ -2424,21 +2421,28 @@ export class Farm3DEngine {
       const fPoly = [[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]];
       const fg = new THREE.Group();
       const soil = new THREE.Mesh(
-        buildSlopedPolygonGeometry(fPoly, (px, pz) => this.getTerrainHeight(px, pz), 2.5, 0.22),
+        buildSlopedPolygonGeometry(fPoly, (px, pz) => this.getTerrainHeight(px, pz), 1.8, 0.48),
         new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.96, side: THREE.DoubleSide })
       );
       fg.add(soil);
-      const ridgeMat = new THREE.MeshStandardMaterial({ color: 0x85552d, roughness: 0.95 });
-      const rimMat = new THREE.MeshStandardMaterial({ color: 0x9a6b3f, roughness: 0.88 });
+      const ridgeMat = new THREE.MeshStandardMaterial({ color: 0x85552d, roughness: 0.95, side: THREE.DoubleSide });
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0x9a6b3f, roughness: 0.88, side: THREE.DoubleSide });
       const borderPts = [[cx - hx, cz - hz], [cx + hx, cz - hz], [cx + hx, cz + hz], [cx - hx, cz + hz]];
       for (let e = 0; e < 4; e++) {
         const [ax, az] = borderPts[e], [bx, bz] = borderPts[(e + 1) % 4];
-        const len = Math.hypot(bx - ax, bz - az);
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.22, 0.16), rimMat);
-        const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
-        rail.position.set(mx, this.getTerrainHeight(mx, mz) + 0.25, mz);
-        rail.rotation.y = -Math.atan2(bz - az, bx - ax);
-        fg.add(rail);
+        const segs = 4;
+        for (let s = 0; s < segs; s++) {
+          const x1 = ax + (bx - ax) * (s / segs), z1 = az + (bz - az) * (s / segs);
+          const x2 = ax + (bx - ax) * ((s + 1) / segs), z2 = az + (bz - az) * ((s + 1) / segs);
+          const len = Math.hypot(x2 - x1, z2 - z1) + 0.08;
+          const mx = (x1 + x2) * 0.5, mz = (z1 + z2) * 0.5;
+          const y1 = this.getTerrainHeight(x1, z1), y2 = this.getTerrainHeight(x2, z2);
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.24, 0.16), rimMat);
+          rail.position.set(mx, (y1 + y2) * 0.5 + 0.50, mz);
+          rail.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+          rail.rotation.z = Math.atan2(y2 - y1, len);
+          fg.add(rail);
+        }
       }
       const fCols = [0xef4444, 0xfacc15, 0xf472b6];
       const petalMats = fCols.map(col => new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.14, roughness: 0.55 }));
@@ -2453,7 +2457,7 @@ export class Farm3DEngine {
         const rxA = cx - fb.size.width * 0.47, rxB = cx + fb.size.width * 0.47;
         const rPoly = [[rxA, rz - 0.42], [rxB, rz - 0.42], [rxB, rz + 0.42], [rxA, rz + 0.42]];
         const ridge = new THREE.Mesh(
-          buildSlopedPolygonGeometry(rPoly, (px, pz) => this.getTerrainHeight(px, pz), 1.8, 0.31),
+          buildSlopedPolygonGeometry(rPoly, (px, pz) => this.getTerrainHeight(px, pz), 1.6, 0.56),
           ridgeMat
         );
         fg.add(ridge);
@@ -2461,7 +2465,7 @@ export class Farm3DEngine {
           const fx = cx - fb.size.width * 0.42 + cl * (fb.size.width * 0.105);
           const fz = rz + ((cl % 2 === 0 ? 1 : -1) * 0.04);
           const clump = new THREE.Group();
-          clump.position.set(fx, this.getTerrainHeight(fx, fz) + 0.32, fz);
+          clump.position.set(fx, this.getTerrainHeight(fx, fz) + 0.56, fz);
           for (let b = 0; b < 3; b++) {
             const ba = (b / 3) * Math.PI * 2 + cl * 0.4;
             const bl = new THREE.Mesh(baseLeafGeo, stemMat);
@@ -3736,7 +3740,7 @@ export class Farm3DEngine {
 
     // 6. Đường đồng mức hình vòng cung đồng tâm quanh đỉnh đồi (-2, -48)
     if (this.showContours && activeBoundary.length >= 3) {
-      ctx.strokeStyle = 'rgba(253, 230, 138, 0.52)';
+      ctx.strokeStyle = 'rgba(176, 137, 104, 0.55)';
       ctx.lineWidth = 1.3;
       const cx = -2.0, cz = -48.0;
       const rxB = 106.0 / Math.sqrt(1.15), rzB = 128.0 / Math.sqrt(0.96);
