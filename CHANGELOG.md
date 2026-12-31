@@ -4,6 +4,23 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.27.0] - 2026-12-31 (`2027_01`)
+### 1 Hệ Thống Ống Chính Dùng Chung Toàn Khu (Cà Phê + Tiêu), Rải Tiêu Đúng Hướng Hàng & Đường Ống Mảnh Gọn
+- **Thống nhất mỗi khu đất chỉ có 1 hệ thống ống chính dùng chung ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Bổ sung `hostPlotId` trong `getTargetTreesForZone()`, `getPlotHostIdsForCropZone()`, `getSharedHeaderCoord()`, và `mergeIntoSharedMainHeader()`.
+  - Khi bấm **`⚡ Ghim ống chính`** (kể cả khi chọn `Tiêu` / `Sầu riêng` / `Ăn trái` / `Cau`), hệ thống chỉ giữ **duy nhất 1 ống chính nguồn** cho khu đất tương ứng (`CF-GIA`, `CF-TRUNG`, `CF-NHO`), không tạo thêm ống chính riêng từng loại cây.
+  - Khi lọc xem riêng `Tiêu` / `Sầu riêng` / `Ăn trái` / `Cau`, `isInActiveZone()` vẫn hiển thị **1 ống chính dùng chung** của khu đất chứa cây đó để thấy rõ điểm nối T-joint.
+  - Hoist `zoneCodes` lên phạm vi module để `mergeIntoSharedMainHeader()` và các thông báo toast dùng chung sạch sẽ (`0` `ReferenceError`).
+- **Sửa thuật toán rải đường ống & béc tưới cho `Tiêu` ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Bỏ hoàn toàn cách cũ (đặt 1 béc lên cả `760` trụ tiêu & gom hàng ngang cắt chéo vườn cà phê).
+  - Nay gom đúng theo **`row_orientation` của khu đất chủ quản** (`LOT-CF-NHO` chạy dọc Bắc–Nam giống hệt hàng cà phê), giãn béc theo bước `step` (mặc định **`9 m`**, giảm từ `760` béc chồng chéo xuống **`198` béc** trên **`24` ống nhánh mảnh** nối thẳng vào **1 `Ống chính chung CF-NHO`**, không tạo trùng khi rải thêm `Cà nhỏ`).
+- **Thu nhỏ đường kính ống / béc & tắt `Vùng phun` mặc định ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - **3D WebGL:** `MAIN` **`0.16–0.24 m`** (cũ `0.49 m`), `BRANCH` **`0.08–0.12 m`** (cũ `0.24 m`), béc mảnh (`0.14–0.18 m`, chỏm `0.28 m`), điểm kéo nhỏ gọn (`0.56–0.85 m`), `showSpray = false` mặc định (khi bật độ mờ dịu `0.11`).
+  - **2.5D Fallback:** `MAIN` `2.8 px` (cũ `4.4`), `BRANCH` `1.4 px` (cũ `2.8`), béc `2.7 px` (cũ `4.6`), `rgba(56,189,248,0.12)`.
+- Tăng phiên bản **`v6.27.0`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.27.0`, cache-bust `?v=6.27.0`).
+
+---
+
 ## [v6.26.3] - 2026-12-30 (`2027_01`)
 ### Sửa Triệt Để Lỗi Nhân Màu Làm Tối `InstancedMesh` & Thiết Kế Lại Trụ Tiêu Gỗ Leo Lá Chân Thực
 - **Sửa lỗi gốc làm tối cả bản đồ 3D WebGL ([farm3d.js](static/js/farm3d.js)):**

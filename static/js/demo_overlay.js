@@ -7,7 +7,7 @@
 // =========================================================================
 
 import * as THREE from 'three';
-import { FarmStreetView } from './streetview_2d.js?v=6.26.3';
+import { FarmStreetView } from './streetview_2d.js?v=6.27.0';
 
 const UNIT_PRICES = {
   PIPE_MAIN: { PVC: 22000, HDPE: 28000, PE: 16000 },
@@ -63,6 +63,16 @@ function getItemZone(item) {
 }
 
 const CROP_ZONES = new Set(['PEPPER', 'DURIAN', 'FRUIT', 'ARECA']);
+const zoneCodes = {
+  ALL: 'Tất cả',
+  'LOT-CF-GIA': 'CF-GIA',
+  'LOT-CF-TRUNG': 'CF-TRUNG',
+  'LOT-CF-NHO': 'CF-NHO',
+  PEPPER: 'Tiêu',
+  DURIAN: 'Sầu riêng',
+  FRUIT: 'Ăn trái',
+  ARECA: 'Cau',
+};
 
 function getTargetTreesForZone(zoneId) {
   const f3d = getEngine();
@@ -76,38 +86,39 @@ function getTargetTreesForZone(zoneId) {
         (arr || []).forEach((pp, i) => {
           const ovI = treeOv[`PP:${pid}:${pp.rowNumber}:${pp.slotIndex ?? i}`] || {};
           if (ovI.status === 'REMOVED') return;
-          out.push({ id: `PP-${pid}-${pp.rowNumber}-${i}`, plotId: 'PEPPER', x: pp.x, z: pp.z });
+          out.push({ id: `PP-${pid}-${pp.rowNumber}-${i}`, plotId: 'PEPPER', hostPlotId: pid, x: pp.x, z: pp.z });
         });
       });
     }
     specials.filter(s => (s.type || '').toUpperCase() === 'PEPPER').forEach(s => {
       if ((treeOv[`CT:${s.id}`] || {}).status === 'REMOVED') return;
-      out.push({ id: `SP-${s.id}`, plotId: 'PEPPER', x: s.x, z: s.z });
+      out.push({ id: `SP-${s.id}`, plotId: 'PEPPER', hostPlotId: inferPlotIdAt(s.x, s.z), x: s.x, z: s.z });
     });
   } else if (zoneId === 'DURIAN') {
     specials.filter(s => (s.type || '').toUpperCase() === 'DURIAN').forEach(s => {
       if ((treeOv[`CT:${s.id}`] || {}).status === 'REMOVED') return;
-      out.push({ id: `SP-${s.id}`, plotId: 'DURIAN', x: s.x, z: s.z });
+      out.push({ id: `SP-${s.id}`, plotId: 'DURIAN', hostPlotId: inferPlotIdAt(s.x, s.z), x: s.x, z: s.z });
     });
   } else if (zoneId === 'FRUIT') {
     const fTypes = new Set(['MANGO', 'ORANGE', 'GUAVA', 'AVOCADO', 'JACKFRUIT', 'OTHER']);
     specials.filter(s => fTypes.has((s.type || 'OTHER').toUpperCase())).forEach(s => {
       if ((treeOv[`CT:${s.id}`] || {}).status === 'REMOVED') return;
-      out.push({ id: `SP-${s.id}`, plotId: 'FRUIT', x: s.x, z: s.z });
+      out.push({ id: `SP-${s.id}`, plotId: 'FRUIT', hostPlotId: inferPlotIdAt(s.x, s.z), x: s.x, z: s.z });
     });
   } else if (zoneId === 'ARECA') {
     (f3d?.arecaPoints || []).forEach(([x, z], i) => {
       const ovI = treeOv[`AR:${i}`] || {};
       if (ovI.status === 'REMOVED') return;
-      out.push({ id: `AR-${i}`, plotId: 'ARECA', x: ovI.x != null ? Number(ovI.x) : x, z: ovI.z != null ? Number(ovI.z) : z });
+      const ax = ovI.x != null ? Number(ovI.x) : x, az = ovI.z != null ? Number(ovI.z) : z;
+      out.push({ id: `AR-${i}`, plotId: 'ARECA', hostPlotId: inferPlotIdAt(ax, az), x: ax, z: az });
     });
     specials.filter(s => (s.type || '').toUpperCase() === 'ARECA').forEach(s => {
       if ((treeOv[`CT:${s.id}`] || {}).status === 'REMOVED') return;
-      out.push({ id: `SP-${s.id}`, plotId: 'ARECA', x: s.x, z: s.z });
+      out.push({ id: `SP-${s.id}`, plotId: 'ARECA', hostPlotId: inferPlotIdAt(s.x, s.z), x: s.x, z: s.z });
     });
   } else {
     getAllCoffeePoints().forEach(t => {
-      if (zoneId === 'ALL' || t.plotId === zoneId) out.push(t);
+      if (zoneId === 'ALL' || t.plotId === zoneId) out.push({ ...t, hostPlotId: t.plotId });
     });
   }
   return out;
@@ -120,10 +131,82 @@ function getPipeLength(pp) {
   return len;
 }
 
+function getPlotHostIdsForCropZone(zoneId) {
+  if (!CROP_ZONES.has(zoneId)) return new Set();
+  const s = new Set();
+  getTargetTreesForZone(zoneId).forEach(t => {
+    const hp = t.hostPlotId || inferPlotIdAt(t.x, t.z);
+    if (hp) s.add(hp);
+  });
+  return s;
+}
+
+function getSharedHeaderCoord(tPid, plot, fallbackPts = []) {
+  const isH = (plot?.row_orientation || 'HORIZONTAL') === 'HORIZONTAL';
+  const allCoffee = getAllCoffeePoints().filter(t => t.plotId === tPid);
+  const srcPts = allCoffee.length ? allCoffee : fallbackPts;
+  if (!srcPts.length) return 0;
+  if (isH) return Math.round((Math.max(...srcPts.map(t => t.x)) + 1.8) * 10) / 10;
+  if (tPid === 'LOT-CF-TRUNG') return Math.round((Math.max(...srcPts.map(t => t.z)) + 1.8) * 10) / 10;
+  return Math.round((Math.min(...srcPts.map(t => t.z)) - 2.0) * 10) / 10;
+}
+
+function mergeIntoSharedMainHeader(tPid, isH, newHeadPts, nowTag) {
+  if (!newHeadPts || !newHeadPts.length) return null;
+  let hdr = ov.plan.pipes.find(p => p.autoHeader && (p.plotId === tPid || p.targetZone === tPid));
+  const combined = hdr ? [...(hdr.pts || []), ...newHeadPts] : [...newHeadPts];
+  // Khử điểm gần trùng dọc trục ống chính để giữ đúng 1 đường thẳng gọn
+  combined.sort((a, b) => (isH ? (a[1] - b[1]) : (a[0] - b[0])));
+  const clean = [];
+  combined.forEach(pt => {
+    const rounded = [Math.round(pt[0] * 10) / 10, Math.round(pt[1] * 10) / 10];
+    if (!clean.length || Math.hypot(rounded[0] - clean[clean.length - 1][0], rounded[1] - clean[clean.length - 1][1]) > 0.6) {
+      clean.push(rounded);
+    }
+  });
+  if (clean.length < 2) return hdr || null;
+  const existingMain = ov.plan.pipes.find(p => p.kind === 'MAIN' && !p.autoHeader && (p.targetZone === tPid || p.plotId === tPid));
+  if (existingMain && existingMain.pts && existingMain.pts.length) {
+    const nearA = existingMain.pts.reduce((best, ep) => {
+      const d = Math.hypot(ep[0] - clean[0][0], ep[1] - clean[0][1]);
+      return d < best.d ? { ep, d } : best;
+    }, { ep: clean[0], d: Infinity });
+    const nearB = existingMain.pts.reduce((best, ep) => {
+      const d = Math.hypot(ep[0] - clean[clean.length - 1][0], ep[1] - clean[clean.length - 1][1]);
+      return d < best.d ? { ep, d } : best;
+    }, { ep: clean[clean.length - 1], d: Infinity });
+    if (nearA.d <= nearB.d && nearA.d > 0.8 && nearA.d < 35) clean.unshift([nearA.ep[0], nearA.ep[1]]);
+    else if (nearB.d < nearA.d && nearB.d > 0.8 && nearB.d < 35) clean.push([nearB.ep[0], nearB.ep[1]]);
+  }
+  if (hdr) {
+    hdr.pts = clean;
+    hdr.kind = 'MAIN';
+    hdr.dia = 49;
+    hdr.sourceLabel = `Ống chính chung ${zoneCodes[tPid] || tPid}`;
+    return hdr;
+  }
+  hdr = {
+    id: `HDR-${zoneCodes[tPid] || tPid}-${nowTag}`,
+    kind: 'MAIN', mat: 'PVC', dia: 49,
+    plotId: tPid, targetZone: tPid, autoHeader: true,
+    sourceLabel: `Ống chính chung ${zoneCodes[tPid] || tPid}`,
+    pts: clean,
+  };
+  ov.plan.pipes.push(hdr);
+  return hdr;
+}
+
 function isInActiveZone(item, activeZone, isMainPipe = false) {
   if (!activeZone || activeZone === 'ALL') return true;
   if (item.targetZone === activeZone || item.plotId === activeZone) return true;
-  if (CROP_ZONES.has(activeZone)) return false;
+  if (CROP_ZONES.has(activeZone)) {
+    // Khi xem riêng Tiêu / Sầu riêng / Ăn trái / Cau -> vẫn hiện 1 ống chính dùng chung của khu đất chứa cây đó!
+    if (isMainPipe) {
+      const hosts = getPlotHostIdsForCropZone(activeZone);
+      if (hosts.has(item.targetZone) || hosts.has(item.plotId)) return true;
+    }
+    return false;
+  }
   if (isMainPipe && (!item.targetZone || item.targetZone === 'ALL') && !item.plotId) return true;
   return getItemZone(item) === activeZone;
 }
@@ -140,7 +223,7 @@ const ov = {
   irrOpen: false,
   tool: 'SELECT',
   targetZone: 'ALL',
-  showSpray: true,
+  showSpray: false,
   showDry: true,
   kpiHidden: false,
   plans: loadPlans(),
@@ -488,7 +571,7 @@ function injectToolbarAndPanels() {
         </div>
         <div style="display:flex;gap:10px;font-size:12px;margin-top:2px;flex-wrap:wrap;">
           <label style="cursor:pointer;"><input type="checkbox" id="irr-chk-branch" checked /> Tự vẽ ống nhánh dọc hàng</label>
-          <label style="cursor:pointer;"><input type="checkbox" id="irr-chk-spray" checked /> Vùng phun</label>
+          <label style="cursor:pointer;"><input type="checkbox" id="irr-chk-spray" /> Vùng phun</label>
           <label style="cursor:pointer;"><input type="checkbox" id="irr-chk-dry" checked /> Cây chưa tưới</label>
         </div>
       </div>
@@ -657,16 +740,6 @@ function injectToolbarAndPanels() {
     FRUIT: 'Cây ăn trái',
     ARECA: 'Hàng cau',
   };
-  const zoneCodes = {
-    ALL: 'Tất cả',
-    'LOT-CF-GIA': 'CF-GIA',
-    'LOT-CF-TRUNG': 'CF-TRUNG',
-    'LOT-CF-NHO': 'CF-NHO',
-    PEPPER: 'Tiêu',
-    DURIAN: 'Sầu riêng',
-    FRUIT: 'Ăn trái',
-    ARECA: 'Cau',
-  };
   const updateQuickMainLabel = () => {
     const s = srcSel?.value || 'AO1';
     const z = ov.targetZone || 'ALL';
@@ -757,38 +830,23 @@ function injectToolbarAndPanels() {
     }
     let routeList = [];
     if (CROP_ZONES.has(zId)) {
-      const tgts = getTargetTreesForZone(zId);
-      if (!tgts.length) { showDemoToast(`Chưa có cây ${zoneLabels[zId]} nào trên bản đồ!`); return; }
-      // Nhóm các cây theo từng cụm hàng thực tế (chống chạy ống chính zích-zắc qua giữa vườn cà phê!)
-      const byZ = [...tgts].sort((a, b) => a.z - b.z);
-      const clusters = [];
-      byZ.forEach(t => {
-        const last = clusters[clusters.length - 1];
-        if (!last || Math.abs(t.z - last.avgZ) > 8.0) clusters.push({ sumZ: t.z, avgZ: t.z, trees: [t] });
-        else { last.sumZ += t.z; last.trees.push(t); last.avgZ = last.sumZ / last.trees.length; }
+      const hostIds = Array.from(getPlotHostIdsForCropZone(zId));
+      if (!hostIds.length) { showDemoToast(`Chưa có cây ${zoneLabels[zId]} nào trên bản đồ!`); return; }
+      // Dùng chung ĐÚNG 1 đường ống chính cho từng khu đất (Cà già / Cà trung / Cà nhỏ) chứa cây đó!
+      hostIds.forEach(hp => {
+        if (hp === 'LOT-CF-GIA') routeList.push({ pts: routeGia, tz: 'LOT-CF-GIA' });
+        else if (hp === 'LOT-CF-TRUNG') routeList.push({ pts: routeTrung, tz: 'LOT-CF-TRUNG' });
+        else if (hp === 'LOT-CF-NHO') routeList.push({ pts: routeNho, tz: 'LOT-CF-NHO' });
       });
-      // Chỉ đưa 1 đường ống chính gọn từ nguồn -> mép gần nhất của cụm cây đầu tiên
-      const nearCluster = clusters.sort((a, b) =>
-        Math.hypot(a.trees[0].x - pumpPos[0], a.avgZ - pumpPos[1]) -
-        Math.hypot(b.trees[0].x - pumpPos[0], b.avgZ - pumpPos[1])
-      )[0];
-      const entry = [...nearCluster.trees].sort((a, b) =>
-        Math.hypot(a.x - pumpPos[0], a.z - pumpPos[1]) - Math.hypot(b.x - pumpPos[0], b.z - pumpPos[1])
-      )[0];
-      const rEntryX = Math.round(entry.x * 10) / 10;
-      const rEntryZ = Math.round(entry.z * 10) / 10;
-      // Đi vuông góc gọn theo lối đi thay vì cắt chéo vườn
-      const midPt = Math.abs(pumpPos[0] - rEntryX) > 4 && Math.abs(pumpPos[1] - rEntryZ) > 4
-        ? [rEntryX, Math.round(pumpPos[1] * 10) / 10]
-        : null;
-      const pts = midPt ? [pumpPos, midPt, [rEntryX, rEntryZ]] : [pumpPos, [rEntryX, rEntryZ]];
-      routeList = [{ pts, tz: zId }];
     } else {
       routeList = zId === 'LOT-CF-GIA' ? [{ pts: routeGia, tz: 'LOT-CF-GIA' }]
         : (zId === 'LOT-CF-TRUNG' ? [{ pts: routeTrung, tz: 'LOT-CF-TRUNG' }]
           : (zId === 'LOT-CF-NHO' ? [{ pts: routeNho, tz: 'LOT-CF-NHO' }]
             : [{ pts: routeGia, tz: 'LOT-CF-GIA' }, { pts: routeTrung, tz: 'LOT-CF-TRUNG' }, { pts: routeNho, tz: 'LOT-CF-NHO' }]));
     }
+    // Mỗi khu đất chỉ giữ DUY NHẤT 1 ống chính nguồn (tránh chồng nhiều ống chính khi bấm cả Cà phê & Tiêu!)
+    const hostSet = new Set(routeList.map(r => r.tz));
+    ov.plan.pipes = ov.plan.pipes.filter(p => !(p.kind === 'MAIN' && !p.autoHeader && hostSet.has(p.targetZone || p.plotId)));
     ov.plan.pumps.push({ id: `P-${src}-${Date.now() % 10000}`, x: pumpPos[0], z: pumpPos[1], source: src, sourceLabel: srcName, autoSource: src, targetZone: zId });
     let firstPipeId = null;
     routeList.forEach(({ pts, tz }, i) => {
@@ -796,7 +854,7 @@ function injectToolbarAndPanels() {
       if (!firstPipeId) firstPipeId = pidNew;
       ov.plan.pipes.push({
         id: pidNew, kind: 'MAIN', mat: 'PVC', dia: 49,
-        pts, source: src, sourceLabel: zId === 'ALL' ? `${srcName} → ${zoneCodes[tz]}` : zTag, autoSource: autoKey, targetZone: tz, plotId: tz,
+        pts, source: src, sourceLabel: `${srcName} → Ống chính ${zoneCodes[tz] || tz}`, autoSource: `${src}_${tz}`, targetZone: tz, plotId: tz,
       });
     });
     if (firstPipeId) {
@@ -881,55 +939,88 @@ function injectToolbarAndPanels() {
       const tgts = getTargetTreesForZone(pid);
       if (!tgts.length) { showDemoToast(`Chưa có cây ${zoneLabels[pid]} nào trên bản đồ!`); return; }
       pushUndo();
-      ov.plan.emitters = ov.plan.emitters.filter(em => em.plotId !== pid && em.targetZone !== pid);
-      ov.plan.pipes = ov.plan.pipes.filter(pp => !(pp.kind === 'BRANCH' && (pp.plotId === pid || pp.targetZone === pid)));
-      tgts.forEach((tr, i) => {
-        ov.plan.emitters.push({ id: `EM-${pid}-${Date.now() % 10000}-${i + 1}`, x: tr.x, z: tr.z, radius: rad, spacing: step, plotId: pid, targetZone: pid });
+      // Xóa sạch béc & ống nhánh CŨ của riêng loại cây này (giữ nguyên ống chính dùng chung của khu đất!)
+      ov.plan.emitters = ov.plan.emitters.filter(em => em.targetZone !== pid && em.plotId !== pid);
+      ov.plan.pipes = ov.plan.pipes.filter(pp => !(pp.kind === 'BRANCH' && (pp.targetZone === pid || pp.plotId === pid)));
+      const nowTag = Date.now() % 10000;
+      const byHostPlot = new Map();
+      tgts.forEach(tr => {
+        const hp = tr.hostPlotId || inferPlotIdAt(tr.x, tr.z) || 'LOT-CF-NHO';
+        if (!byHostPlot.has(hp)) byHostPlot.set(hp, []);
+        byHostPlot.get(hp).push(tr);
       });
-      let branches = 0;
-      if (addBranch && tgts.length >= 2) {
-        // Gom thành các cụm hàng tách biệt (KHÔNG kéo chéo toàn vườn!)
-        const byZ = [...tgts].sort((a, b) => a.z - b.z);
-        const clusters = [];
-        byZ.forEach(t => {
-          const last = clusters[clusters.length - 1];
-          if (!last || Math.abs(t.z - last.avgZ) > 7.5) clusters.push({ sumZ: t.z, avgZ: t.z, trees: [t] });
-          else { last.sumZ += t.z; last.trees.push(t); last.avgZ = last.sumZ / last.trees.length; }
-        });
-        const tag = Date.now() % 10000;
-        const entryNodes = [];
-        clusters.forEach((cl, ci) => {
-          cl.trees.sort((a, b) => a.x - b.x);
-          if (cl.trees.length >= 2) {
-            ov.plan.pipes.push({
-              id: `BR-${pid}-${tag}-${ci + 1}`, kind: 'BRANCH', mat: 'PE', dia: 16,
-              plotId: pid, targetZone: pid,
-              sourceLabel: `Nhánh ${zoneCodes[pid]} #${ci + 1}`,
-              pts: cl.trees.map(t => [Math.round(t.x * 10) / 10, Math.round(t.z * 10) / 10]),
-            });
-            branches++;
+      let placed = 0, branches = 0, rowsDone = 0;
+      byHostPlot.forEach((pts, tPid) => {
+        const plot = getData()?.plots?.find(p => p.id === tPid);
+        const isH = (plot?.row_orientation || 'HORIZONTAL') === 'HORIZONTAL';
+        const isOld = plot?.crop_type === 'COFFEE_OLD';
+        const isYoung = plot?.crop_type === 'COFFEE_YOUNG';
+        const rowStep = isH ? (isOld ? 4.1 : (isYoung ? 6.8 : 4.8)) : (isOld ? 5.0 : (isYoung ? 5.4 : 4.8));
+        // Gom cây theo ĐÚNG hướng hàng của khu đất (ví dụ CF-NHO chạy dọc Bắc-Nam -> KHÔNG cắt ngang!)
+        const sorted = [...pts].sort((a, b) => (isH ? (a.z - b.z) : (a.x - b.x)));
+        const rowClusters = [];
+        sorted.forEach(tr => {
+          const coord = isH ? tr.z : tr.x;
+          const last = rowClusters[rowClusters.length - 1];
+          if (!last || Math.abs(coord - last.avg) > rowStep * 0.48) {
+            rowClusters.push({ sum: coord, avg: coord, trees: [tr] });
+          } else {
+            last.sum += coord; last.trees.push(tr); last.avg = last.sum / last.trees.length;
           }
-          entryNodes.push([Math.round(cl.trees[0].x * 10) / 10, Math.round(cl.trees[0].z * 10) / 10]);
         });
-        // Nối gọn các cụm hàng với nhau theo hình chữ L dọc mép (không chạy đường chéo cắt giữa vườn cà phê!)
-        if (entryNodes.length >= 2) {
-          const feederX = Math.min(...entryNodes.map(n => n[0])) - 1.5;
-          const feederPts = [];
-          entryNodes.forEach((n, idx) => {
-            if (idx === 0) feederPts.push(n, [Math.round(feederX * 10) / 10, n[1]]);
-            else feederPts.push([Math.round(feederX * 10) / 10, n[1]], n);
+        const headerCoord = getSharedHeaderCoord(tPid, plot, pts);
+        const newHeadPts = [];
+        rowClusters.forEach((cl, ci) => {
+          rowsDone++;
+          cl.trees.sort((a, b) => (isH ? (a.x - b.x) : (a.z - b.z)));
+          // Đặt béc giãn đều theo bước `step` (KHÔNG đặt chồng lên từng trụ tiêu!)
+          const rowPlaced = [];
+          cl.trees.forEach((tr, ti) => {
+            if (ti === 0 || Math.hypot(tr.x - rowPlaced[rowPlaced.length - 1].x, tr.z - rowPlaced[rowPlaced.length - 1].z) >= step) {
+              rowPlaced.push(tr);
+            }
           });
-          ov.plan.pipes.push({
-            id: `FDR-${pid}-${tag}`, kind: 'BRANCH', mat: 'PE', dia: 27,
-            plotId: pid, targetZone: pid,
-            sourceLabel: `Ống nối cụm ${zoneCodes[pid]}`,
-            pts: feederPts,
+          if (!rowPlaced.length) rowPlaced.push(cl.trees[0]);
+          rowPlaced.forEach(tr => {
+            placed++;
+            ov.plan.emitters.push({
+              id: `EM-${pid}-${nowTag}-${placed}`,
+              x: tr.x, z: tr.z, radius: rad, spacing: step,
+              plotId: tPid, targetZone: pid,
+            });
           });
-          branches++;
-        }
-      }
+          if (addBranch) {
+            const rAvg = Math.round(cl.avg * 10) / 10;
+            const headPt = isH ? [headerCoord, rAvg] : [rAvg, headerCoord];
+            newHeadPts.push(headPt);
+            const first = cl.trees[0];
+            const last = cl.trees[cl.trees.length - 1];
+            const rawPts = isH
+              ? [headPt, [last.x, rAvg], [first.x, rAvg]]
+              : (tPid === 'LOT-CF-TRUNG' ? [headPt, [rAvg, last.z], [rAvg, first.z]] : [headPt, [rAvg, first.z], [rAvg, last.z]]);
+            const cleanPts = [];
+            rawPts.forEach(pt => {
+              const rp = [Math.round(pt[0] * 10) / 10, Math.round(pt[1] * 10) / 10];
+              if (!cleanPts.length || Math.hypot(rp[0] - cleanPts[cleanPts.length - 1][0], rp[1] - cleanPts[cleanPts.length - 1][1]) > 0.4) {
+                cleanPts.push(rp);
+              }
+            });
+            if (cleanPts.length >= 2) {
+              ov.plan.pipes.push({
+                id: `BR-${pid}-${nowTag}-${ci + 1}`, kind: 'BRANCH', mat: 'PE', dia: 16,
+                plotId: tPid, targetZone: pid,
+                sourceLabel: `Nhánh ${zoneCodes[pid]} H${ci + 1}`,
+                pts: cleanPts,
+              });
+              branches++;
+            }
+          }
+        });
+        // Gộp thẳng vào 1 ống chính chung duy nhất của khu đất (KHÔNG sinh thêm ống chính mới!)
+        if (addBranch && newHeadPts.length) mergeIntoSharedMainHeader(tPid, isH, newHeadPts, nowTag);
+      });
       rebuildIrrigation();
-      showDemoToast(`Đã rải ${tgts.length} béc & ${branches} ống nhánh gọn theo từng hàng cho ${zoneLabels[pid]}!`);
+      showDemoToast(`Đã rải gọn ${rowsDone} hàng (${placed} béc theo bước ${step}m, ${branches} ống phụ mảnh) nối vào ống chính chung cho ${zoneLabels[pid]}!`);
       return;
     }
     const targetPlots = pid === 'ALL'
@@ -938,10 +1029,10 @@ function injectToolbarAndPanels() {
     const allPts = getAllCoffeePoints();
     if (!allPts.length) { showDemoToast('Đang tải dữ liệu cây, vui lòng thử lại!'); return; }
     pushUndo();
-    // Thay thế sạch béc, ống nhánh & ống gom tự động CŨ của đúng khu đang chọn
+    // Thay thế sạch béc & ống nhánh CŨ của riêng cà phê đúng khu đang chọn (dùng chung 1 ống chính với tiêu!)
     const tSet = new Set(targetPlots);
-    ov.plan.emitters = ov.plan.emitters.filter(em => !tSet.has(getItemZone(em)));
-    ov.plan.pipes = ov.plan.pipes.filter(pp => !((pp.kind === 'BRANCH' && tSet.has(getItemZone(pp))) || (pp.autoHeader && tSet.has(pp.targetZone))));
+    ov.plan.emitters = ov.plan.emitters.filter(em => !(tSet.has(getItemZone(em)) && !CROP_ZONES.has(em.targetZone)));
+    ov.plan.pipes = ov.plan.pipes.filter(pp => !(pp.kind === 'BRANCH' && tSet.has(getItemZone(pp)) && !CROP_ZONES.has(pp.targetZone)));
     let totalPlaced = 0, totalBranches = 0, totalRows = 0;
     const nowTag = Date.now() % 10000;
     targetPlots.forEach(tPid => {
@@ -1040,29 +1131,9 @@ function injectToolbarAndPanels() {
         }
       });
 
-      // 4) Tạo ống gom chính (MAIN header manifold) nối liền mọi điểm T-joint & nối vào ống chính nguồn nếu đã ghim!
+      // 4) Gộp thẳng vào 1 ống chính chung (MAIN header manifold) duy nhất của khu đất!
       if (addBranch && headerPts.length >= 2) {
-        headerPts.sort((a, b) => (isH ? (a[1] - b[1]) : (a[0] - b[0])));
-        const existingMain = ov.plan.pipes.find(p => p.kind === 'MAIN' && !p.autoHeader && (p.targetZone === tPid || !p.targetZone));
-        if (existingMain && existingMain.pts && existingMain.pts.length) {
-          const nearA = existingMain.pts.reduce((best, ep) => {
-            const d = Math.hypot(ep[0] - headerPts[0][0], ep[1] - headerPts[0][1]);
-            return d < best.d ? { ep, d } : best;
-          }, { ep: headerPts[0], d: Infinity });
-          const nearB = existingMain.pts.reduce((best, ep) => {
-            const d = Math.hypot(ep[0] - headerPts[headerPts.length - 1][0], ep[1] - headerPts[headerPts.length - 1][1]);
-            return d < best.d ? { ep, d } : best;
-          }, { ep: headerPts[headerPts.length - 1], d: Infinity });
-          if (nearA.d <= nearB.d && nearA.d > 0.8 && nearA.d < 35) headerPts.unshift([nearA.ep[0], nearA.ep[1]]);
-          else if (nearB.d < nearA.d && nearB.d > 0.8 && nearB.d < 35) headerPts.push([nearB.ep[0], nearB.ep[1]]);
-        }
-        ov.plan.pipes.push({
-          id: `HDR-${zoneCodes[tPid] || tPid}-${nowTag}`,
-          kind: 'MAIN', mat: 'PVC', dia: 49,
-          plotId: tPid, targetZone: tPid, autoHeader: true,
-          sourceLabel: `Ống gom ${zoneCodes[tPid] || tPid}`,
-          pts: headerPts,
-        });
+        mergeIntoSharedMainHeader(tPid, isH, headerPts, nowTag);
       }
     });
     rebuildIrrigation();
@@ -1499,12 +1570,13 @@ function rebuildIrrigation() {
   st.visPipes.forEach(pp => {
     if (pp.pts.length < 2) return;
     const isSel = ov.selected?.type === 'PIPE' && ov.selected?.id === pp.id;
-    const lift = pp.kind === 'MAIN' ? 1.35 : 1.15;
+    const lift = pp.kind === 'MAIN' ? 1.15 : 0.92;
     const pts = pp.pts.map(([x, z]) => new THREE.Vector3(x, hAt(x, z) + lift, z));
-    const r = pp.kind === 'MAIN' ? Math.max(0.36, (pp.dia || 49) / 100) : Math.max(0.24, (pp.dia || 16) / 72);
+    // Đường ống mảnh gọn, sắc nét (không to cồng kềnh che mặt vườn!)
+    const r = pp.kind === 'MAIN' ? Math.max(0.16, Math.min(0.24, (pp.dia || 49) / 245)) : Math.max(0.08, Math.min(0.12, (pp.dia || 16) / 180));
     const m = new THREE.Mesh(
       new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(8, pts.length * 6), r, 6, false),
-      new THREE.MeshBasicMaterial({ color: isSel ? 0xfbbf24 : (pp.kind === 'MAIN' ? 0x0284c7 : 0x06b6d4) })
+      new THREE.MeshBasicMaterial({ color: isSel ? 0xfbbf24 : (pp.kind === 'MAIN' ? 0x0369a1 : 0x38bdf8) })
     );
     m.renderOrder = 12;
     m.userData = { irrType: 'PIPE', irrId: pp.id };
@@ -1515,10 +1587,10 @@ function rebuildIrrigation() {
         const isStart = idx === 0;
         const isEnd = idx === pp.pts.length - 1;
         if (!isSel && !isStart && !isEnd) return;
-        const ndR = isSel ? (isStart || isEnd ? 1.35 : 1.05) : 0.98;
+        const ndR = isSel ? (isStart || isEnd ? 0.85 : 0.65) : 0.56;
         const ndCol = isStart ? 0x16a34a : (isEnd ? 0xf97316 : 0xfef08a);
         const nd = new THREE.Mesh(new THREE.SphereGeometry(ndR, 10, 10), new THREE.MeshBasicMaterial({ color: ndCol }));
-        nd.position.set(x, hAt(x, z) + 1.85, z);
+        nd.position.set(x, hAt(x, z) + 1.45, z);
         nd.renderOrder = 26;
         nd.userData = { irrType: 'PIPE_NODE', irrId: pp.id, nodeIdx: idx };
         ov.irrGroup3D.add(nd);
@@ -1528,15 +1600,15 @@ function rebuildIrrigation() {
   // Xem trước đường ống đang chấm dở (màu vàng nổi bật) trước khi bấm Hoàn tất
   if (ov.draftPipe && ov.draftPipe.pts.length) {
     ov.draftPipe.pts.forEach(([x, z]) => {
-      const nd = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-      nd.position.set(x, hAt(x, z) + 1.65, z);
+      const nd = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      nd.position.set(x, hAt(x, z) + 1.45, z);
       nd.renderOrder = 22;
       ov.irrGroup3D.add(nd);
     });
     if (ov.draftPipe.pts.length >= 2) {
-      const dPts = ov.draftPipe.pts.map(([x, z]) => new THREE.Vector3(x, hAt(x, z) + 1.55, z));
+      const dPts = ov.draftPipe.pts.map(([x, z]) => new THREE.Vector3(x, hAt(x, z) + 1.35, z));
       const dm = new THREE.Mesh(
-        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(dPts), Math.max(8, dPts.length * 5), 0.30, 6, false),
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(dPts), Math.max(8, dPts.length * 5), 0.14, 6, false),
         new THREE.MeshBasicMaterial({ color: 0xfacc15 })
       );
       dm.renderOrder = 21;
@@ -1556,16 +1628,16 @@ function rebuildIrrigation() {
   st.visEmitters.forEach(em => {
     const sel = ov.selected?.type === 'EMITTER' && ov.selected?.id === em.id;
     const gy = hAt(em.x, em.z);
-    const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 2.1, 8), new THREE.MeshBasicMaterial({ color: sel ? 0xfbbf24 : 0x0284c7 }));
-    hd.position.set(em.x, gy + 1.15, em.z); hd.renderOrder = 18; hd.userData = { irrType: 'EMITTER', irrId: em.id }; ov.irrGroup3D.add(hd);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.68, 8, 8), new THREE.MeshBasicMaterial({ color: sel ? 0xfef08a : 0x38bdf8 }));
-    cap.position.set(em.x, gy + 2.35, em.z); cap.renderOrder = 19; cap.userData = { irrType: 'EMITTER', irrId: em.id }; ov.irrGroup3D.add(cap);
+    const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.35, 7), new THREE.MeshBasicMaterial({ color: sel ? 0xfbbf24 : 0x0284c7 }));
+    hd.position.set(em.x, gy + 0.85, em.z); hd.renderOrder = 18; hd.userData = { irrType: 'EMITTER', irrId: em.id }; ov.irrGroup3D.add(hd);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.28, 7, 7), new THREE.MeshBasicMaterial({ color: sel ? 0xfef08a : 0x38bdf8 }));
+    cap.position.set(em.x, gy + 1.60, em.z); cap.renderOrder = 19; cap.userData = { irrType: 'EMITTER', irrId: em.id }; ov.irrGroup3D.add(cap);
     if (ov.showSpray) {
       const rg = new THREE.Mesh(
         new THREE.CircleGeometry(Number(em.radius || 5.5), 24),
-        new THREE.MeshBasicMaterial({ color: sel ? 0xfbbf24 : 0x38bdf8, transparent: true, opacity: 0.21, side: THREE.DoubleSide, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: sel ? 0xfbbf24 : 0x38bdf8, transparent: true, opacity: 0.11, side: THREE.DoubleSide, depthWrite: false })
       );
-      rg.rotation.x = -Math.PI / 2; rg.position.set(em.x, gy + 0.78, em.z); rg.renderOrder = 6; ov.irrGroup3D.add(rg);
+      rg.rotation.x = -Math.PI / 2; rg.position.set(em.x, gy + 0.72, em.z); rg.renderOrder = 6; ov.irrGroup3D.add(rg);
     }
   });
   // Vòng cam đánh dấu cây chưa được tưới (InstancedMesh mượt)
@@ -1675,16 +1747,16 @@ function attachEngineHooks() {
       const isSel = ov.selected?.type === 'PIPE' && ov.selected?.id === pp.id;
       ctx.beginPath();
       pp.pts.forEach(([x, z], i) => { const p = pr(x, z); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
-      ctx.strokeStyle = isSel ? '#f59e0b' : (pp.kind === 'MAIN' ? '#0284c7' : '#06b6d4');
-      ctx.lineWidth = pp.kind === 'MAIN' ? 4.4 : 2.8; ctx.stroke();
+      ctx.strokeStyle = isSel ? '#f59e0b' : (pp.kind === 'MAIN' ? '#0369a1' : '#38bdf8');
+      ctx.lineWidth = pp.kind === 'MAIN' ? 2.8 : 1.4; ctx.stroke();
       if (ov.irrOpen && ov.tool === 'SELECT') {
         pp.pts.forEach(([x, z], idx) => {
           const isStart = idx === 0, isEnd = idx === pp.pts.length - 1;
           if (!isSel && !isStart && !isEnd) return;
           const p = pr(x, z);
           ctx.fillStyle = isStart ? '#16a34a' : (isEnd ? '#f97316' : '#fef08a');
-          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6;
-          ctx.beginPath(); ctx.arc(p.x, p.y, isSel ? 6.2 : 5.0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.arc(p.x, p.y, isSel ? 4.8 : 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         });
       }
     });
@@ -1692,11 +1764,11 @@ function attachEngineHooks() {
       ctx.save();
       ctx.beginPath();
       ov.draftPipe.pts.forEach(([x, z], i) => { const p = pr(x, z); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
-      ctx.setLineDash([6, 4]); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3.2; ctx.stroke();
+      ctx.setLineDash([6, 4]); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.2; ctx.stroke();
       ctx.setLineDash([]);
       ov.draftPipe.pts.forEach(([x, z]) => {
-        const p = pr(x, z); ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#713f12'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        const p = pr(x, z); ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#713f12'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       });
       ctx.restore();
     }
@@ -1704,13 +1776,13 @@ function attachEngineHooks() {
       const p = pr(em.x, em.z);
       if (ov.showSpray) {
         const edge = pr(em.x + Number(em.radius || 5), em.z);
-        const r = Math.max(8, Math.hypot(edge.x - p.x, edge.y - p.y));
+        const r = Math.max(6, Math.hypot(edge.x - p.x, edge.y - p.y));
         ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(56,189,248,0.22)'; ctx.fill();
-        ctx.strokeStyle = 'rgba(2,132,199,0.5)'; ctx.lineWidth = 1.0; ctx.stroke();
+        ctx.fillStyle = 'rgba(56,189,248,0.12)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(2,132,199,0.38)'; ctx.lineWidth = 0.85; ctx.stroke();
       }
-      ctx.beginPath(); ctx.arc(p.x, p.y, 4.6, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.3; ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x, p.y, 2.7, 0, Math.PI * 2); ctx.fillStyle = '#0284c7'; ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.0; ctx.stroke();
     });
     ov.plan.pumps.forEach(pm => { const p = pr(pm.x, pm.z); ctx.fillStyle = '#1d4ed8'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4; ctx.fillRect(p.x - 5.5, p.y - 5.5, 11, 11); ctx.strokeRect(p.x - 5.5, p.y - 5.5, 11, 11); });
     fbValves.forEach(vl => { const p = pr(vl.x, vl.z); ctx.fillStyle = '#f97316'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); });
