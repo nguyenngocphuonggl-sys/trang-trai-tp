@@ -7,7 +7,7 @@
 // =========================================================================
 
 import * as THREE from 'three';
-import { FarmStreetView } from './streetview_2d.js?v=6.27.0';
+import { FarmStreetView } from './streetview_2d.js?v=6.27.1';
 
 const UNIT_PRICES = {
   PIPE_MAIN: { PVC: 22000, HDPE: 28000, PE: 16000 },
@@ -129,6 +129,26 @@ function getPipeLength(pp) {
   const pts = pp?.pts || [];
   for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
   return len;
+}
+
+function splitRowSegmentsAroundYard(trees, isH, tPid, yard) {
+  if (isH || tPid !== 'LOT-CF-NHO' || !yard?.center || !yard?.size || trees.length < 2) return [trees];
+  const minX = yard.center.x - yard.size.width * 0.5 - 0.6;
+  const maxX = yard.center.x + yard.size.width * 0.5 + 0.6;
+  const minZ = yard.center.z - yard.size.depth * 0.5 - 0.6;
+  const maxZ = yard.center.z + yard.size.depth * 0.5 + 0.6;
+  const segs = [[]];
+  for (let i = 0; i < trees.length; i++) {
+    const cur = trees[i];
+    if (i > 0) {
+      const prev = trees[i - 1];
+      const rx = (prev.x + cur.x) * 0.5;
+      const crossesYard = rx >= minX && rx <= maxX && prev.z <= maxZ && cur.z >= minZ && (cur.z - prev.z) > 12;
+      if (crossesYard) segs.push([]);
+    }
+    segs[segs.length - 1].push(cur);
+  }
+  return segs.filter(s => s.length >= 1);
 }
 
 function getPlotHostIdsForCropZone(zoneId) {
@@ -993,27 +1013,31 @@ function injectToolbarAndPanels() {
             const rAvg = Math.round(cl.avg * 10) / 10;
             const headPt = isH ? [headerCoord, rAvg] : [rAvg, headerCoord];
             newHeadPts.push(headPt);
-            const first = cl.trees[0];
-            const last = cl.trees[cl.trees.length - 1];
-            const rawPts = isH
-              ? [headPt, [last.x, rAvg], [first.x, rAvg]]
-              : (tPid === 'LOT-CF-TRUNG' ? [headPt, [rAvg, last.z], [rAvg, first.z]] : [headPt, [rAvg, first.z], [rAvg, last.z]]);
-            const cleanPts = [];
-            rawPts.forEach(pt => {
-              const rp = [Math.round(pt[0] * 10) / 10, Math.round(pt[1] * 10) / 10];
-              if (!cleanPts.length || Math.hypot(rp[0] - cleanPts[cleanPts.length - 1][0], rp[1] - cleanPts[cleanPts.length - 1][1]) > 0.4) {
-                cleanPts.push(rp);
+            const segs = splitRowSegmentsAroundYard(cl.trees, isH, tPid, getData()?.infrastructure_3d?.yard);
+            segs.forEach((seg, si) => {
+              const first = seg[0], last = seg[seg.length - 1];
+              const rawPts = si === 0
+                ? (isH
+                  ? [headPt, [last.x, rAvg], [first.x, rAvg]]
+                  : (tPid === 'LOT-CF-TRUNG' ? [headPt, [rAvg, last.z], [rAvg, first.z]] : [headPt, [rAvg, first.z], [rAvg, last.z]]))
+                : [[rAvg, first.z], [rAvg, last.z]];
+              const cleanPts = [];
+              rawPts.forEach(pt => {
+                const rp = [Math.round(pt[0] * 10) / 10, Math.round(pt[1] * 10) / 10];
+                if (!cleanPts.length || Math.hypot(rp[0] - cleanPts[cleanPts.length - 1][0], rp[1] - cleanPts[cleanPts.length - 1][1]) > 0.4) {
+                  cleanPts.push(rp);
+                }
+              });
+              if (cleanPts.length >= 2) {
+                ov.plan.pipes.push({
+                  id: `BR-${pid}-${nowTag}-${ci + 1}-${si + 1}`, kind: 'BRANCH', mat: 'PE', dia: 16,
+                  plotId: tPid, targetZone: pid,
+                  sourceLabel: `Nhánh ${zoneCodes[pid]} H${ci + 1}${segs.length > 1 ? (si === 0 ? ' (Bắc)' : ' (Nam)') : ''}`,
+                  pts: cleanPts,
+                });
+                branches++;
               }
             });
-            if (cleanPts.length >= 2) {
-              ov.plan.pipes.push({
-                id: `BR-${pid}-${nowTag}-${ci + 1}`, kind: 'BRANCH', mat: 'PE', dia: 16,
-                plotId: tPid, targetZone: pid,
-                sourceLabel: `Nhánh ${zoneCodes[pid]} H${ci + 1}`,
-                pts: cleanPts,
-              });
-              branches++;
-            }
           }
         });
         // Gộp thẳng vào 1 ống chính chung duy nhất của khu đất (KHÔNG sinh thêm ống chính mới!)
@@ -1101,33 +1125,35 @@ function injectToolbarAndPanels() {
           const rAvg = Math.round(cl.avg * 10) / 10;
           const headPt = isH ? [headerCoord, rAvg] : [rAvg, headerCoord];
           headerPts.push(headPt);
-          const first = cl.trees[0];
-          const last = cl.trees[cl.trees.length - 1];
-          // Đảm bảo ống nhánh bắt đầu ĐÚNG TẠI ĐIỂM T-JOINT trên ống chính gom (0% hở!)
-          let branchPts;
-          if (isH) {
-            branchPts = [headPt, [last.x, rAvg], [first.x, rAvg]];
-          } else if (tPid === 'LOT-CF-TRUNG') {
-            branchPts = [headPt, [rAvg, last.z], [rAvg, first.z]];
-          } else {
-            // Hàng bị khuôn viên Nhà ở cắt đôi ở CF-NHO -> vẫn nối thẳng từ ống gom Bắc xuống cây cuối hàng
-            branchPts = [headPt, [rAvg, first.z], [rAvg, last.z]];
-          }
-          // Loại điểm trùng gần nhau
-          const cleanPts = [];
-          branchPts.forEach(pt => {
-            if (!cleanPts.length || Math.hypot(pt[0] - cleanPts[cleanPts.length - 1][0], pt[1] - cleanPts[cleanPts.length - 1][1]) > 0.4) {
-              cleanPts.push([Math.round(pt[0] * 10) / 10, Math.round(pt[1] * 10) / 10]);
+          // Tách ống nhánh tránh cắt xuyên mái Nhà ở / Kho / Chuồng gà ở CF-NHO
+          const segs = splitRowSegmentsAroundYard(cl.trees, isH, tPid, getData()?.infrastructure_3d?.yard);
+          segs.forEach((seg, si) => {
+            const first = seg[0], last = seg[seg.length - 1];
+            let branchPts;
+            if (si > 0) {
+              branchPts = [[rAvg, first.z], [rAvg, last.z]];
+            } else if (isH) {
+              branchPts = [headPt, [last.x, rAvg], [first.x, rAvg]];
+            } else if (tPid === 'LOT-CF-TRUNG') {
+              branchPts = [headPt, [rAvg, last.z], [rAvg, first.z]];
+            } else {
+              branchPts = [headPt, [rAvg, first.z], [rAvg, last.z]];
+            }
+            const cleanPts = [];
+            branchPts.forEach(pt => {
+              if (!cleanPts.length || Math.hypot(pt[0] - cleanPts[cleanPts.length - 1][0], pt[1] - cleanPts[cleanPts.length - 1][1]) > 0.4) {
+                cleanPts.push([Math.round(pt[0] * 10) / 10, Math.round(pt[1] * 10) / 10]);
+              }
+            });
+            if (cleanPts.length >= 2) {
+              ov.plan.pipes.push({
+                id: `BR-${nowTag}-${totalBranches++}`,
+                kind: 'BRANCH', mat: 'PE', dia: 16,
+                plotId: tPid, targetZone: tPid,
+                pts: cleanPts,
+              });
             }
           });
-          if (cleanPts.length >= 2) {
-            ov.plan.pipes.push({
-              id: `BR-${nowTag}-${totalBranches++}`,
-              kind: 'BRANCH', mat: 'PE', dia: 16,
-              plotId: tPid, targetZone: tPid,
-              pts: cleanPts,
-            });
-          }
         }
       });
 
@@ -1542,16 +1568,36 @@ function rebuildIrrigation() {
   // Viền sáng đánh dấu khu vực cà phê HOẶC vòng tròn quanh cây Hồ tiêu / Sầu riêng / Ăn trái / Cau đang chọn
   if (ov.irrOpen && ov.targetZone && ov.targetZone !== 'ALL') {
     if (CROP_ZONES.has(ov.targetZone)) {
-      getTargetTreesForZone(ov.targetZone).forEach(tr => {
-        const rg = new THREE.Mesh(
-          new THREE.RingGeometry(2.1, 2.7, 20),
-          new THREE.MeshBasicMaterial({ color: 0x06b6d4, side: THREE.DoubleSide })
-        );
-        rg.rotation.x = -Math.PI / 2;
-        rg.position.set(tr.x, hAt(tr.x, tr.z) + 0.65, tr.z);
-        rg.renderOrder = 24;
-        ov.irrGroup3D.add(rg);
-      });
+      const tgts = getTargetTreesForZone(ov.targetZone);
+      // Chỉ vẽ vòng tròn quanh từng cây khi số cây ít (<=25: Sầu riêng / Ăn trái / Cau).
+      // Với >25 cây (ví dụ 760 trụ tiêu): KHÔNG vẽ vòng xanh chồng đặc quanh gốc — chỉ kẻ viền mảnh quanh khu đất!
+      if (tgts.length <= 25) {
+        tgts.forEach(tr => {
+          const rg = new THREE.Mesh(
+            new THREE.RingGeometry(1.4, 1.65, 18),
+            new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+          );
+          rg.rotation.x = -Math.PI / 2;
+          rg.position.set(tr.x, hAt(tr.x, tr.z) + 0.65, tr.z);
+          rg.renderOrder = 24;
+          ov.irrGroup3D.add(rg);
+        });
+      } else {
+        getPlotHostIdsForCropZone(ov.targetZone).forEach(hp => {
+          const zp = getData()?.plots?.find(p => p.id === hp);
+          const poly = zp?.polygon_xz || [];
+          if (poly.length >= 3) {
+            const zPts = poly.map(([px, pz]) => new THREE.Vector3(px, hAt(px, pz) + 1.45, pz));
+            zPts.push(zPts[0].clone());
+            const zLine = new THREE.Line(
+              new THREE.BufferGeometry().setFromPoints(zPts),
+              new THREE.LineBasicMaterial({ color: 0x06b6d4 })
+            );
+            zLine.renderOrder = 25;
+            ov.irrGroup3D.add(zLine);
+          }
+        });
+      }
     } else {
       const zp = getData()?.plots?.find(p => p.id === ov.targetZone);
       const poly = zp?.polygon_xz || [];
@@ -1714,12 +1760,27 @@ function attachEngineHooks() {
     const pr = (x, z) => f3d.projectFallbackPoint(x, f3d.getTerrainHeight(x, z) + 0.85, z, w, h);
     if (ov.irrOpen && ov.targetZone && ov.targetZone !== 'ALL') {
       if (CROP_ZONES.has(ov.targetZone)) {
+        const tgts = getTargetTreesForZone(ov.targetZone);
         ctx.save();
-        ctx.strokeStyle = '#0891b2'; ctx.lineWidth = 2.6;
-        getTargetTreesForZone(ov.targetZone).forEach(tr => {
-          const p = pr(tr.x, tr.z);
-          ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, Math.PI * 2); ctx.stroke();
-        });
+        if (tgts.length <= 25) {
+          ctx.strokeStyle = 'rgba(8,145,178,0.72)'; ctx.lineWidth = 1.8;
+          tgts.forEach(tr => {
+            const p = pr(tr.x, tr.z);
+            ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, Math.PI * 2); ctx.stroke();
+          });
+        } else {
+          ctx.setLineDash([8, 5]); ctx.strokeStyle = '#0891b2'; ctx.lineWidth = 2.4;
+          getPlotHostIdsForCropZone(ov.targetZone).forEach(hp => {
+            const zp = getData()?.plots?.find(p => p.id === hp);
+            const poly = zp?.polygon_xz || [];
+            if (poly.length >= 3) {
+              ctx.beginPath();
+              poly.forEach(([px, pz], idx) => { const p = pr(px, pz); if (idx === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+              ctx.closePath();
+              ctx.stroke();
+            }
+          });
+        }
         ctx.restore();
       } else {
         const zp = getData()?.plots?.find(p => p.id === ov.targetZone);

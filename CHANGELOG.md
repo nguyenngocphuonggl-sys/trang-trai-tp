@@ -4,6 +4,17 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.27.1] - 2026-12-31 (`2027_01`)
+### Bỏ 760 Vòng Tròn Xanh Đánh Dấu Quanh Gốc Tiêu & Tách Ống Nhánh Tránh Cắt Qua Mái `Nhà ở / Kho / Chuồng gà`
+- **Gỡ bỏ các hình tròn xanh dương dày đặc quanh gốc tiêu ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Nguyên nhân: đó **không phải béc phun**, mà là **vòng tròn đánh dấu vùng chọn `RingGeometry(2.1, 2.7)`** (3D) và `ctx.arc(..., 11)` (2.5D) lặp lại quanh cả `760` trụ tiêu mỗi khi đang chọn mục **`Tiêu`**.
+  - **Đã sửa:** Chỉ vẽ vòng đánh dấu mảnh khi số cây ít (`<= 25`: `Sầu riêng`, `Ăn trái`, `Cau`). Với **`> 25` cây** (như `760` trụ tiêu), chuyển sang **1 đường viền mảnh bao quanh ranh khu đất chủ quản** (`LOT-CF-NHO`), trả lại nền đất và cây sáng thoáng 100%.
+- **Ngăn ống nhánh dọc cắt xuyên `Nhà ở / Kho / Chuồng gà / Giếng nước` ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Thêm `splitRowSegmentsAroundYard()` tự tách các hàng cắt qua khuôn viên `infra.yard` ở `LOT-CF-NHO` (`H2`, `H3`, `H4`, `H5`) thành 2 đoạn gọn **(Bắc)** và **(Nam)** — giảm tổng ống nhánh từ `2.612 m` xuống **`2.360 m`** và **0%** ống đi đè qua mái nhà.
+- Tăng phiên bản **`v6.27.1`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.27.1`, cache-bust `?v=6.27.1`).
+
+---
+
 ## [v6.27.0] - 2026-12-31 (`2027_01`)
 ### 1 Hệ Thống Ống Chính Dùng Chung Toàn Khu (Cà Phê + Tiêu), Rải Tiêu Đúng Hướng Hàng & Đường Ống Mảnh Gọn
 - **Thống nhất mỗi khu đất chỉ có 1 hệ thống ống chính dùng chung ([demo_overlay.js](static/js/demo_overlay.js)):**
