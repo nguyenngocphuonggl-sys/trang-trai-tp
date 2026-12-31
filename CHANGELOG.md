@@ -4,6 +4,24 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.27.5] - 2026-12-31 (`2027_01`)
+### Đàn Chó Bám Đất Mềm Mại, Nền/Góc Hiên Nhà Phẳng Vững, Xóa Sạch Bền Vững & Tự Nối Nhánh 3 `SUB-` Tiết Kiệm `116 m` Ống
+- **Sửa lỗi đàn chó chui xuống đất & bo tròn tự nhiên ([farm3d.js](static/js/farm3d.js), [streetview_2d.js](static/js/streetview_2d.js)):**
+  - Chuyển `this.yardDogs3D` ra trực tiếp `this.farmRoot` theo **tọa độ thế giới** (giới hạn gọn trong dải cỏ xanh phía Tây sân `x ∈ [-20.1, -18.0]`, `z ∈ [42.2, 58.2]`) và cập nhật `y = getTerrainHeight(nx, nz) + 0.44 + hop` mỗi khung hình (trên mặt cỏ `+0.42`) — không còn con nào chui xuống đất ở cả 3D, 2.5D và 5D.
+  - Tạo hình lại 4 chú chó ta bằng các khối bo tròn mềm mại (thân/vai/hông, cổ + vòng cổ + chuông vàng, đầu tròn, mõm thon, mũi đen, 2 mắt, tai cụp, đuôi cong vẫy, 4 chân thon có bàn chân).
+- **Cố định phẳng nền nhà, hiên hồng đào & cột góc Tây-Bắc phía vườn rau ([farm3d.js](static/js/farm3d.js)):**
+  - Lấy cao độ cao nhất trên 6 điểm biên nhà + hiên (`hMaxCorner`) và đặt `hg.position.y = Math.max(gy + 0.48, hMaxCorner + 0.34)` → **không còn cỏ cắt chéo qua hiên gạch hồng**.
+  - Bệ móng đá ấm kéo sâu `-6.8 m`, thêm **len viền sáng (`porchTrim`)**, **2 bậc tam cấp phía Tây**, **đế cột đá (`cornerPlinth`)** và tăng độ dày `cornerPillar` (`0.50×3.65×0.50`), `lintelFront`/`lintelSide`/`recessCeil` giúp góc nhà gần vườn rau liền khối vững chắc.
+- **Sửa bền vững nút `🗑️ Xóa sạch toàn bộ đã ghim` ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Bổ sung `safeClonePlan()`, `persistPlans()` (tự xử lý `QuotaExceededError`), giải phóng bộ nhớ `geometry/material.dispose()` cho `ov.irrGroup3D`, và đồng bộ `ov.plan` + `ov.plans` + `draftPipe` + `selected` + `#irr-pinned-list` + chỉ số cả khi người dùng bấm lại lúc danh sách đang trống.
+- **Tự nối nhánh 3 `SUB-` cho mọi đoạn hàng rời, tiết kiệm `116 m` ống ở `CF-NHO` ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Gỡ điều kiện `|| segs.length === 1` khỏi `attachToMain` (`distFromHead <= 14`) để **không còn kéo ống rỗng 83,6 m bên Tây nhà/kho (`Col 1`) hay 42,8 m bên Đông Bắc (`Col 21`)**.
+  - Tự gom mọi đoạn rời nối qua **2 nhánh 3 `SUB-` (`Ø20`, xanh ngọc)**: **`32 m`** (nối `Col 1..6` Nam sân vào `Col 7`) và **`5 m`** (nối `Col 21` Đông vào `Col 20`), giảm ống nhánh `CF-NHO` từ **`2.082 m → 1.966 m` (`-116 m`)**, ống chính từ **`234 m → 228 m`**, chi phí dự kiến **`20.218.551 ₫ → 19.667.167 ₫`**.
+  - Nâng nhẹ cao độ hiển thị ống (`MAIN: 2.10`, `BRANCH: 1.62`) + đầu bịt xanh nhỏ tại mũi ống nhánh ven đường nhựa, và tự trả bán kính mặc định `5.0 m` khi chuyển về khu cà phê.
+- Tăng phiên bản **`v6.27.5`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.27.5`, cache-bust `?v=6.27.5`).
+
+---
+
 ## [v6.27.4] - 2026-12-31 (`2027_01`)
 ### Ống Chính Luôn Vàng Đậm, Tắt Vòng Tròn Đỏ Dưới Gốc Cây, Nhánh 3 `SUB-` Tránh Hiên/Kho, Hoàn Thiện Góc Nhà & Thêm Đàn Chó Ta Đi Lại
 - **Ống chính luôn màu vàng đậm ([demo_overlay.js](static/js/demo_overlay.js)):**

@@ -2326,29 +2326,47 @@ export class Farm3DEngine {
       const hs = infra.house, gy = this.getTerrainHeight(hs.center.x, hs.center.z);
       const hw = hs.size.depth; // 17.0 (chiều dài dọc Bắc->Nam trong local X)
       const hd = hs.size.width; // 14.2 (chiều ngang Đông->Tây trong local Z)
+      // Lấy cao độ cao nhất quanh cả 6 điểm biên nhà + hiên để nền nhà, hiên hồng & cột góc phía vườn rau LUÔN phẳng, không bị cỏ cắt chéo hay chênh vênh!
+      const hCornerSamples = [
+        [hs.center.x - hd * 0.5 - 3.8, hs.center.z - hw * 0.5],
+        [hs.center.x + hd * 0.5,       hs.center.z - hw * 0.5],
+        [hs.center.x - hd * 0.5 - 3.8, hs.center.z + hw * 0.5],
+        [hs.center.x + hd * 0.5,       hs.center.z + hw * 0.5],
+        [hs.center.x - hd * 0.5 - 3.8, hs.center.z],
+        [hs.center.x,                  hs.center.z],
+      ];
+      const hMaxCorner = Math.max(...hCornerSamples.map(([px, pz]) => this.getTerrainHeight(px, pz)));
       const hg = new THREE.Group();
-      // Đặt sàn nhà bám khớp lên mặt sân cỏ (+0.42), bệ móng đá ăn sâu xuống sườn dốc
-      hg.position.set(hs.center.x, gy + 0.38, hs.center.z);
+      hg.position.set(hs.center.x, Math.max(gy + 0.48, hMaxCorner + 0.34), hs.center.z);
       hg.rotation.y = -Math.PI / 2; // xoay dọc 90°: local +Z -> West (mặt đường), local +X -> South!
 
-      // Bệ đá nền nhà + bệ hiên & góc rửa ăn sâu xuống dốc đồi để KHÔNG BAO GIỜ hở gầm!
-      const foundationMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.94 });
-      const skirt = new THREE.Mesh(new THREE.BoxGeometry(hw + 0.6, 5.2, hd + 0.6), foundationMat);
-      skirt.position.set(0, -2.55, 0);
+      // Bệ đá nền nhà + bệ hiên & góc rửa ăn sâu xuống dốc đồi (màu đá ấm tự nhiên, KHÔNG hở gầm!)
+      const foundationMat = new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.92 });
+      const plinthTrimMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.85 });
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(hw + 0.65, 6.8, hd + 0.65), foundationMat);
+      skirt.position.set(0, -3.38, 0);
       hg.add(skirt);
 
       // Nền hiên gạch hồng đào phía trước & góc rửa nước lát gạch xanh bên phải + móng đặc xuống đất
-      const porchSkirt = new THREE.Mesh(new THREE.BoxGeometry(hw - 2.9, 5.0, 3.85), foundationMat);
-      porchSkirt.position.set(-1.5, -2.48, hd * 0.5 + 1.9);
-      const washSkirt = new THREE.Mesh(new THREE.BoxGeometry(3.1, 5.0, 3.85), foundationMat);
-      washSkirt.position.set(hw * 0.5 - 1.5, -2.48, hd * 0.5 + 1.9);
-      hg.add(porchSkirt, washSkirt);
+      const porchSkirt = new THREE.Mesh(new THREE.BoxGeometry(hw - 2.9, 6.6, 3.9), foundationMat);
+      porchSkirt.position.set(-1.5, -3.30, hd * 0.5 + 1.9);
+      const washSkirt = new THREE.Mesh(new THREE.BoxGeometry(3.15, 6.6, 3.9), foundationMat);
+      washSkirt.position.set(hw * 0.5 - 1.5, -3.30, hd * 0.5 + 1.9);
+      // Len viền sáng chạy quanh mép trên móng hiên giúp hiên liền khối, sắc nét
+      const porchTrim = new THREE.Mesh(new THREE.BoxGeometry(hw + 0.12, 0.16, 4.02), plinthTrimMat);
+      porchTrim.position.set(0.0, -0.06, hd * 0.5 + 1.94);
+      // 2 bậc tam cấp trước hiên dẫn xuống bãi cỏ phía Tây
+      const step1 = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.28, 0.42), plinthTrimMat);
+      step1.position.set(-3.2, -0.14, hd * 0.5 + 3.98);
+      const step2 = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.36, 0.42), foundationMat);
+      step2.position.set(-3.2, -0.44, hd * 0.5 + 4.36);
+      hg.add(porchSkirt, washSkirt, porchTrim, step1, step2);
 
       // Nền hiên gạch hồng đào phía trước & góc rửa nước lát gạch xanh bên phải
-      const porch = new THREE.Mesh(new THREE.BoxGeometry(hw - 3.0, 0.22, 3.8), new THREE.MeshStandardMaterial({ color: 0xf6c9ad, roughness: 0.78 }));
-      porch.position.set(-1.5, 0.11, hd * 0.5 + 1.9);
-      const washTile = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.23, 3.8), new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.55 }));
-      washTile.position.set(hw * 0.5 - 1.5, 0.12, hd * 0.5 + 1.9);
+      const porch = new THREE.Mesh(new THREE.BoxGeometry(hw - 3.0, 0.24, 3.8), new THREE.MeshStandardMaterial({ color: 0xf6c9ad, roughness: 0.78 }));
+      porch.position.set(-1.5, 0.12, hd * 0.5 + 1.9);
+      const washTile = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.25, 3.8), new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.55 }));
+      washTile.position.set(hw * 0.5 - 1.5, 0.125, hd * 0.5 + 1.9);
       const basin = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 0.9), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 }));
       basin.position.set(hw * 0.5 - 1.1, 0.46, hd * 0.5 + 1.5);
       const basinWater = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.08, 0.64), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.2 }));
@@ -2359,16 +2377,16 @@ export class Farm3DEngine {
 
       // Tường ngoài màu kem nhạt, khuyết hốc cửa hiên bên trái
       const wallMat = new THREE.MeshStandardMaterial({ color: 0xede9e0, roughness: 0.78 });
-      const floorTile = new THREE.Mesh(new THREE.BoxGeometry(hw - 0.2, 0.24, hd - 0.2), new THREE.MeshStandardMaterial({ color: 0xe6dac6, roughness: 0.72 }));
-      floorTile.position.y = 0.12; hg.add(floorTile);
+      const floorTile = new THREE.Mesh(new THREE.BoxGeometry(hw - 0.1, 0.28, hd - 0.1), new THREE.MeshStandardMaterial({ color: 0xe6dac6, roughness: 0.72 }));
+      floorTile.position.y = 0.14; hg.add(floorTile);
       const backW = new THREE.Mesh(new THREE.BoxGeometry(hw, 3.3, 0.35), wallMat); backW.position.set(0, 1.65, -hd * 0.5 + 0.17);
       const rightW = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.3, hd), wallMat); rightW.position.set(hw * 0.5 - 0.17, 1.65, 0);
       const leftW = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.3, hd - 3.2), wallMat); leftW.position.set(-hw * 0.5 + 0.17, 1.65, -1.6);
       const frontW = new THREE.Mesh(new THREE.BoxGeometry(hw - 3.2, 3.3, 0.35), wallMat); frontW.position.set(1.6, 1.65, hd * 0.5 - 0.17);
       const entryDoor = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.5, 0.18), new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 }));
       entryDoor.position.set(-hw * 0.5 + 1.6, 1.35, hd * 0.5 - 3.2);
-      const entryFloor = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.25, 3.4), new THREE.MeshStandardMaterial({ color: 0xe7b697, roughness: 0.8 }));
-      entryFloor.position.set(-hw * 0.5 + 1.6, 0.125, hd * 0.5 - 1.6);
+      const entryFloor = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.28, 3.4), new THREE.MeshStandardMaterial({ color: 0xe7b697, roughness: 0.8 }));
+      entryFloor.position.set(-hw * 0.5 + 1.6, 0.14, hd * 0.5 - 1.6);
       // 2 cửa sổ kính xanh khung nâu mặt trước
       const winFrameMat = new THREE.MeshStandardMaterial({ color: 0x7c4a21 });
       const winGlassMat = new THREE.MeshStandardMaterial({ color: 0x60a5fa, emissive: 0x0c4a6e, roughness: 0.2 });
@@ -2376,60 +2394,106 @@ export class Farm3DEngine {
       const w1G = new THREE.Mesh(new THREE.BoxGeometry(1.22, 1.22, 0.26), winGlassMat); w1G.position.copy(w1F.position);
       const w2F = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, 0.22), winFrameMat); w2F.position.set(2.9, 1.9, hd * 0.5 - 0.05);
       const w2G = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.3, 0.26), winGlassMat); w2G.position.copy(w2F.position);
-      // Cột góc vững chắc + dầm ngang trên + trần hiên thụt (KHÔNG còn góc nhà bị khuyết lỗ!)
-      const cornerPillar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 3.3, 0.42), wallMat);
-      cornerPillar.position.set(-hw * 0.5 + 0.21, 1.65, hd * 0.5 - 0.21);
-      const lintelFront = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.72, 0.36), wallMat);
-      lintelFront.position.set(-hw * 0.5 + 1.62, 2.94, hd * 0.5 - 0.18);
-      const lintelSide = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.72, 3.25), wallMat);
-      lintelSide.position.set(-hw * 0.5 + 0.18, 2.94, hd * 0.5 - 1.62);
-      const recessCeil = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.24, 3.3), wallMat);
+      // Cột góc dày có đế đá ăn xuống nền hiên + dầm & trần kín khít (KHÔNG hở góc phía vườn rau!)
+      const cornerPlinth = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.42, 0.64), plinthTrimMat);
+      cornerPlinth.position.set(-hw * 0.5 + 0.22, 0.18, hd * 0.5 - 0.22);
+      const cornerPillar = new THREE.Mesh(new THREE.BoxGeometry(0.50, 3.65, 0.50), wallMat);
+      cornerPillar.position.set(-hw * 0.5 + 0.22, 1.55, hd * 0.5 - 0.22);
+      const lintelFront = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.78, 0.40), wallMat);
+      lintelFront.position.set(-hw * 0.5 + 1.65, 2.95, hd * 0.5 - 0.20);
+      const lintelSide = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.78, 3.45), wallMat);
+      lintelSide.position.set(-hw * 0.5 + 0.20, 2.95, hd * 0.5 - 1.65);
+      const recessCeil = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.30, 3.5), wallMat);
       recessCeil.position.set(-hw * 0.5 + 1.65, 3.22, hd * 0.5 - 1.65);
-      const innerEntryWall = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.3, 3.25), wallMat);
+      const innerEntryWall = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.45, 3.35), wallMat);
       innerEntryWall.position.set(-hw * 0.5 + 3.2, 1.65, hd * 0.5 - 1.62);
-      hg.add(backW, rightW, leftW, frontW, entryDoor, entryFloor, w1F, w1G, w2F, w2G, cornerPillar, lintelFront, lintelSide, recessCeil, innerEntryWall);
+      hg.add(backW, rightW, leftW, frontW, entryDoor, entryFloor, w1F, w1G, w2F, w2G, cornerPlinth, cornerPillar, lintelFront, lintelSide, recessCeil, innerEntryWall);
 
-      // Đàn chó ta 4 con (Vàng, Đen/Mực, Trắng đốm, Nâu vện) đi lại & vẫy đuôi trước hiên nhà!
+      // Đàn chó ta 4 con đặt TRỰC TIẾP trên tọa độ THẾ GIỚI (farmRoot) -> luôn đứng ĐÚNG TRÊN mặt sân cỏ (+0.44), KHÔNG chui xuống đất!
       this.yardDogs3D = [];
       const dogDefs = [
-        [0xd99242, 0x92400e, 0xef4444, 0.96, -3.5, 11.4, 0.0, 0.62, 3.4, 1.0],  // Chó Vàng
-        [0x1f2937, 0x111827, 0xfacc15, 0.90,  0.8, 12.2, 1.6, 0.54, 2.8, 0.9],  // Chó Mực
-        [0xf5f5f4, 0x92400e, 0x3b82f6, 0.84, -6.0, 12.8, 3.2, 0.70, 2.6, 1.1],  // Chó Trắng đốm
-        [0x9a5b32, 0x5c3a21, 0x10b981, 0.74,  3.2, 11.6, 4.7, 0.78, 2.2, 0.85], // Chó con Nâu
+        // [coat, earCol, collarCol, sc, worldHomeX, worldHomeZ, phase, spd, ampX, ampZ]
+        [0xd99242, 0x92400e, 0xef4444, 0.96, -18.9, 46.8, 0.0, 0.58, 0.72, 2.8],  // Chó Vàng
+        [0x27272a, 0x111827, 0xfacc15, 0.90, -19.2, 51.4, 1.7, 0.52, 0.65, 2.6],  // Chó Mực
+        [0xf5f5f4, 0x9a5b32, 0x3b82f6, 0.86, -18.8, 44.2, 3.2, 0.66, 0.62, 2.1],  // Chó Trắng đốm
+        [0x9a5b32, 0x5c3a21, 0x10b981, 0.76, -19.3, 55.2, 4.7, 0.72, 0.60, 2.0],  // Chó con Nâu
       ];
-      dogDefs.forEach(([coat, earCol, collarCol, sc, hx, hz, ph, spd, ampX, ampZ]) => {
+      const darkNoseMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.35 });
+      const pawMat = new THREE.MeshStandardMaterial({ color: 0x3f2e21, roughness: 0.85 });
+      const bellMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.4, roughness: 0.35 });
+      dogDefs.forEach(([coat, earCol, collarCol, sc, wx, wz, ph, spd, ampX, ampZ]) => {
         const dg = new THREE.Group();
-        const coatMat = new THREE.MeshStandardMaterial({ color: coat, roughness: 0.78 });
+        const coatMat = new THREE.MeshStandardMaterial({ color: coat, roughness: 0.76 });
         const earMat = new THREE.MeshStandardMaterial({ color: earCol, roughness: 0.82 });
-        const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 0.44), coatMat);
-        body.position.set(0, 0.52, 0);
-        const chest = new THREE.Mesh(new THREE.SphereGeometry(0.24, 7, 7), coatMat);
-        chest.position.set(0.42, 0.54, 0);
-        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.035, 6, 10), new THREE.MeshStandardMaterial({ color: collarCol }));
-        collar.position.set(0.48, 0.66, 0); collar.rotation.y = Math.PI / 2;
-        const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.32, 0.34), coatMat);
-        head.position.set(0.62, 0.78, 0);
-        const snout = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.18), earMat);
-        snout.position.set(0.84, 0.72, 0);
-        const earL = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 4), earMat);
-        earL.position.set(0.56, 0.99, -0.12); earL.rotation.z = -0.25;
-        const earR = earL.clone(); earR.position.z = 0.12;
-        const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.055, 0.46, 5), coatMat);
-        tail.position.set(-0.56, 0.76, 0); tail.rotation.z = 0.75;
-        const legGeo = new THREE.BoxGeometry(0.13, 0.36, 0.13);
-        const legs = [
-          new THREE.Mesh(legGeo, coatMat), new THREE.Mesh(legGeo, coatMat),
-          new THREE.Mesh(legGeo, coatMat), new THREE.Mesh(legGeo, coatMat),
-        ];
-        legs[0].position.set(0.32, 0.22, -0.14);
-        legs[1].position.set(0.32, 0.22,  0.14);
-        legs[2].position.set(-0.32, 0.22, -0.14);
-        legs[3].position.set(-0.32, 0.22,  0.14);
-        dg.add(body, chest, collar, head, snout, earL, earR, tail, ...legs);
+        // Thân bo tròn tự nhiên (thân giữa + vai + hông)
+        const torso = new THREE.Mesh(new THREE.SphereGeometry(0.27, 10, 8), coatMat);
+        torso.scale.set(1.85, 0.92, 0.88);
+        torso.position.set(0, 0.52, 0);
+        const chest = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 8), coatMat);
+        chest.scale.set(1.05, 1.0, 0.92);
+        chest.position.set(0.32, 0.54, 0);
+        const rump = new THREE.Mesh(new THREE.SphereGeometry(0.23, 10, 8), coatMat);
+        rump.scale.set(1.0, 0.95, 0.88);
+        rump.position.set(-0.34, 0.52, 0);
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.18, 0.28, 8), coatMat);
+        neck.position.set(0.46, 0.70, 0);
+        neck.rotation.z = -0.35;
+        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.032, 7, 12), new THREE.MeshStandardMaterial({ color: collarCol, roughness: 0.5 }));
+        collar.position.set(0.47, 0.67, 0);
+        collar.rotation.y = Math.PI / 2;
+        const bell = new THREE.Mesh(new THREE.SphereGeometry(0.042, 7, 7), bellMat);
+        bell.position.set(0.60, 0.57, 0);
+        // Đầu tròn + mõm thon + mũi đen + 2 mắt đen + tai cụp mềm mại
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 9), coatMat);
+        head.scale.set(1.08, 0.96, 0.96);
+        head.position.set(0.59, 0.84, 0);
+        const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.12, 0.24, 8), coatMat);
+        snout.rotation.z = -Math.PI / 2;
+        snout.position.set(0.79, 0.79, 0);
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.048, 7, 7), darkNoseMat);
+        nose.position.set(0.91, 0.81, 0);
+        const eyeGeo = new THREE.SphereGeometry(0.028, 6, 6);
+        const eyeL = new THREE.Mesh(eyeGeo, darkNoseMat); eyeL.position.set(0.75, 0.89, -0.09);
+        const eyeR = new THREE.Mesh(eyeGeo, darkNoseMat); eyeR.position.set(0.75, 0.89,  0.09);
+        const earGeo = new THREE.SphereGeometry(0.095, 7, 7);
+        const earL = new THREE.Mesh(earGeo, earMat);
+        earL.scale.set(0.72, 1.45, 0.45);
+        earL.position.set(0.51, 0.90, -0.19);
+        earL.rotation.set(0.32, 0, 0.22);
+        const earR = new THREE.Mesh(earGeo, earMat);
+        earR.scale.set(0.72, 1.45, 0.45);
+        earR.position.set(0.51, 0.90, 0.19);
+        earR.rotation.set(-0.32, 0, 0.22);
+        // Đuôi cong vẫy quanh gốc
+        const tailPivot = new THREE.Group();
+        tailPivot.position.set(-0.52, 0.62, 0);
+        const tailSeg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.056, 0.30, 7), coatMat);
+        tailSeg1.position.set(-0.10, 0.12, 0); tailSeg1.rotation.z = 0.68;
+        const tailSeg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.038, 0.22, 7), earMat);
+        tailSeg2.position.set(-0.20, 0.29, 0); tailSeg2.rotation.z = 0.25;
+        tailPivot.add(tailSeg1, tailSeg2);
+        // 4 chân thon bo tròn có bàn chân sẫm
+        const legs = [];
+        [[0.30, -0.14], [0.30, 0.14], [-0.30, -0.14], [-0.30, 0.14]].forEach(([lx, lz]) => {
+          const lg = new THREE.Group();
+          lg.position.set(lx, 0.40, lz);
+          const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.34, 7), coatMat);
+          shin.position.y = -0.17;
+          const paw = new THREE.Mesh(new THREE.SphereGeometry(0.062, 7, 6), pawMat);
+          paw.scale.set(1.25, 0.65, 0.95);
+          paw.position.set(0.03, -0.35, 0);
+          lg.add(shin, paw);
+          legs.push(lg);
+        });
+        dg.add(torso, chest, rump, neck, collar, bell, head, snout, nose, eyeL, eyeR, earL, earR, tailPivot, ...legs);
         dg.scale.setScalar(sc);
-        dg.position.set(hx, 0.02, hz);
-        hg.add(dg);
-        this.yardDogs3D.push({ mesh: dg, tail, legs, hx, hz, ph, spd, ampX, ampZ });
+        dg.position.set(wx, this.getTerrainHeight(wx, wz) + 0.44, wz);
+        this.farmRoot.add(dg);
+        this.yardDogs3D.push({
+          mesh: dg, tail: tailPivot, legs,
+          wx, wz, ph, spd, ampX, ampZ,
+          minX: -20.1, maxX: -18.0, minZ: 42.2, maxZ: 58.2,
+        });
       });
 
       // Nội thất chi tiết (hiển thị khi bật "🏠 Nội thất" xem xuyên mái!)
@@ -4305,26 +4369,28 @@ export class Farm3DEngine {
         ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.1;
         ctx.beginPath(); ctx.moveTo(rkN.x, rkN.y); ctx.lineTo(rkM.x, rkM.y); ctx.lineTo(rSW.x, rSW.y); ctx.stroke();
       }
-      // 4 chú chó ta đi lại & vẫy đuôi trước hiên nhà (2.5D Fallback)
+      // 4 chú chó ta đi lại & vẫy đuôi trước hiên nhà trên sân cỏ phía Tây (2.5D Fallback — tọa độ thế giới, không đè hiên)
       const dogDefs2D = [
-        ['#d99242', '#92400e', 1.0,  -4.2, 0.0, 0.62, 3.2],
-        ['#1f2937', '#111827', 0.92,  0.8, 1.7, 0.54, 2.6],
-        ['#f5f5f4', '#92400e', 0.86, -6.5, 3.2, 0.70, 2.4],
-        ['#9a5b32', '#5c3a21', 0.76,  3.4, 4.7, 0.78, 2.0],
+        ['#d99242', '#92400e', 1.0,  -18.9, 46.8, 0.0, 0.58, 0.72, 2.8],
+        ['#27272a', '#111827', 0.92, -19.2, 51.4, 1.7, 0.52, 0.65, 2.6],
+        ['#f5f5f4', '#9a5b32', 0.86, -18.8, 44.2, 3.2, 0.66, 0.62, 2.1],
+        ['#9a5b32', '#5c3a21', 0.76, -19.3, 55.2, 4.7, 0.72, 0.60, 2.0],
       ];
-      dogDefs2D.forEach(([coat, dark, sc, offX, ph, spd, amp]) => {
-        const dx = offX + Math.sin(elapsed * spd + ph) * amp;
-        const dz = 11.4 + Math.cos(elapsed * spd * 0.8 + ph) * 1.1;
-        const dp = toW(dx, dz, gy + 0.15);
-        const facing = Math.cos(elapsed * spd + ph) >= 0 ? 1 : -1;
+      dogDefs2D.forEach(([coat, dark, sc, hx, hz, ph, spd, ampX, ampZ]) => {
+        const wx = Math.max(-20.1, Math.min(-18.0, hx + Math.sin(elapsed * spd + ph) * ampX));
+        const wz = Math.max(42.2, Math.min(58.2, hz + Math.cos(elapsed * spd * 0.78 + ph * 1.2) * ampZ));
+        const dp = this.projectFallbackPoint(wx, this.getTerrainHeight(wx, wz) + 0.48, wz, w, h);
+        const facing = Math.cos(elapsed * spd * 0.78 + ph * 1.2) >= 0 ? 1 : -1;
         const s = Math.max(2.2, 2.3 * c.zoom * sc);
-        const wag = Math.sin(elapsed * 9.0 + ph) * s * 0.35;
-        ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(dp.x, dp.y + s * 0.2, s * 0.9, s * 0.35, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = dark; ctx.lineWidth = Math.max(1.2, s * 0.38);
-        ctx.beginPath(); ctx.moveTo(dp.x - facing * s * 0.6, dp.y - s * 0.3); ctx.lineTo(dp.x - facing * s * 1.05, dp.y - s * 0.95 + wag * 0.4); ctx.stroke();
+        const wag = Math.sin(elapsed * 9.5 + ph) * s * 0.35;
+        ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(dp.x, dp.y + s * 0.18, s * 0.92, s * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = coat; ctx.lineWidth = Math.max(1.2, s * 0.34); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(dp.x - facing * s * 0.56, dp.y - s * 0.3); ctx.quadraticCurveTo(dp.x - facing * s * 0.95, dp.y - s * 0.7, dp.x - facing * s * 1.05, dp.y - s * 0.98 + wag * 0.4); ctx.stroke();
         ctx.fillStyle = coat; ctx.strokeStyle = dark; ctx.lineWidth = 0.7;
-        ctx.beginPath(); ctx.ellipse(dp.x, dp.y - s * 0.32, s * 0.72, s * 0.38, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.arc(dp.x + facing * s * 0.62, dp.y - s * 0.56, s * 0.34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(dp.x, dp.y - s * 0.34, s * 0.74, s * 0.40, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(dp.x + facing * s * 0.60, dp.y - s * 0.58, s * 0.35, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = dark;
+        ctx.beginPath(); ctx.ellipse(dp.x + facing * s * 0.90, dp.y - s * 0.52, s * 0.20, s * 0.13, 0, 0, Math.PI * 2); ctx.fill();
       });
     }
 
@@ -4660,19 +4726,20 @@ export class Farm3DEngine {
         });
       }
 
-      // Cập nhật đàn chó ta đi lại & vẫy đuôi trước hiên nhà (WebGL 3D)
+      // Cập nhật đàn chó ta đi lại & vẫy đuôi trên tọa độ THẾ GIỚI (luôn bám mặt sân cỏ +0.44, KHÔNG chui xuống đất!)
       if (this.yardDogs3D?.length) {
         this.yardDogs3D.forEach((dg) => {
           const t = elapsed * dg.spd + dg.ph;
           const tz = elapsed * dg.spd * 0.78 + dg.ph * 1.2;
-          const nx = dg.hx + Math.sin(t) * dg.ampX;
-          const nz = dg.hz + Math.cos(tz) * dg.ampZ;
+          const nx = Math.max(dg.minX, Math.min(dg.maxX, dg.wx + Math.sin(t) * dg.ampX));
+          const nz = Math.max(dg.minZ, Math.min(dg.maxZ, dg.wz + Math.cos(tz) * dg.ampZ));
           const vx = Math.cos(t) * dg.ampX * dg.spd;
           const vz = -Math.sin(tz) * dg.ampZ * dg.spd * 0.78;
-          dg.mesh.position.set(nx, 0.02 + Math.abs(Math.sin(elapsed * 6.5 + dg.ph)) * 0.04, nz);
+          const hop = Math.abs(Math.sin(elapsed * 6.5 + dg.ph)) * 0.04;
+          dg.mesh.position.set(nx, this.getTerrainHeight(nx, nz) + 0.44 + hop, nz);
           if (Math.hypot(vx, vz) > 0.01) dg.mesh.rotation.y = Math.atan2(-vz, vx);
-          dg.tail.rotation.x = Math.sin(elapsed * 10.5 + dg.ph) * 0.55;
-          const legSwing = Math.sin(elapsed * 8.0 + dg.ph) * 0.48;
+          dg.tail.rotation.x = Math.sin(elapsed * 10.5 + dg.ph) * 0.52;
+          const legSwing = Math.sin(elapsed * 8.0 + dg.ph) * 0.42;
           dg.legs[0].rotation.z = legSwing;
           dg.legs[1].rotation.z = -legSwing;
           dg.legs[2].rotation.z = -legSwing;

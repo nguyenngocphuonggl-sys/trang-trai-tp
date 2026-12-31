@@ -1142,10 +1142,10 @@ export class FarmStreetView {
         ['#9a5b32', '#5c3a21', '#10b981', 0.78,  5.5, 4.9, 0.74, 2.0],
       ];
       dogList.forEach(([coat, dark, collarCol, sc, offZ, ph, spd, ampZ]) => {
-        const dx = hs.center.x - hs.size.width * 0.5 - 5.2 + Math.cos(dNow * spd * 0.7 + ph) * 1.1;
-        const dz = hs.center.z + offZ + Math.sin(dNow * spd + ph) * ampZ;
+        const dx = Math.max(-20.1, Math.min(-18.0, -19.0 + Math.cos(dNow * spd * 0.7 + ph) * 0.75));
+        const dz = Math.max(42.2, Math.min(58.2, hs.center.z + offZ + Math.sin(dNow * spd + ph) * ampZ));
         const dir = Math.cos(dNow * spd + ph) >= 0 ? 1 : -1;
-        pushIfVisible(dx, dz, 0.04, (g) => {
+        pushIfVisible(dx, dz, 0.44, (g) => {
           const s = Math.max(4.0, 0.34 * g.p.s * sc);
           const x = g.p.x, y = g.p.y;
           const step = Math.sin(dNow * 7.5 + ph) * s * 0.25;
