@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.27.6';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.28.0';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -442,13 +442,42 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.27.6' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.28.0' } };
   if (body !== null) opts.body = JSON.stringify(body);
-  const res = await fetch(path, opts);
+  let res;
+  try {
+    res = await fetch(path, opts);
+  } catch (netErr) {
+    throw new Error('Mất kết nối mạng hoặc máy chủ đang tạm nghỉ. Dữ liệu CHƯA được lưu — vui lòng thử lại khi có mạng!');
+  }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.detail || json.message || `Lỗi HTTP ${res.status}`);
   return json;
 }
+
+// Khóa nút submit chống bấm trùng khi 4G chậm + báo lỗi rõ khi mất mạng
+async function withSubmitLock(formEl, fn) {
+  if (!formEl || formEl.dataset.submitting === '1') return;
+  formEl.dataset.submitting = '1';
+  const btn = formEl.querySelector('button[type="submit"]');
+  const oldTxt = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Đang lưu...'; }
+  try {
+    await fn();
+  } catch (err) {
+    showToast(err?.message || 'Không thể lưu dữ liệu. Vui lòng kiểm tra kết nối mạng!', true);
+  } finally {
+    delete formEl.dataset.submitting;
+    if (btn) { btn.disabled = false; btn.textContent = oldTxt; }
+  }
+}
+
+window.addEventListener('offline', () => showToast('⚠️ Đã mất kết nối mạng — các thay đổi chưa thể lưu lên máy chủ!', true));
+window.addEventListener('online', () => showToast('✅ Đã có mạng trở lại!'));
+window.addEventListener('unhandledrejection', (ev) => {
+  const msg = String(ev?.reason?.message || ev?.reason || '');
+  if (msg) showToast(msg, true);
+});
 
 function openModal(id) { document.getElementById(id)?.classList.add('open'); }
 function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
@@ -738,6 +767,7 @@ async function loadBootstrapData(preserveSelection = true) {
     if (document.getElementById('modal-pin-tree')?.classList.contains('open')) renderPinnedTreesList();
     if (state.activeTab === 'tab-harvest') renderCharts();
     window.__APP_READY__ = true;
+    window.dispatchEvent(new CustomEvent('tp:bootstrap-loaded'));
   } catch (err) {
     if (String(err.message || '').includes('PIN') || String(err.message || '').includes('401')) {
       showPinOverlay('Vui lòng nhập mã PIN để tiếp tục.');
@@ -756,7 +786,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.27.6'}`;
+  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.28.0'}`;
   const pondBadge = document.getElementById('kpi-pond-area-badge');
   if (pondBadge && state.data?.pond_areas) {
     const pa = state.data.pond_areas;
@@ -2413,11 +2443,24 @@ async function loadDocsLazily() {
   const ag = document.getElementById('agents-viewer');
   if (!cl && !ag) return;
   if (cl && cl.dataset.loaded === '1' && ag && ag.dataset.loaded === '1') return;
+  // Chỉ vai trò ADMIN mới gọi /api/docs — vai trò khác hiện thông báo gọn gàng, không báo lỗi đỏ
+  if (state.auth && state.auth.role && state.auth.role !== 'ADMIN') {
+    const notice = 'Tài liệu kỹ thuật nội bộ (CHANGELOG.md & AGENTS.md) chỉ dành cho vai trò Chủ trang trại (ADMIN).';
+    if (cl) { cl.textContent = notice; cl.dataset.loaded = '1'; }
+    if (ag) { ag.textContent = notice; ag.dataset.loaded = '1'; }
+    return;
+  }
   try {
     const docs = await apiCall('/api/docs');
     if (cl) { cl.textContent = docs.changelog_md || ''; cl.dataset.loaded = '1'; }
     if (ag) { ag.textContent = docs.agents_md || ''; ag.dataset.loaded = '1'; }
-  } catch (_) {}
+  } catch (err) {
+    const notice = String(err.message || '').includes('ADMIN')
+      ? 'Tài liệu kỹ thuật nội bộ chỉ dành cho vai trò Chủ trang trại (ADMIN).'
+      : `Chưa tải được tài liệu: ${err.message || 'Lỗi kết nối'}`;
+    if (cl) cl.textContent = notice;
+    if (ag) ag.textContent = notice;
+  }
 }
 
 function renderClosedPeriodsPanel() {
@@ -4353,99 +4396,111 @@ function bindUiEvents() {
 
   document.getElementById('form-expense').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target);
-    const editId = (document.getElementById('edit-expense-id')?.value || '').trim();
-    const isFixed = Boolean(document.getElementById('exp-is-fixed-asset')?.checked);
-    const payload = {
-      season: fd.get('season'), expense_date: fd.get('expense_date'), target_scope: fd.get('target_scope'),
-      plot_id: fd.get('plot_id') || null, category: fd.get('category'), item_name: fd.get('item_name'),
-      quantity: Number(fd.get('quantity') || 1), unit: fd.get('unit') || 'lần',
-      unit_price_vnd: parseMoney(fd.get('unit_price_vnd')),
-      price_unit: fd.get('price_unit') || fd.get('unit') || 'lần',
-      total_amount_vnd: parseMoney(fd.get('total_amount_vnd')),
-      is_fixed_asset: isFixed,
-      useful_life_years: isFixed ? Math.max(2, Number(fd.get('useful_life_years') || 5)) : 1,
-      salvage_value_vnd: isFixed ? Math.max(0, parseMoney(fd.get('salvage_value_vnd'))) : 0,
-      depreciation_start_year: isFixed ? Number(fd.get('depreciation_start_year') || String(fd.get('expense_date') || '2027').slice(0, 4)) : 0,
-      note: fd.get('note') || '',
-    };
-    const res = editId
-      ? await apiCall(`/api/expenses/${encodeURIComponent(editId)}`, 'PUT', { ...payload, expected_updated_at: state.editExpenseUpdatedAt ?? '' })
-      : await apiCall('/api/expenses', 'POST', payload);
-    state.editExpenseUpdatedAt = undefined;
-    document.getElementById('edit-expense-id').value = '';
-    showToast(res.message); closeModal('modal-expense'); e.target.reset(); await loadBootstrapData();
+    await withSubmitLock(e.target, async () => {
+      const fd = new FormData(e.target);
+      const editId = (document.getElementById('edit-expense-id')?.value || '').trim();
+      const isFixed = Boolean(document.getElementById('exp-is-fixed-asset')?.checked);
+      const payload = {
+        season: fd.get('season'), expense_date: fd.get('expense_date'), target_scope: fd.get('target_scope'),
+        plot_id: fd.get('plot_id') || null, category: fd.get('category'), item_name: fd.get('item_name'),
+        quantity: Number(fd.get('quantity') || 1), unit: fd.get('unit') || 'lần',
+        unit_price_vnd: parseMoney(fd.get('unit_price_vnd')),
+        price_unit: fd.get('price_unit') || fd.get('unit') || 'lần',
+        total_amount_vnd: parseMoney(fd.get('total_amount_vnd')),
+        is_fixed_asset: isFixed,
+        useful_life_years: isFixed ? Math.max(2, Number(fd.get('useful_life_years') || 5)) : 1,
+        salvage_value_vnd: isFixed ? Math.max(0, parseMoney(fd.get('salvage_value_vnd'))) : 0,
+        depreciation_start_year: isFixed ? Number(fd.get('depreciation_start_year') || String(fd.get('expense_date') || '2027').slice(0, 4)) : 0,
+        note: fd.get('note') || '',
+      };
+      const res = editId
+        ? await apiCall(`/api/expenses/${encodeURIComponent(editId)}`, 'PUT', { ...payload, expected_updated_at: state.editExpenseUpdatedAt ?? '' })
+        : await apiCall('/api/expenses', 'POST', payload);
+      state.editExpenseUpdatedAt = undefined;
+      document.getElementById('edit-expense-id').value = '';
+      showToast(res.message); closeModal('modal-expense'); e.target.reset(); await loadBootstrapData();
+    });
   });
 
   document.getElementById('form-harvest').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target);
-    const editId = (document.getElementById('edit-harvest-id')?.value || '').trim();
-    const payload = {
-      plot_id: fd.get('plot_id'), season: fd.get('season'), harvest_date: fd.get('harvest_date'),
-      crop_category: fd.get('crop_category'), product_state: fd.get('product_state'),
-      product_form: fd.get('product_form'),
-      quantity: Number(document.getElementById('harv-qty').value || 0),
-      unit: document.getElementById('harv-unit').value || 'kg',
-      price_unit: document.getElementById('harv-price-unit').value || 'kg',
-      unit_price_vnd: parseMoney(fd.get('unit_price_vnd')),
-    };
-    const res = editId
-      ? await apiCall(`/api/harvests/${encodeURIComponent(editId)}`, 'PUT', { ...payload, expected_updated_at: state.editHarvestUpdatedAt ?? '' })
-      : await apiCall('/api/harvests', 'POST', payload);
-    state.editHarvestUpdatedAt = undefined;
-    document.getElementById('edit-harvest-id').value = '';
-    showToast(res.message); closeModal('modal-harvest'); await loadBootstrapData();
+    await withSubmitLock(e.target, async () => {
+      const fd = new FormData(e.target);
+      const editId = (document.getElementById('edit-harvest-id')?.value || '').trim();
+      const payload = {
+        plot_id: fd.get('plot_id'), season: fd.get('season'), harvest_date: fd.get('harvest_date'),
+        crop_category: fd.get('crop_category'), product_state: fd.get('product_state'),
+        product_form: fd.get('product_form'),
+        quantity: Number(document.getElementById('harv-qty').value || 0),
+        unit: document.getElementById('harv-unit').value || 'kg',
+        price_unit: document.getElementById('harv-price-unit').value || 'kg',
+        unit_price_vnd: parseMoney(fd.get('unit_price_vnd')),
+      };
+      const res = editId
+        ? await apiCall(`/api/harvests/${encodeURIComponent(editId)}`, 'PUT', { ...payload, expected_updated_at: state.editHarvestUpdatedAt ?? '' })
+        : await apiCall('/api/harvests', 'POST', payload);
+      state.editHarvestUpdatedAt = undefined;
+      document.getElementById('edit-harvest-id').value = '';
+      showToast(res.message); closeModal('modal-harvest'); await loadBootstrapData();
+    });
   });
 
   document.getElementById('form-care').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target);
-    const res = await apiCall('/api/care-logs', 'POST', {
-      plot_id: fd.get('plot_id'), season: fd.get('season'), log_date: fd.get('log_date'),
-      activity_type: fd.get('activity_type'), target_scope: fd.get('target_scope') || 'COFFEE', title: fd.get('title'),
-      supply_id: fd.get('supply_id') || null, supply_qty: Number(fd.get('supply_qty') || 0),
-      labor_cost_vnd: parseMoney(fd.get('labor_cost_vnd')), update_plot_status: fd.get('update_plot_status') || null,
+    await withSubmitLock(e.target, async () => {
+      const fd = new FormData(e.target);
+      const res = await apiCall('/api/care-logs', 'POST', {
+        plot_id: fd.get('plot_id'), season: fd.get('season'), log_date: fd.get('log_date'),
+        activity_type: fd.get('activity_type'), target_scope: fd.get('target_scope') || 'COFFEE', title: fd.get('title'),
+        supply_id: fd.get('supply_id') || null, supply_qty: Number(fd.get('supply_qty') || 0),
+        labor_cost_vnd: parseMoney(fd.get('labor_cost_vnd')), update_plot_status: fd.get('update_plot_status') || null,
+      });
+      showToast(res.message); closeModal('modal-care'); e.target.reset(); await loadBootstrapData();
     });
-    showToast(res.message); closeModal('modal-care'); e.target.reset(); await loadBootstrapData();
   });
 
   document.getElementById('form-pest').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target);
-    const res = await apiCall('/api/pest-reports', 'POST', {
-      plot_id: fd.get('plot_id'), season: state.season === 'ALL' ? '2027' : state.season,
-      report_date: fd.get('report_date'), pest_name: fd.get('pest_name'),
-      severity: fd.get('severity'), affected_trees: Number(fd.get('affected_trees') || 1), treatment_plan: fd.get('treatment_plan'),
+    await withSubmitLock(e.target, async () => {
+      const fd = new FormData(e.target);
+      const res = await apiCall('/api/pest-reports', 'POST', {
+        plot_id: fd.get('plot_id'), season: state.season === 'ALL' ? '2027' : state.season,
+        report_date: fd.get('report_date'), pest_name: fd.get('pest_name'),
+        severity: fd.get('severity'), affected_trees: Number(fd.get('affected_trees') || 1), treatment_plan: fd.get('treatment_plan'),
+      });
+      showToast(res.message); closeModal('modal-pest'); e.target.reset(); await loadBootstrapData();
     });
-    showToast(res.message); closeModal('modal-pest'); e.target.reset(); await loadBootstrapData();
   });
 
   document.getElementById('form-edit-plot').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target);
-    const res = await apiCall(`/api/plots/${fd.get('plot_id')}`, 'PUT', {
-      name: fd.get('name'), status: fd.get('status'), variety: fd.get('variety'), intercrop_variety: fd.get('intercrop_variety'),
-      area_m2: Number(fd.get('area_m2')), planted_year: Number(fd.get('planted_year')), tree_count: Number(fd.get('tree_count')),
-      intercrop_count: Number(fd.get('intercrop_count') || 0),
-      row_orientation: fd.get('row_orientation') || 'HORIZONTAL',
-      row_spacing_m: Number(fd.get('row_spacing_m') || 3.0),
-      tree_spacing_m: Number(fd.get('tree_spacing_m') || 3.0),
-      moisture_percent: Number(fd.get('moisture_percent')), soil_ph: Number(fd.get('soil_ph')), notes: fd.get('notes'),
-      expected_updated_at: state.editPlotUpdatedAt ?? '',
+    await withSubmitLock(e.target, async () => {
+      const fd = new FormData(e.target);
+      const res = await apiCall(`/api/plots/${fd.get('plot_id')}`, 'PUT', {
+        name: fd.get('name'), status: fd.get('status'), variety: fd.get('variety'), intercrop_variety: fd.get('intercrop_variety'),
+        area_m2: Number(fd.get('area_m2')), planted_year: Number(fd.get('planted_year')), tree_count: Number(fd.get('tree_count')),
+        intercrop_count: Number(fd.get('intercrop_count') || 0),
+        row_orientation: fd.get('row_orientation') || 'HORIZONTAL',
+        row_spacing_m: Number(fd.get('row_spacing_m') || 3.0),
+        tree_spacing_m: Number(fd.get('tree_spacing_m') || 3.0),
+        moisture_percent: Number(fd.get('moisture_percent')), soil_ph: Number(fd.get('soil_ph')), notes: fd.get('notes'),
+        expected_updated_at: state.editPlotUpdatedAt ?? '',
+      });
+      state.editPlotUpdatedAt = undefined;
+      showToast(res.message); closeModal('modal-edit-plot'); await loadBootstrapData();
     });
-    state.editPlotUpdatedAt = undefined;
-    showToast(res.message); closeModal('modal-edit-plot'); await loadBootstrapData();
   });
 
   document.getElementById('form-supply').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target);
-    const res = await apiCall('/api/supplies', 'POST', {
-      name: fd.get('name'), category: fd.get('category'), unit: fd.get('unit'),
-      stock_quantity: Number(fd.get('stock_quantity')), min_threshold: Number(fd.get('min_threshold')), unit_price_vnd: parseMoney(fd.get('unit_price_vnd')),
+    await withSubmitLock(e.target, async () => {
+      const fd = new FormData(e.target);
+      const res = await apiCall('/api/supplies', 'POST', {
+        name: fd.get('name'), category: fd.get('category'), unit: fd.get('unit'),
+        stock_quantity: Number(fd.get('stock_quantity')), min_threshold: Number(fd.get('min_threshold')), unit_price_vnd: parseMoney(fd.get('unit_price_vnd')),
+      });
+      showToast(res.message); closeModal('modal-supply'); e.target.reset(); await loadBootstrapData();
     });
-    showToast(res.message); closeModal('modal-supply'); e.target.reset(); await loadBootstrapData();
   });
 
   document.getElementById('form-backup').addEventListener('submit', async (e) => {

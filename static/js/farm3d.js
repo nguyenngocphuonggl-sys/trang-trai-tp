@@ -908,7 +908,18 @@ export class Farm3DEngine {
     const paths = data.internal_paths || [];
     const arecaRow = data.areca_row || null;
     const arecaEast = data.areca_east_strip || null;
-    const specialTrees = data.special_trees || [];
+    const rawSpecialTrees = data.special_trees || [];
+    // Chống trùng kép: ẩn bất kỳ cây seed SP-* nào nếu người dùng đã có cây ghim tay CT-* cùng loại
+    const customTypesPresent = new Set(
+      rawSpecialTrees
+        .filter(s => String(s.id || '').startsWith('CT-'))
+        .map(s => String(s.type || '').toUpperCase())
+    );
+    const specialTrees = rawSpecialTrees.filter(s => {
+      const isSeedSp = String(s.id || '').startsWith('SP-');
+      if (isSeedSp && customTypesPresent.has(String(s.type || '').toUpperCase())) return false;
+      return true;
+    });
     const landmarks = data.landmarks || [];
 
     this.plotsDataMap.clear();

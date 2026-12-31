@@ -116,14 +116,15 @@ body.ov-demo-active.ov-kpi-hidden #ov-compact-kpis {
 [data-theme="dark"] .ov-kchip.c-cost .ov-kchip-val { color: #fcd34d; }
 [data-theme="dark"] .ov-kchip.c-pnl .ov-kchip-val { color: #93c5fd; }
 
-/* Mở rộng khung bản đồ 3D gốc lên >= 75% chiều cao màn hình! */
+/* Mở rộng khung bản đồ 3D gốc linh hoạt theo màn hình (không cắt la bàn/chú thích ở Laptop 1024×768!) */
 body.ov-demo-active .stage-3d-wrapper {
   height: calc(100vh - 150px) !important;
-  min-height: 675px !important;
+  min-height: 460px !important;
   flex: 1 1 auto;
 }
 body.ov-demo-active.ov-kpi-hidden .stage-3d-wrapper {
   height: calc(100vh - 90px) !important;
+  min-height: 460px !important;
 }
 
 /* Toàn màn hình cho riêng khung bản đồ 3D */
@@ -304,8 +305,36 @@ html[data-theme="light"] #plot-inspector-drawer #btn-close-drawer {
   border: 1px solid rgba(255, 255, 255, 0.40) !important;
 }
 @media (max-width: 900px) {
+  body.ov-demo-active .topbar {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    gap: 6px !important;
+  }
+  body.ov-demo-active .topbar-controls,
+  body.ov-demo-active .topbar-actions {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    max-width: 100% !important;
+  }
   body.ov-demo-active .hud-top-left {
-    max-width: calc(100% - 20px) !important;
+    max-width: calc(100% - 16px) !important;
+    left: 8px !important;
+    right: 8px !important;
+  }
+  body.ov-demo-active .ov-hud-top-right {
+    top: 72px !important;
+    left: 8px !important;
+    right: auto !important;
+    max-width: calc(100% - 16px) !important;
+    overflow-x: auto !important;
+    z-index: 25 !important;
+  }
+  body.ov-demo-active .hud-btn,
+  body.ov-demo-active .ov-hud-top-right .hud-btn,
+  body.ov-demo-active #btn-theme-toggle {
+    min-height: 44px !important;
+    display: inline-flex !important;
+    align-items: center !important;
   }
   .stage-3d-wrapper:has(#plot-inspector-drawer.open) .ov-hud-top-right {
     right: 8px;
@@ -313,9 +342,37 @@ html[data-theme="light"] #plot-inspector-drawer #btn-close-drawer {
     pointer-events: none;
   }
 }
-[data-theme="light"] .ov-hud-top-right {
-  background: rgba(255, 255, 255, 0.92);
-  border: 1.5px solid #9ca3af;
+html[data-theme="light"] .ov-hud-top-right {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1.5px solid #94a3b8 !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14) !important;
+}
+html[data-theme="light"] .hud-toolbar {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-color: #94a3b8 !important;
+}
+html[data-theme="light"] .hud-toolbar .hud-btn {
+  color: #0f172a !important;
+}
+html[data-theme="light"] .hud-toolbar .hud-btn.active {
+  color: #ffffff !important;
+}
+[data-theme="light"] .ov-hud-top-right .hud-btn {
+  color: #0f172a !important;
+  background: #f8fafc !important;
+  border-color: #94a3b8 !important;
+  font-weight: 700 !important;
+}
+[data-theme="light"] .ov-hud-top-right .hud-btn.active {
+  background: #065f46 !important;
+  color: #ffffff !important;
+  border-color: #065f46 !important;
+}
+[data-theme="dark"] .ov-hud-top-right .hud-btn {
+  color: #ecfdf5 !important;
+  background: rgba(15, 29, 23, 0.94) !important;
+  border-color: rgba(148, 163, 184, 0.55) !important;
+  font-weight: 700 !important;
 }
 
 /* Đảm bảo la bàn gốc luôn đầy đủ không bị cắt */
@@ -517,7 +574,7 @@ body.ov-hike-active .hud-crop-legend,
 
 @media (max-width: 900px) {
   body.ov-hike-active .hud-compass { display: none !important; }
-  #ov-hike-telemetry { top: 92px; left: 8px; max-width: calc(100% - 148px); font-size: 11px; padding: 4px 10px; }
+  #ov-hike-telemetry { top: 92px; left: 8px; right: 148px; max-width: calc(100% - 156px); font-size: 10.5px; padding: 4px 8px; white-space: normal; line-height: 1.25; }
   #ov-sv-hint { display: none !important; }
   .hk-profile-wrap { height: 62px; }
   .hk-pill { min-height: 28px; padding: 0 8px; font-size: 11px; }
@@ -635,14 +692,13 @@ body.ov-hike-active #hk-junction-bar.open { display: flex; }
   body.ov-demo-active header.topbar .global-filters {
     display: flex !important;
     flex-direction: row !important;
-    flex-wrap: nowrap !important;
+    flex-wrap: wrap !important;
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
-    overflow-x: auto !important;
+    overflow-x: visible !important;
     gap: 5px !important;
     padding-bottom: 2px;
-    scrollbar-width: thin;
     justify-content: flex-start !important;
   }
   body.ov-demo-active .global-filters .filter-group {
@@ -654,8 +710,9 @@ body.ov-hike-active #hk-junction-bar.open { display: flex; }
   body.ov-demo-active .global-filters select,
   body.ov-demo-active .global-filters button {
     white-space: nowrap !important;
-    flex-shrink: 0 !important;
-    height: 30px !important;
+    flex-shrink: 1 !important;
+    max-width: 148px !important;
+    min-height: 36px !important;
     font-size: 12px !important;
     padding: 0 7px !important;
   }
@@ -681,9 +738,10 @@ body.ov-hike-active #hk-junction-bar.open { display: flex; }
   body.ov-demo-active .hud-toolbar {
     max-width: 100% !important;
   }
-  .ov-hud-top-right {
-    top: 52px;
-    right: 8px;
+  body.ov-demo-active .ov-hud-top-right {
+    top: 72px !important;
+    left: 8px !important;
+    right: auto !important;
   }
   body.ov-demo-active .hud-compass {
     transform: scale(0.72);

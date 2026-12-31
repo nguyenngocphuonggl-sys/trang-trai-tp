@@ -7,15 +7,23 @@
 // =========================================================================
 
 import * as THREE from 'three';
-import { FarmStreetView } from './streetview_2d.js?v=6.27.6';
+import { FarmStreetView } from './streetview_2d.js?v=6.28.0';
 
-const UNIT_PRICES = {
-  PIPE_MAIN: { PVC: 22000, HDPE: 28000, PE: 16000 },
-  PIPE_BRANCH: { PVC: 9000, HDPE: 12000, PE: 3500 },
-  EMITTER: 12000,
-  VALVE: 65000,
-  PUMP: 6000000,
-};
+// Đọc đơn giá vật tư tưới ĐỘNG trực tiếp từ estimation_norms trong CSDL (khớp 100% với tab Dự trù!)
+// Khởi tạo mặc định: ống chính 18.000 ₫/m, ống nhánh PE 3.500 ₫/m, béc 8.500 ₫/cái.
+function getUnitPrices() {
+  const n = getData()?.estimation_norms || {};
+  const mainBase = Number(n.main_pipe_price_vnd ?? 18000);
+  const latBase = Number(n.lateral_pipe_price_vnd ?? 3500);
+  const emBase = Number(n.emitter_price_vnd ?? 8500);
+  return {
+    PIPE_MAIN: { PVC: mainBase, HDPE: Math.round(mainBase * 1.25), PE: Math.round(mainBase * 0.78) },
+    PIPE_BRANCH: { PVC: Math.round(latBase * 2.5), HDPE: Math.round(latBase * 3.2), PE: latBase },
+    EMITTER: emBase,
+    VALVE: 65000,
+    PUMP: 6000000,
+  };
+}
 const LS_KEY = 'tp_farm_irr_overlay_plans_v2';
 const fmtVnd = (n) => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0)) + ' ₫';
 const fmtNum = (n) => new Intl.NumberFormat('vi-VN').format(Math.round(n || 0));
@@ -237,7 +245,18 @@ function isInActiveZone(item, activeZone, isMainPipe = false) {
 function loadPlans() {
   try {
     const a = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
-    if (Array.isArray(a) && a.length) return a;
+    if (Array.isArray(a) && a.length) return a.map(p => ({
+      ...p,
+      pumps: Array.isArray(p?.pumps) ? p.pumps : [],
+      valves: Array.isArray(p?.valves) ? p.valves : [],
+      emitters: Array.isArray(p?.emitters) ? p.emitters : [],
+      pipes: Array.isArray(p?.pipes) ? p.pipes.map(pp => {
+        if (!pp || typeof pp !== 'object') return null;
+        let pts = Array.isArray(pp.pts) ? pp.pts.filter(pt => Array.isArray(pt) && pt.length >= 2) : [];
+        if (pts.length < 2 && Array.isArray(pp.from) && Array.isArray(pp.to)) pts = [pp.from.slice(0, 2), pp.to.slice(0, 2)];
+        return pts.length >= 2 ? { ...pp, kind: pp.kind === 'MAIN' ? 'MAIN' : 'BRANCH', mat: pp.mat || (pp.kind === 'MAIN' ? 'PVC' : 'PE'), pts } : null;
+      }).filter(Boolean) : [],
+    }));
   } catch {}
   return [structuredClone(DEFAULT_PLAN)];
 }
@@ -269,13 +288,135 @@ const syncUndoBtn = () => {
   if (btn) btn.disabled = !ov.undoStack.length && !hasDraft;
 };
 
-const safeClonePlan = (obj) => {
-  try { return structuredClone(obj); } catch {}
-  try { return JSON.parse(JSON.stringify(obj)); } catch {}
-  return { id: obj?.id || 'PA-1', name: obj?.name || 'PA1: Thiết kế tưới mới', pumps: [], valves: [], pipes: [], emitters: [] };
+const _normalizePipe = (pp) => {
+  if (!pp || typeof pp !== 'object') return null;
+  let pts = Array.isArray(pp.pts) ? pp.pts.filter(pt => Array.isArray(pt) && pt.length >= 2) : [];
+  if (pts.length < 2 && Array.isArray(pp.from) && Array.isArray(pp.to)) {
+    pts = [pp.from.slice(0, 2), pp.to.slice(0, 2)];
+  }
+  if (pts.length < 2) return null;
+  return {
+    ...pp,
+    id: pp.id || `PP-${Math.random().toString(36).slice(2, 7)}`,
+    kind: pp.kind === 'MAIN' ? 'MAIN' : 'BRANCH',
+    mat: pp.mat || (pp.kind === 'MAIN' ? 'PVC' : 'PE'),
+    pts,
+  };
 };
 
-const persistPlans = () => {
+const safeClonePlan = (obj) => {
+  let out = null;
+  try { out = structuredClone(obj); } catch {}
+  if (!out) { try { out = JSON.parse(JSON.stringify(obj)); } catch {} }
+  if (!out || typeof out !== 'object') {
+    return { id: obj?.id || 'PA-1', name: obj?.name || 'PA1: Thiết kế tưới mới', pumps: [], valves: [], pipes: [], emitters: [] };
+  }
+  out.pumps = Array.isArray(out.pumps) ? out.pumps : [];
+  out.valves = Array.isArray(out.valves) ? out.valves : [];
+  out.pipes = Array.isArray(out.pipes) ? out.pipes.map(_normalizePipe).filter(Boolean) : [];
+  out.emitters = Array.isArray(out.emitters) ? out.emitters : [];
+  return out;
+};
+
+let _irrServerSyncTimer = null;
+let _irrServerHydrated = false;
+
+const _planToApiPayload = (pl, isActive = false) => ({
+  id: pl.id,
+  name: pl.name || 'Phương án tưới',
+  is_active: !!isActive,
+  data: {
+    pumps: pl.pumps || [],
+    valves: pl.valves || [],
+    pipes: pl.pipes || [],
+    emitters: pl.emitters || [],
+  },
+});
+
+const _apiPlanToLocal = (row) => {
+  const d = row?.data || {};
+  return {
+    id: row.id,
+    name: row.name || 'Phương án tưới',
+    is_active: !!row.is_active,
+    updated_at: row.updated_at || '',
+    pumps: Array.isArray(d.pumps) ? d.pumps : [],
+    valves: Array.isArray(d.valves) ? d.valves : [],
+    pipes: Array.isArray(d.pipes) ? d.pipes.map(_normalizePipe).filter(Boolean) : [],
+    emitters: Array.isArray(d.emitters) ? d.emitters : [],
+  };
+};
+
+const _pushActivePlanToServer = (immediate = false) => {
+  const run = async () => {
+    try {
+      const resp = await fetch('/api/irrigation-plans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.28.0' },
+        body: JSON.stringify(_planToApiPayload(ov.plan, true)),
+      });
+      if (resp.ok) {
+        const j = await resp.json().catch(() => ({}));
+        if (j?.plan?.updated_at) ov.plan.updated_at = j.plan.updated_at;
+      }
+    } catch {}
+  };
+  if (_irrServerSyncTimer) { clearTimeout(_irrServerSyncTimer); _irrServerSyncTimer = null; }
+  if (immediate) run();
+  else _irrServerSyncTimer = setTimeout(run, 700);
+};
+
+async function hydrateIrrPlansFromServer() {
+  if (_irrServerHydrated) return;
+  _irrServerHydrated = true;
+  try {
+    const resp = await fetch('/api/irrigation-plans', { headers: { 'X-TP-Fresh': '6.28.0' } });
+    if (!resp.ok) return;
+    const j = await resp.json();
+    const serverPlans = Array.isArray(j.plans) ? j.plans.map(_apiPlanToLocal) : [];
+    const localHasItems = ov.plans.some(p => (p.pipes?.length || 0) + (p.emitters?.length || 0) + (p.pumps?.length || 0) + (p.valves?.length || 0) > 0);
+    const serverIds = new Set(serverPlans.map(p => p.id));
+    const localOnlyWithData = ov.plans.filter(p =>
+      !serverIds.has(p.id) &&
+      ((p.pipes?.length || 0) + (p.emitters?.length || 0) + (p.pumps?.length || 0) + (p.valves?.length || 0) > 0)
+    );
+    if (localOnlyWithData.length > 0 && localHasItems) {
+      // Chuyển an toàn (merge — không ghi đè mất phương án đã có trên server!)
+      const syncResp = await fetch('/api/irrigation-plans/sync', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.28.0' },
+        body: JSON.stringify({
+          plans: localOnlyWithData.map(p => _planToApiPayload(p, p.id === ov.activePlanId)),
+          active_plan_id: ov.activePlanId,
+          mode: 'merge',
+        }),
+      });
+      if (syncResp.ok) {
+        const sj = await syncResp.json();
+        const merged = Array.isArray(sj.plans) ? sj.plans.map(_apiPlanToLocal) : serverPlans;
+        if (merged.length) {
+          ov.plans = merged;
+          const act = ov.plans.find(p => p.is_active) || ov.plans[0];
+          ov.activePlanId = act.id;
+          ov.plan = safeClonePlan(act);
+          renderPlans(); rebuildIrrigation(false);
+          if (sj.inserted > 0) showDemoToast(`Đã đồng bộ ${sj.inserted} phương án tưới cũ từ trình duyệt lên máy chủ!`);
+        }
+        return;
+      }
+    }
+    if (serverPlans.length > 0) {
+      ov.plans = serverPlans;
+      const act = ov.plans.find(p => p.is_active) || ov.plans[0];
+      ov.activePlanId = act.id;
+      ov.plan = safeClonePlan(act);
+      localStorage.setItem(LS_KEY, JSON.stringify(ov.plans));
+      renderPlans(); rebuildIrrigation(false);
+    }
+  } catch {}
+}
+
+const persistPlans = (syncServer = true) => {
   try {
     const idx = ov.plans.findIndex(p => p.id === ov.activePlanId);
     const snap = { ...safeClonePlan(ov.plan), id: ov.activePlanId, name: (idx >= 0 ? ov.plans[idx].name : null) || ov.plan.name || 'PA1: Thiết kế tưới mới' };
@@ -290,6 +431,7 @@ const persistPlans = () => {
       localStorage.setItem(LS_KEY, JSON.stringify(only));
     } catch {}
   }
+  if (syncServer) _pushActivePlanToServer(false);
 };
 
 const pushUndo = () => {
@@ -711,7 +853,7 @@ function injectToolbarAndPanels() {
     btnIrr.classList.toggle('active', ov.irrOpen);
     panel.classList.toggle('open', ov.irrOpen);
     syncIrrCursor();
-    rebuildIrrigation();
+    rebuildIrrigation(false);
   });
   document.getElementById('irr-close').addEventListener('click', () => {
     ov.irrOpen = false;
@@ -725,7 +867,7 @@ function injectToolbarAndPanels() {
     panel.querySelectorAll('[data-tool]').forEach(x => x.classList.toggle('active', x === b));
     syncIrrCursor();
     syncUndoBtn();
-    rebuildIrrigation();
+    rebuildIrrigation(false);
     if (ov.tool === 'DELETE') showDemoToast('Chế độ Xóa: bấm vào ống, béc, van hoặc bơm trên bản đồ để xóa!');
     else if (ov.tool === 'MAIN_PIPE' || ov.tool === 'BRANCH_PIPE') showDemoToast('Bấm các điểm trên bản đồ để vẽ đường ống, sau đó bấm Hoàn tất!');
     else if (['EMITTER', 'PUMP', 'VALVE'].includes(ov.tool)) showDemoToast('Bấm lên vị trí bất kỳ trên bản đồ để ghim đối tượng!');
@@ -1481,18 +1623,19 @@ function injectToolbarAndPanels() {
   }));
   document.getElementById('irr-btn-est').addEventListener('click', () => {
     const st = computeStats();
+    const up = getUnitPrices();
     const modal = document.getElementById('modal-ov-kpi-detail');
-    document.getElementById('ov-modal-title').textContent = 'Dự trù vật tư tưới (xem trước — không ghi thật)';
+    document.getElementById('ov-modal-title').textContent = 'Dự trù vật tư tưới (đơn giá động từ CSDL — không ghi thật)';
     document.getElementById('ov-modal-body').innerHTML = `
-      <p style="margin:0 0 8px;"><strong>Không tự ghi vào chi phí thực tế.</strong> Độ phủ: <strong>${fmtNum(st.covered)} / ${fmtNum(st.total)}</strong> cây.</p>
+      <p style="margin:0 0 8px;"><strong>Không tự ghi vào chi phí thực tế.</strong> Độ phủ: <strong>${fmtNum(st.covered)} / ${fmtNum(st.total)}</strong> cây. Đơn giá đọc trực tiếp từ <strong>Tab Dự trù</strong>.</p>
       <table class="data-table">
         <thead><tr><th>Hạng mục</th><th class="num-col">SL</th><th class="num-col">Thành tiền</th></tr></thead>
         <tbody>
-          <tr><td>Ống chính</td><td style="text-align:right;">${fmtNum(st.mainM)} m</td><td style="text-align:right;">${fmtVnd(st.mainCost)}</td></tr>
-          <tr><td>Ống nhánh</td><td style="text-align:right;">${fmtNum(st.branchM)} m</td><td style="text-align:right;">${fmtVnd(st.branchCost)}</td></tr>
-          <tr><td>Béc tưới (12.000 ₫/cái)</td><td style="text-align:right;">${fmtNum(ov.plan.emitters.length)}</td><td style="text-align:right;">${fmtVnd(ov.plan.emitters.length * 12000)}</td></tr>
-          <tr><td>Van khóa (65.000 ₫/cái)</td><td style="text-align:right;">${ov.plan.valves.length}</td><td style="text-align:right;">${fmtVnd(ov.plan.valves.length * 65000)}</td></tr>
-          <tr><td>Máy bơm (6.000.000 ₫)</td><td style="text-align:right;">${ov.plan.pumps.length}</td><td style="text-align:right;">${fmtVnd(ov.plan.pumps.length * 6000000)}</td></tr>
+          <tr><td>Ống chính (PVC ${fmtVnd(up.PIPE_MAIN.PVC)}/m)</td><td style="text-align:right;">${fmtNum(st.mainM)} m</td><td style="text-align:right;">${fmtVnd(st.mainCost)}</td></tr>
+          <tr><td>Ống nhánh (PE ${fmtVnd(up.PIPE_BRANCH.PE)}/m)</td><td style="text-align:right;">${fmtNum(st.branchM)} m</td><td style="text-align:right;">${fmtVnd(st.branchCost)}</td></tr>
+          <tr><td>Béc tưới (${fmtVnd(up.EMITTER)}/cái)</td><td style="text-align:right;">${fmtNum(ov.plan.emitters.length)}</td><td style="text-align:right;">${fmtVnd(ov.plan.emitters.length * up.EMITTER)}</td></tr>
+          <tr><td>Van khóa (${fmtVnd(up.VALVE)}/cái)</td><td style="text-align:right;">${ov.plan.valves.length}</td><td style="text-align:right;">${fmtVnd(ov.plan.valves.length * up.VALVE)}</td></tr>
+          <tr><td>Máy bơm (${fmtVnd(up.PUMP)})</td><td style="text-align:right;">${ov.plan.pumps.length}</td><td style="text-align:right;">${fmtVnd(ov.plan.pumps.length * up.PUMP)}</td></tr>
           <tr style="font-weight:800;background:#f3f4f6;"><td colspan="2">Tổng dự kiến</td><td style="text-align:right;">${fmtVnd(st.cost)}</td></tr>
         </tbody>
       </table>`;
@@ -1500,11 +1643,12 @@ function injectToolbarAndPanels() {
   });
   document.getElementById('irr-plan-save').addEventListener('click', () => {
     const nm = (document.getElementById('irr-plan-name').value || '').trim() || `Phương án ${ov.plans.length + 1}`;
-    const c = structuredClone(ov.plan); c.id = `PA-${Date.now()}`; c.name = nm;
-    ov.plans.push(c); ov.activePlanId = c.id;
-    localStorage.setItem(LS_KEY, JSON.stringify(ov.plans));
+    const c = safeClonePlan(ov.plan); c.id = `PA-${Date.now()}`; c.name = nm;
+    ov.plans.push(c); ov.activePlanId = c.id; ov.plan = safeClonePlan(c);
+    persistPlans(false);
+    _pushActivePlanToServer(true);
     document.getElementById('irr-plan-name').value = '';
-    renderPlans(); showDemoToast(`Đã lưu "${nm}"!`);
+    renderPlans(); showDemoToast(`Đã lưu & đồng bộ "${nm}" lên máy chủ!`);
   });
 
   renderPlans();
@@ -1520,14 +1664,16 @@ function renderPlans() {
     </div>`).join('');
   box.querySelectorAll('[data-load-p]').forEach(el => el.addEventListener('click', () => {
     const f = ov.plans.find(x => x.id === el.dataset.loadP); if (!f) return;
-    ov.activePlanId = f.id; ov.plan = structuredClone(f); rebuildIrrigation(); renderPlans(); showDemoToast(`Đã nạp: ${f.name}`);
+    ov.activePlanId = f.id; ov.plan = safeClonePlan(f); rebuildIrrigation(false); renderPlans(); showDemoToast(`Đã nạp: ${f.name}`);
   }));
-  box.querySelectorAll('[data-del-p]').forEach(b => b.addEventListener('click', () => {
+  box.querySelectorAll('[data-del-p]').forEach(b => b.addEventListener('click', async () => {
     if (ov.plans.length <= 1) return;
-    ov.plans = ov.plans.filter(x => x.id !== b.dataset.delP);
-    localStorage.setItem(LS_KEY, JSON.stringify(ov.plans));
-    if (ov.activePlanId === b.dataset.delP) { ov.activePlanId = ov.plans[0].id; ov.plan = structuredClone(ov.plans[0]); }
-    rebuildIrrigation(); renderPlans();
+    const delId = b.dataset.delP;
+    ov.plans = ov.plans.filter(x => x.id !== delId);
+    try { localStorage.setItem(LS_KEY, JSON.stringify(ov.plans)); } catch {}
+    try { await fetch(`/api/irrigation-plans/${encodeURIComponent(delId)}`, { method: 'DELETE', headers: { 'X-TP-Fresh': '6.28.0' } }); } catch {}
+    if (ov.activePlanId === delId) { ov.activePlanId = ov.plans[0].id; ov.plan = safeClonePlan(ov.plans[0]); _pushActivePlanToServer(true); }
+    rebuildIrrigation(false); renderPlans();
   }));
 }
 
@@ -1715,6 +1861,7 @@ function enhanceWalk5DPanel() {
 
 // ==================== 4. TÍNH TOÁN & VẼ TƯỚI LÊN CẢ WEBGL 3D GỐC VÀ 2.5D FALLBACK GỐC ====================
 function computeStats() {
+  const up = getUnitPrices();
   const z = (ov.irrOpen && ov.targetZone && ov.targetZone !== 'ALL') ? ov.targetZone : 'ALL';
   const visPipes = z === 'ALL' ? ov.plan.pipes : ov.plan.pipes.filter(pp => isInActiveZone(pp, z, pp.kind === 'MAIN'));
   const visEmitters = z === 'ALL' ? ov.plan.emitters : ov.plan.emitters.filter(em => isInActiveZone(em, z));
@@ -1722,10 +1869,11 @@ function computeStats() {
   const visPumps = ov.plan.pumps;
   let mainM = 0, branchM = 0, mainCost = 0, branchCost = 0;
   visPipes.forEach(pp => {
+    if (!Array.isArray(pp?.pts) || pp.pts.length < 2) return;
     let len = 0;
     for (let i = 1; i < pp.pts.length; i++) len += Math.hypot(pp.pts[i][0] - pp.pts[i - 1][0], pp.pts[i][1] - pp.pts[i - 1][1]);
-    if (pp.kind === 'MAIN') { mainM += len; mainCost += len * (UNIT_PRICES.PIPE_MAIN[pp.mat] || 22000); }
-    else { branchM += len; branchCost += len * (UNIT_PRICES.PIPE_BRANCH[pp.mat] || 3500); }
+    if (pp.kind === 'MAIN') { mainM += len; mainCost += len * (up.PIPE_MAIN[pp.mat] ?? up.PIPE_MAIN.PVC); }
+    else { branchM += len; branchCost += len * (up.PIPE_BRANCH[pp.mat] ?? up.PIPE_BRANCH.PE); }
   });
   const targetTrees = z === 'ALL' ? getAllCoffeePoints() : getTargetTreesForZone(z);
   const dry = new Set(); let cov = 0;
@@ -1733,13 +1881,13 @@ function computeStats() {
     if (visEmitters.some(em => Math.hypot(tr.x - em.x, tr.z - em.z) <= Number(em.radius || 5))) cov++;
     else dry.add(tr.id);
   });
-  const cost = Math.round(mainCost + branchCost + visEmitters.length * 12000 + visValves.length * 65000 + visPumps.length * 6000000);
+  const cost = Math.round(mainCost + branchCost + visEmitters.length * up.EMITTER + visValves.length * up.VALVE + visPumps.length * up.PUMP);
   return { mainM, branchM, mainCost: Math.round(mainCost), branchCost: Math.round(branchCost), covered: cov, total: targetTrees.length, dry, cost, visPipes, visEmitters, visValves, visPumps };
 }
 
-function rebuildIrrigation() {
-  // Tự động lưu phương án đang chỉnh vào localStorage (chịu lỗi QuotaExceededError)
-  persistPlans();
+function rebuildIrrigation(syncServer = true) {
+  // Tự động lưu phương án vào cache local + đồng bộ DB server (chịu lỗi QuotaExceededError)
+  persistPlans(syncServer);
   window.__tpGetIrrPlan = () => ov.plan;
   const st = computeStats();
   ov.drySet = st.dry;
@@ -1831,7 +1979,7 @@ function rebuildIrrigation() {
     return out;
   };
   st.visPipes.forEach(pp => {
-    if (pp.pts.length < 2) return;
+    if (!Array.isArray(pp?.pts) || pp.pts.length < 2) return;
     const isSel = ov.selected?.type === 'PIPE' && ov.selected?.id === pp.id;
     // Nâng cao hơn & lấy mẫu dày 4m theo dốc đồi -> ống chính & nhánh cuối hàng ven đường KHÔNG bị đất/tán che!
     const lift = pp.kind === 'MAIN' ? 2.10 : 1.62;
@@ -3363,11 +3511,18 @@ injectToolbarAndPanels();
 enhanceWalk5DPanel();
 updateActiveTabClass();
 
+window.addEventListener('tp:bootstrap-loaded', () => {
+  syncCompactKpis();
+  hydrateIrrPlansFromServer();
+  rebuildIrrigation(false);
+});
+
 const timer = setInterval(() => {
   syncCompactKpis();
   attachEngineHooks();
   updateActiveTabClass();
   if (getEngine()?.rawFarmData && getData()?.kpis) {
+    hydrateIrrPlansFromServer();
     window.dispatchEvent(new Event('resize'));
     clearInterval(timer);
     // Theo dõi chuyển tab để bật/tắt bố cục thu gọn

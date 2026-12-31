@@ -126,16 +126,32 @@ def run_audit(base_url: str) -> Dict[str, Any]:
 
     # 5. Phiên bản, MCP, Tests & Sao lưu (20đ)
     c5: List[Dict[str, Any]] = []
-    c5.append({"label": "Có MCP Server riêng chỉ đọc (mcp_farm_server.py)", "points": 5, "ok": (ROOT / "mcp_farm_server.py").exists(), "location": "mcp_farm_server.py"})
+    c5.append({"label": "Có MCP Server riêng chỉ đọc (mcp_farm_server.py)", "points": 3, "ok": (ROOT / "mcp_farm_server.py").exists(), "location": "mcp_farm_server.py"})
     agents_txt = (ROOT / "AGENTS.md").read_text(encoding="utf-8") if (ROOT / "AGENTS.md").exists() else ""
-    c5.append({"label": "AGENTS.md quy định dùng cả MCP Server + MCP Web", "points": 5, "ok": ("tp-farm-mcp" in agents_txt and "kd_web_" in agents_txt), "location": "AGENTS.md"})
-    c5.append({"label": "Có bộ kiểm thử tự động tests/test_core.py (DB tạm)", "points": 5, "ok": (ROOT / "tests" / "test_core.py").exists(), "location": "tests/test_core.py"})
+    c5.append({"label": "AGENTS.md quy định dùng cả MCP Server + MCP Web", "points": 3, "ok": ("tp-farm-mcp" in agents_txt and "kd_web_" in agents_txt), "location": "AGENTS.md"})
+    c5.append({"label": "Có bộ kiểm thử tự động tests/test_core.py (DB tạm)", "points": 3, "ok": (ROOT / "tests" / "test_core.py").exists(), "location": "tests/test_core.py"})
     zips = sorted((ROOT / "exports").glob("TrangTraiTP_Portable_*.zip"))
     zip_ok = False
     if zips:
         with zipfile.ZipFile(zips[-1]) as zf:
-            zip_ok = zf.testzip() is None
-    c5.append({"label": f"Có gói ZIP di động hợp lệ ({len(zips)} file)", "points": 5, "ok": zip_ok, "location": "exports/"})
+            znames = set(zf.namelist())
+            has_core = any(n.endswith("/accounting_engine.py") for n in znames) and any(n.endswith("/demo_overlay.js") for n in znames)
+            no_secrets = not any(n.lower().endswith((".env", ".enc", ".key", ".pem", "/security.json")) for n in znames)
+            zip_ok = (zf.testzip() is None) and has_core and no_secrets
+    c5.append({"label": f"Gói ZIP di động đủ file & sạch secret ({len(zips)} file)", "points": 3, "ok": zip_ok, "location": "exports/"})
+    # Siết chặt kiểm tra độ khớp bảng backup/restore/drill + WAL + đồng bộ phiên bản
+    drill_txt = (ROOT / "scripts" / "backup_and_restore_drill.py").read_text(encoding="utf-8") if (ROOT / "scripts" / "backup_and_restore_drill.py").exists() else ""
+    req_tbls = ("material_purchases", "material_issues", "asset_events", "irrigation_plans", "closed_periods", "tree_overrides")
+    tbl_ok = all(t in app_txt and t in drill_txt for t in req_tbls)
+    c5.append({"label": "Backup/Restore/Drill phủ đủ bảng mới (kho/tài sản/tưới/khóa kỳ)", "points": 3, "ok": tbl_ok, "location": "app.py / backup_and_restore_drill.py"})
+    wal_ok = "PRAGMA journal_mode = WAL" in app_txt and "PRAGMA busy_timeout = 5000" in app_txt
+    c5.append({"label": "SQLite bật WAL + busy_timeout=5000", "points": 2, "ok": wal_ok, "location": "app.py -> get_db()"})
+    m_app_v = re.search(r'APP_VERSION\s*=\s*"([^"]+)"', app_txt)
+    m_idx_v = re.search(r'sidebar-version-label">v([^<]+)<', html_txt)
+    m_ps_v = re.search(r'\?v=([^"\s]+)', (ROOT / "launch_app.ps1").read_text(encoding="utf-8", errors="ignore")) if (ROOT / "launch_app.ps1").exists() else None
+    app_v = m_app_v.group(1) if m_app_v else ""
+    ver_sync = bool(app_v and m_idx_v and m_idx_v.group(1) == app_v and m_ps_v and m_ps_v.group(1) == app_v.replace(".", ""))
+    c5.append({"label": f"Đồng bộ phiên bản (app/index/launch_app = {app_v})", "points": 3, "ok": ver_sync, "location": "app.py / index.html / launch_app.ps1"})
     add_cat("5. Phiên bản, MCP & Sao lưu", 20, c5)
 
     total_score = round(sum(c["score"] for c in categories), 1)

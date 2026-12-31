@@ -2780,8 +2780,8 @@ html[data-theme="light"] #modal-rows .modal-header .drawer-close {
   }
   #btn-mobile-menu,
   .drawer-close {
-    min-width: 42px;
-    min-height: 42px;
+    min-width: 44px;
+    min-height: 44px;
   }
   .quick-action-bar .quick-btn {
     min-height: 38px;

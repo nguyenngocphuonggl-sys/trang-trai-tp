@@ -4,6 +4,26 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.28.0] - 2026-12-31 (`2027_01`)
+### Khắc Phục Toàn Bộ Phát Hiện Kiểm Toán: Đồng Bộ Turso Gốc, Đưa Hệ Thống Tưới Vào DB Server, Đơn Giá Động, Bảo Mật RBAC `/api/docs`, Khôi Phục Đủ 15 Bảng & Tối Ưu Responsive
+- **Mức Nghiêm trọng:**
+  - **Đồng bộ nguồn dữ liệu gốc (Single Source of Truth):** Đã sao lưu bản cũ `backups/farm_management_before_v6280_20261231_134428.db` (`610.304 B`) và đồng bộ `backups/latest_turso_backup.db` → `data/farm_management.db` (`675.840 B`). Giữ nguyên 2 cây ổi `CT-*` (`(31.32, -20.07)` và `(1.07, 23.8)`) chờ chủ vườn xác nhận tọa độ; không còn `SP-*` seed trùng.
+  - **Đồng bộ hệ thống tưới qua DB server ([app.py](app.py), [demo_overlay.js](static/js/demo_overlay.js)):** Bổ sung bảng `irrigation_plans` (`id, name, data_json, is_active, updated_at, deleted_at`) + API `GET/POST/PUT/DELETE` và `PUT /api/irrigation-plans/sync` (chuyển an toàn `merge` từ `localStorage` lên server, chống ghi đè bằng `expected_updated_at` → `409 Conflict`). Chuẩn hóa `pts` trong `loadPlans()`, `_apiPlanToLocal()`, `safeClonePlan()`, `computeStats()` và vẽ 3D để không lỗi khi nạp dữ liệu cũ/bên ngoài; bỏ `POST` thừa khi chỉ mở panel tưới.
+  - **Đơn giá tưới động từ CSDL ([demo_overlay.js](static/js/demo_overlay.js)):** Gỡ bỏ hoàn toàn bảng giá gán cứng `22.000 / 12.000`; đọc trực tiếp từ `estimation_norms` (khởi tạo mặc định **`18.000 ₫/m` ống chính, `3.500 ₫/m` ống nhánh PE, `8.500 ₫/cái` béc**).
+  - **Backup / Restore / Diễn tập khôi phục phủ đủ 15 bảng ([app.py](app.py), [backup_and_restore_drill.py](scripts/backup_and_restore_drill.py)):** Bổ sung `irrigation_plans`, `closed_periods`, `pepper_pole_positions`, `tree_overrides`, `material_purchases`, `material_issues`, `asset_events` và bảo toàn `deleted_at`. Sửa lỗi sắp xếp tên snapshot (`v6.7 > v6.28`) sang sắp xếp theo `mtime`.
+- **Mức Cao:**
+  - **Phân quyền `/api/docs` & khóa FastAPI docs ([app.py](app.py), [app.js](static/js/app.js)):** Giới hạn `/api/docs` chỉ cho `ADMIN` (`403` + ghi `audit_log` cho `EDITOR`/`VIEWER`/AI-RO); đồng bộ `include_docs` trong `/api/bootstrap`; tắt mặc định `/docs`, `/redoc`, `/openapi.json` (`TP_ENABLE_FASTAPI_DOCS=0`).
+  - **SQLite `WAL` + `busy_timeout=5000`**, sửa `api_export_csv` truyền thiếu `request` (`TypeError`), chống gửi trùng lặp `4s` (`deduplicated: True`) trên `POST /api/expenses` & `POST /api/harvests`, bổ sung `withSubmitLock`, cảnh báo `offline`/`online`/`unhandledrejection`.
+- **Mức Trung bình:**
+  - Bổ sung API liệt kê & xác minh bản sao lưu mã hóa (`.tpbak.enc`) cho `ADMIN` (`GET /api/snapshots/encrypted`, `POST /api/snapshots/encrypted/{fn}/verify`), xoay vòng `audit_log` giữ `5.000` dòng mới nhất, khóa phiên bản `requirements.txt`, siết chặt `scripts/self_audit.py` (kiểm tra ZIP, đủ bảng backup/restore/drill, `WAL`, đồng bộ phiên bản; sửa cảnh báo giả trên `security.json.example`).
+  - Sửa Responsive: Laptop `1024×768` thu gọn `.stage-3d-wrapper` (`min-height: 460px`) để thấy đủ `#hud-compass` & `#hud-crop-legend`; Mobile `390×844` xếp `.topbar` gọn 3 dòng (`Tháng:` `right = 373px <= 390px`), đẩy `#ov-hud-top-right` xuống dưới `.hud-toolbar` (`top: 72px`), `#ov-hike-telemetry` không bị minimap che, `#btn-mobile-menu` đạt `44×44px`; sửa theme sáng không bị kẹt nền tối khi xoay vòng nút `☀️ Sáng / 🌙 Tối`.
+- **Mức Thấp:**
+  - Đồng bộ `v6.28.0` trên `app.py`, `static/index.html`, `static/js/app.js`, `static/js/demo_overlay.js`, `launch_app.ps1`, `README.md`, `HUONG_DAN_DEPLOY_FREE.md`, `CHANGELOG.md`.
+  - Cập nhật `dong_goi_chuyen_may.bat` kéo bản `latest_turso_backup.db` mới nhất khi có `.env`.
+  - Tạo snapshot `v6.28.0_2026-12-31_140606.json` (`15/15` bảng drill PASS) và đóng gói 1 file ZIP sạch duy nhất `exports/TrangTraiTP_Portable_v6280_20261231_1406.zip`.
+
+---
+
 ## [v6.27.6] - 2026-12-31 (`2027_01`)
 ### Dựng Thẳng Bụi Rau Xanh, Viền Gỗ Luống Rau/Hoa Liền Khít & Triệt Tiêu Mảng Xanh Đâm Thủng Đất Cạnh Nhà Kho / Cây Ổi
 - **Cây rau dựng thẳng đứng tươi tự nhiên ([farm3d.js](static/js/farm3d.js)):**
@@ -923,6 +943,7 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ## Lịch Sử Bản Sao Lưu Dữ Liệu (Farm Data Snapshots)
 <!-- SNAPSHOT_HISTORY_START -->
+- `v4.0_tp_clean_start` (`Kỳ 2027_01` | `2026-12-31 13:52:17`) — Khởi tạo Trang trại T&P (bản sạch 0₫ doanh thu/chi phí, thêm Danh mục động, đơn vị kg/yến/tạ/tấn, tách Tươi/Nhân)
 - `v6.7.0.11_2026-12-24_144508` (`Kỳ 2027_01` | `2026-12-24 14:45:08`) — Sao lưu an toàn trước khi nâng cấp v6.8.0 (Render Free + Turso Cloud)
 - `v6.6.2.10_2026-12-24_132933` (`Kỳ 2027_01` | `2026-12-24 13:29:33`) — Chốt kiểm toán toàn hệ thống v6.6.2 (3 chi phí, 1 thu hoạch 16t tươi = 320tr, 24 danh mục, khấu hao TSCĐ & dự trù g/kg)
 - `v6.4.1.9_2026-12-24_085513` (`Kỳ 2027_01` | `2026-12-24 08:55:13`) — Chốt mốc v6.4.1 hoàn chỉnh (bản đồ 5D, 6 cây ghim, khoảng cách cây, Dự trù vật tư, khấu hao TSCĐ)

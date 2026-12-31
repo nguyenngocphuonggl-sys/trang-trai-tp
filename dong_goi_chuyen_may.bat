@@ -13,6 +13,15 @@ echo [1/3] Tam tat server cong 8686 (neu dang chay) de chot an toan co so du lie
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$conns = Get-NetTCPConnection -LocalPort 8686 -State Listen -ErrorAction SilentlyContinue; if($conns){ foreach($c in $conns){ try { Stop-Process -Id $c.OwningProcess -Force -ErrorAction SilentlyContinue } catch {} } }" >nul 2>nul
 timeout /t 1 /nobreak >nul
 
+if exist ".env" (
+  echo [1b/3] Phat hien .env — thu keo du lieu moi nhat tu Turso Cloud ve data\farm_management.db...
+  python scripts\sync_db_to_turso.py --pull 2>nul
+  if exist "backups\latest_turso_backup.db" (
+    copy /Y "backups\latest_turso_backup.db" "data\farm_management.db" >nul
+    echo       [OK] Da dong bo tu backups\latest_turso_backup.db vao data\farm_management.db!
+  )
+)
+
 echo [2/3] Dang dong goi du lieu moi nhat + ma nguon thanh file ZIP...
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
 "$ErrorActionPreference='Stop'; ^
