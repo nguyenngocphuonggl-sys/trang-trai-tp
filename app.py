@@ -77,7 +77,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 SNAPSHOT_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
-APP_VERSION = "6.28.0"
+APP_VERSION = "6.29.0"
 logger = logging.getLogger("tp_farm")
 if not logger.handlers:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -638,7 +638,7 @@ async def pin_auth_middleware(request: Request, call_next):
     if is_https_request(request):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     # Nếu tab cũ (không gửi X-TP-Fresh mới) gọi /api/bootstrap -> yêu cầu Chrome xóa cache cũ
-    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") != "6.28.0":
+    if path == "/api/bootstrap" and request.headers.get("X-TP-Fresh") != "6.29.0":
         response.headers["Clear-Site-Data"] = '"cache"'
     return response
 
@@ -1258,6 +1258,17 @@ def init_database() -> None:
                 (-65.0, -14.0),
             )
             conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('map_geometry_v6180', '1')")
+
+        # v6.29.0: Giữ nguyên CẢ 2 cây ổi CT-* trên Turso (cách nhau 53,3 m), chỉ đổi tên gợi ý dễ phân biệt (KHÔNG xóa!)
+        guava_lbl_flag = conn.execute("SELECT value FROM meta WHERE key = 'guava_distinct_labels_v6290'").fetchone()
+        if not guava_lbl_flag:
+            conn.execute(
+                "UPDATE custom_trees SET name = 'Cây ổi (Ao 2)' WHERE id = 'CT-202612291657228508' AND name = 'Cây ổi'"
+            )
+            conn.execute(
+                "UPDATE custom_trees SET name = 'Cây ổi (Nhà kho)' WHERE id = 'CT-202612291659040829' AND name = 'Cây ổi'"
+            )
+            conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('guava_distinct_labels_v6290', '1')")
 
 
 def seed_initial_data(
@@ -4205,12 +4216,44 @@ def api_download_snapshot(snapshot_id: str):
 
 # ---------- GHIM CÂY TỰ DO LÊN VỊ TRÍ CHỌN TRÊN BẢN ĐỒ 3D/5D ----------
 
+# Ngưỡng cảnh báo mặc định khi ghim/dời cây quá gần cây đã có (đơn vị: mét).
+# Có thể điều chỉnh tại 1 chỗ duy nhất này (và hằng số tương ứng ở static/js/app.js).
+TREE_PROXIMITY_THRESHOLD_M = 3.0
+
+
+def find_nearby_custom_trees(
+    conn: sqlite3.Connection,
+    x: float,
+    z: float,
+    exclude_id: Optional[str] = None,
+    threshold_m: float = TREE_PROXIMITY_THRESHOLD_M,
+) -> List[Dict[str, Any]]:
+    rows = conn.execute("SELECT id, tree_type AS type, name, x, z FROM custom_trees").fetchall()
+    hits: List[Dict[str, Any]] = []
+    for r in rows:
+        if exclude_id and r["id"] == exclude_id:
+            continue
+        dist = math.hypot(float(x) - float(r["x"]), float(z) - float(r["z"]))
+        if dist <= threshold_m:
+            hits.append({
+                "id": r["id"],
+                "type": r["type"],
+                "name": r["name"],
+                "x": float(r["x"]),
+                "z": float(r["z"]),
+                "distance_m": round(dist, 2),
+            })
+    hits.sort(key=lambda item: item["distance_m"])
+    return hits
+
+
 class CustomTreeCreate(BaseModel):
     tree_type: str = "ORANGE"
     name: str
     x: float
     z: float
     note: str = ""
+    confirm_overlap: bool = False
 
 
 @app.get("/api/estimation-norms")
@@ -4266,15 +4309,30 @@ def api_create_custom_tree(payload: CustomTreeCreate):
     tree_id = f"CT-{datetime.now().strftime('%Y%m%d%H%M%S%f')[:18]}"
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     t_type = (payload.tree_type or "OTHER").upper().strip()
+    nx = round(float(payload.x), 2)
+    nz = round(float(payload.z), 2)
     with get_db() as conn:
+        if not payload.confirm_overlap:
+            nearby = find_nearby_custom_trees(conn, nx, nz)
+            if nearby:
+                raise HTTPException(
+                    status_code=409,
+                    detail={
+                        "code": "PROXIMITY_WARNING",
+                        "threshold_m": TREE_PROXIMITY_THRESHOLD_M,
+                        "nearest": nearby[0],
+                        "nearby_trees": nearby[:5],
+                        "message": "Vị trí này quá gần cây đã có (nguy cơ trồng trùng). Bạn có muốn tiếp tục trồng không?",
+                    },
+                )
         conn.execute(
             "INSERT INTO custom_trees (id, tree_type, name, x, z, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (tree_id, t_type, clean_name, round(float(payload.x), 2), round(float(payload.z), 2), (payload.note or "").strip(), now_str),
+            (tree_id, t_type, clean_name, nx, nz, (payload.note or "").strip(), now_str),
         )
     return {
         "status": "ok",
         "id": tree_id,
-        "item": {"id": tree_id, "type": t_type, "name": clean_name, "x": round(float(payload.x), 2), "z": round(float(payload.z), 2), "note": (payload.note or "").strip(), "created_at": now_str},
+        "item": {"id": tree_id, "type": t_type, "name": clean_name, "x": nx, "z": nz, "note": (payload.note or "").strip(), "created_at": now_str},
         "message": f"Đã ghim '{clean_name}' lên bản đồ 5D!",
     }
 
@@ -4289,9 +4347,23 @@ def api_update_custom_tree(tree_id: str, payload: CustomTreeCreate):
     nz = round(float(payload.z), 2)
     note = (payload.note or "").strip()
     with get_db() as conn:
-        row = conn.execute("SELECT id, created_at FROM custom_trees WHERE id = ?", (tree_id,)).fetchone()
+        row = conn.execute("SELECT id, x, z, created_at FROM custom_trees WHERE id = ?", (tree_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Không tìm thấy cây đã ghim.")
+        moved_dist = math.hypot(nx - float(row["x"]), nz - float(row["z"]))
+        if not payload.confirm_overlap and moved_dist > 0.05:
+            nearby = find_nearby_custom_trees(conn, nx, nz, exclude_id=tree_id)
+            if nearby:
+                raise HTTPException(
+                    status_code=409,
+                    detail={
+                        "code": "PROXIMITY_WARNING",
+                        "threshold_m": TREE_PROXIMITY_THRESHOLD_M,
+                        "nearest": nearby[0],
+                        "nearby_trees": nearby[:5],
+                        "message": "Vị trí này quá gần cây đã có (nguy cơ trồng trùng). Bạn có muốn tiếp tục trồng không?",
+                    },
+                )
         conn.execute(
             "UPDATE custom_trees SET tree_type = ?, name = ?, x = ?, z = ?, note = ? WHERE id = ?",
             (t_type, clean_name, nx, nz, note, tree_id),

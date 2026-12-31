@@ -4,6 +4,23 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.29.0] - 2026-12-31 (`2027_01`)
+### Giữ Cả 2 Cây Ổi (Đổi Tên Phân Biệt), Cảnh Báo Khoảng Cách `3,0 m` Khi Ghim/Dời Cây & Gió Thổi Lệch Pha Vườn Rau (`crownPivot`)
+- **Giữ nguyên 2 cây ổi `CT-*` trên Turso (không xóa cây nào, [app.py](app.py)):**
+  - Migration idempotent `guava_distinct_labels_v6290` tự đổi tên phân biệt rõ (chỉ khi tên còn là `'Cây ổi'`, không ghi đè nếu chủ vườn tự đổi sau này):
+    - `CT-202612291657228508` (`(31.32, -20.07)`) → **`Cây ổi (Ao 2)`**
+    - `CT-202612291659040829` (`(1.07, 23.8)`) → **`Cây ổi (Nhà kho)`** *(cách nhau `53,3 m`)*
+- **Cảnh báo khoảng cách khi ghim/dời cây ([app.py](app.py), [app.js](static/js/app.js), [index.html](static/index.html)):**
+  - Hằng số dễ chỉnh **`TREE_PROXIMITY_THRESHOLD_M = 3.0`** (kiểm tra toàn bộ `custom_trees` ở cả backend & frontend) và **`ROW_TREE_PROXIMITY_THRESHOLD_M = 1.2`** (cảnh báo khi đè sát thân cà phê/trụ tiêu trên frontend, tránh báo nhầm giữa hàng `3 m × 3 m`).
+  - `POST /api/custom-trees` và `PUT /api/custom-trees/{id}` (khi di chuyển `> 0,05 m`, bỏ qua chính nó) trả `HTTP 409 PROXIMITY_WARNING` nếu chưa gửi `confirm_overlap: true`; vẫn giữ nguyên RBAC (`VIEWER` / `X-TP-AI-Mode: read-only` bị chặn `403`).
+  - Hộp thoại `#modal-proximity-confirm` (dùng chung cho WebGL 3D & 2.5D Fallback, cả Desktop & Mobile): nêu tên cây gần nhất, khoảng cách thực tế, ngưỡng **`3,0 m`**, câu cảnh báo rõ ràng, **`Tiếp tục`** (lưu/dời) và **`Hủy`** (không lưu, giữ nguyên vị trí cũ).
+- **Hiệu ứng gió thổi lung lay vườn rau `vegetable_bed` ([farm3d.js](static/js/farm3d.js)):**
+  - WebGL 3D: Tách riêng gốc/thân `stem` bám cố định trên luống đất và bọc toàn bộ lá ngoài + lá non + nõn trong **`crownPivot` (`y = 0.08`)**; mỗi bụi trong `4 × 10 = 40` bụi rau có `phase`, `speed`, `amp` riêng kết hợp sóng gió đợt (`gust`) theo tọa độ `(wx, wz)`. `0` cấp phát geometry/material mỗi khung hình.
+  - 2.5D Fallback: Giữ chấm gốc rau cố định tại `(p.x, p.y)`, chỉ lay nhẹ lá/nõn theo cùng hàm sóng gió nhẹ.
+- **Kiểm thử:** `15/15` unit tests (`test_15_guava_distinct_labels_and_proximity_warning` PASS), QA trực quan `1440×900` & `390×844` trên `8787` (`0` lỗi console/page), `self_audit.py` đạt `100.0/100`.
+
+---
+
 ## [v6.28.0] - 2026-12-31 (`2027_01`)
 ### Khắc Phục Toàn Bộ Phát Hiện Kiểm Toán: Đồng Bộ Turso Gốc, Đưa Hệ Thống Tưới Vào DB Server, Đơn Giá Động, Bảo Mật RBAC `/api/docs`, Khôi Phục Đủ 15 Bảng & Tối Ưu Responsive
 - **Mức Nghiêm trọng:**

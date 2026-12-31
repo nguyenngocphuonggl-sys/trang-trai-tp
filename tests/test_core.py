@@ -577,6 +577,97 @@ class TestFarmSecurityAndIntegrity(unittest.TestCase):
         self.client.delete(f"/api/inventory/issues/{iid}")
         self.client.delete(f"/api/inventory/purchases/{pid}")
 
+    def test_15_guava_distinct_labels_and_proximity_warning(self):
+        """Kiểm chứng v6.29.0: giữ 2 cây ổi đổi tên phân biệt + cảnh báo khoảng cách 3.0m khi ghim/dời cây + RBAC."""
+        # 1. Đổi tên idempotent 2 cây ổi CT-* (không xóa cây nào!)
+        with farm_app.get_db() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO custom_trees (id, tree_type, name, x, z, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                ("CT-202612291657228508", "GUAVA", "Cây ổi", 31.32, -20.07, "", "2026-12-29 16:57:22"),
+            )
+            conn.execute(
+                "INSERT OR REPLACE INTO custom_trees (id, tree_type, name, x, z, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                ("CT-202612291659040829", "GUAVA", "Cây ổi", 1.07, 23.8, "", "2026-12-29 16:59:04"),
+            )
+            conn.execute("DELETE FROM meta WHERE key = 'guava_distinct_labels_v6290'")
+        farm_app.init_database()
+        self._login("202768", {"X-Forwarded-For": "203.0.113.150"})
+        items = self.client.get("/api/custom-trees").json()["items"]
+        g1 = next(x for x in items if x["id"] == "CT-202612291657228508")
+        g2 = next(x for x in items if x["id"] == "CT-202612291659040829")
+        self.assertEqual(g1["name"], "Cây ổi (Ao 2)")
+        self.assertEqual(g2["name"], "Cây ổi (Nhà kho)")
+
+        # 2. Ghim xa (> 3.0 m) -> lưu thẳng 200
+        far = self.client.post("/api/custom-trees", json={
+            "tree_type": "MANGO", "name": "Xoài test xa", "x": 60.0, "z": 60.0,
+        })
+        self.assertEqual(far.status_code, 200)
+        far_id = far.json()["id"]
+
+        # 3. Ghim gần (<= 3.0 m) không confirm_overlap -> 409 PROXIMITY_WARNING, KHÔNG lưu
+        count_before = len(self.client.get("/api/custom-trees").json()["items"])
+        near = self.client.post("/api/custom-trees", json={
+            "tree_type": "ORANGE", "name": "Cam test gần", "x": 32.5, "z": -19.5,
+        })
+        self.assertEqual(near.status_code, 409)
+        det = near.json()["detail"]
+        self.assertEqual(det["code"], "PROXIMITY_WARNING")
+        self.assertEqual(det["threshold_m"], 3.0)
+        self.assertEqual(det["nearest"]["name"], "Cây ổi (Ao 2)")
+        self.assertIn("quá gần cây đã có", det["message"])
+        self.assertEqual(len(self.client.get("/api/custom-trees").json()["items"]), count_before)
+
+        # 4. Ghim gần có confirm_overlap=True -> lưu được 200
+        near_ok = self.client.post("/api/custom-trees", json={
+            "tree_type": "ORANGE", "name": "Cam test gần", "x": 32.5, "z": -19.5, "confirm_overlap": True,
+        })
+        self.assertEqual(near_ok.status_code, 200)
+        near_id = near_ok.json()["id"]
+
+        # 5. Dời cây vào sát cây khác (<= 3.0 m) -> 409 giữ nguyên tọa độ cũ; confirm_overlap=True -> 200
+        mv_warn = self.client.put(f"/api/custom-trees/{far_id}", json={
+            "tree_type": "MANGO", "name": "Xoài test xa", "x": 2.0, "z": 24.5,
+        })
+        self.assertEqual(mv_warn.status_code, 409)
+        self.assertEqual(mv_warn.json()["detail"]["nearest"]["name"], "Cây ổi (Nhà kho)")
+        after_cancel = next(x for x in self.client.get("/api/custom-trees").json()["items"] if x["id"] == far_id)
+        self.assertEqual((after_cancel["x"], after_cancel["z"]), (60.0, 60.0))
+
+        # Chỉ đổi tên (dời 0m) -> không cảnh báo
+        rename_ok = self.client.put(f"/api/custom-trees/{near_id}", json={
+            "tree_type": "ORANGE", "name": "Cam test đổi tên", "x": 32.5, "z": -19.5,
+        })
+        self.assertEqual(rename_ok.status_code, 200)
+
+        # Dời có confirm_overlap=True -> thành công
+        mv_ok = self.client.put(f"/api/custom-trees/{far_id}", json={
+            "tree_type": "MANGO", "name": "Xoài test xa", "x": 2.0, "z": 24.5, "confirm_overlap": True,
+        })
+        self.assertEqual(mv_ok.status_code, 200)
+        after_ok = next(x for x in self.client.get("/api/custom-trees").json()["items"] if x["id"] == far_id)
+        self.assertEqual((after_ok["x"], after_ok["z"]), (2.0, 24.5))
+
+        # 6. Chặn quyền AI chỉ đọc và VIEWER ngay cả khi gửi confirm_overlap=True
+        ai_block = self.client.post(
+            "/api/custom-trees",
+            json={"tree_type": "AVOCADO", "name": "Bơ AI", "x": 70.0, "z": 70.0, "confirm_overlap": True},
+            headers={"X-TP-AI-Mode": "read-only"},
+        )
+        self.assertEqual(ai_block.status_code, 403)
+        self._login("333444", {"X-Forwarded-For": "203.0.113.151"})
+        vw_block = self.client.post("/api/custom-trees", json={
+            "tree_type": "AVOCADO", "name": "Bơ VIEWER", "x": 70.0, "z": 70.0, "confirm_overlap": True,
+        })
+        self.assertEqual(vw_block.status_code, 403)
+
+        # Cleanup (trả quyền ADMIN)
+        self._login("202768", {"X-Forwarded-For": "203.0.113.152"})
+        self.client.delete(f"/api/custom-trees/{far_id}")
+        self.client.delete(f"/api/custom-trees/{near_id}")
+        self.client.delete("/api/custom-trees/CT-202612291657228508")
+        self.client.delete("/api/custom-trees/CT-202612291659040829")
+
 
 if __name__ == "__main__":
     unittest.main()

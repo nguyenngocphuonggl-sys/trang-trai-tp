@@ -2349,39 +2349,50 @@ export class Farm3DEngine {
           const stem = new THREE.Mesh(stemGeo, stemMat);
           stem.position.y = 0.09;
           plant.add(stem);
+          // Nhóm lá/nõn tách riêng quanh gốc thân (y=0.08): gốc bám chặt đất, chỉ phần lá phía trên lay nhẹ theo đợt gió!
+          const crownPivot = new THREE.Group();
+          crownPivot.position.y = 0.08;
           // 6 lá ngoài xòe chéo HƯỚNG LÊN (giống bụi cải xanh thật, không bị nằm bẹp/nghiêng!)
           for (let lfIdx = 0; lfIdx < 6; lfIdx++) {
             const ang = (lfIdx / 6) * Math.PI * 2 + (cl + r) * 0.38;
             const pv = new THREE.Group();
-            pv.position.y = 0.08;
             pv.rotation.y = ang;
             const blade = new THREE.Mesh(leafBladeGeo, leafMats[(lfIdx + cl + r) % 3]);
             blade.scale.set(0.76, 1.52, 0.30);
             blade.position.set(0, 0.22, 0.14);
             blade.rotation.x = 0.58; // mở ra ~33° từ trục thẳng đứng -> tán cúp tươi hướng lên!
             pv.add(blade);
-            plant.add(pv);
+            crownPivot.add(pv);
           }
           // 4 lá non bên trong dựng đứng hơn ôm lấy nõn rau vàng chanh
           for (let inIdx = 0; inIdx < 4; inIdx++) {
             const ang = (inIdx / 4) * Math.PI * 2 + 0.42 + (cl % 3) * 0.25;
             const pv = new THREE.Group();
-            pv.position.y = 0.11;
+            pv.position.y = 0.03;
             pv.rotation.y = ang;
             const blade = new THREE.Mesh(leafBladeGeo, innerLeafMat);
             blade.scale.set(0.60, 1.24, 0.28);
             blade.position.set(0, 0.20, 0.08);
             blade.rotation.x = 0.28;
             pv.add(blade);
-            plant.add(pv);
+            crownPivot.add(pv);
           }
           const heart = new THREE.Mesh(heartGeo, heartMat);
           heart.scale.set(0.92, 1.05, 0.92);
-          heart.position.y = 0.24;
-          plant.add(heart);
+          heart.position.y = 0.16;
+          crownPivot.add(heart);
+          plant.add(crownPivot);
           vg.add(plant);
-          // Lung lay gió rất nhẹ (~2.2° max) để cây luôn đứng thẳng tươi tự nhiên
-          this.swayingGarden3D.push({ mesh: plant, phase: lx * 0.48 + lz * 0.36 + r * 0.5, amp: 0.038, speed: 2.1 });
+          // Hiệu ứng gió tự nhiên: từng bụi rau lệch pha theo vị trí + nhịp gió đợt (gốc bám chặt mặt luống!)
+          const jitter = ((cl * 7 + r * 13) % 11) * 0.07;
+          this.swayingGarden3D.push({
+            mesh: crownPivot,
+            wx: lx,
+            wz: lz,
+            phase: lx * 0.62 + lz * 0.47 + r * 0.85 + jitter,
+            amp: 0.064 + (cl % 3) * 0.011,
+            speed: 1.65 + ((cl + r) % 4) * 0.16,
+          });
         }
       }
       this.farmRoot.add(vg);
@@ -4315,11 +4326,15 @@ export class Farm3DEngine {
           const pz = rz;
           const p = this.projectFallbackPoint(px, gy + 0.25, pz, w, h);
           const s = Math.max(2.0, 2.0 * c.zoom);
-          const sway = Math.sin(elapsed * 2.35 + px * 0.48 + pz * 0.36) * s * 0.28;
+          const gust = 0.62 + 0.38 * Math.sin(elapsed * 0.58 - px * 0.18 - pz * 0.12);
+          const sway = Math.sin(elapsed * 1.85 + px * 0.62 + pz * 0.47 + r * 0.8) * s * 0.26 * gust;
+          // Gốc rau bám cố định tại (p.x, p.y), chỉ tán lá & nõn trên lay nhẹ theo đợt gió (0 cấp phát thêm)
+          ctx.fillStyle = '#14532d';
+          ctx.beginPath(); ctx.arc(p.x, p.y + s * 0.04, s * 0.16, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#16a34a';
           for (let lf = 0; lf < 4; lf++) {
             const a = (lf / 4) * Math.PI * 2 + (cl + r) * 0.4;
-            ctx.beginPath(); ctx.ellipse(p.x + sway + Math.cos(a) * s * 0.36, p.y + Math.sin(a) * s * 0.24, s * 0.42, s * 0.28, a, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(p.x + sway * 0.85 + Math.cos(a) * s * 0.36, p.y + Math.sin(a) * s * 0.24, s * 0.42, s * 0.28, a, 0, Math.PI * 2); ctx.fill();
           }
           ctx.fillStyle = '#86efac';
           ctx.beginPath(); ctx.arc(p.x + sway * 1.15, p.y - s * 0.08, s * 0.26, 0, Math.PI * 2); ctx.fill();
@@ -4801,14 +4816,17 @@ export class Farm3DEngine {
         });
       }
 
-      // Hiệu ứng gió thổi lung lay nhẹ trên các luống rau & luống hoa (WebGL 3D)
+      // Hiệu ứng gió thổi lung lay nhẹ lệch pha theo đợt gió (chỉ xoay pivot có sẵn, 0 cấp phát mỗi khung hình!)
       if (this.swayingGarden3D?.length) {
         for (let gi = 0; gi < this.swayingGarden3D.length; gi++) {
           const item = this.swayingGarden3D[gi];
+          const wx = item.wx || 0;
+          const wz = item.wz || 0;
+          const gust = 0.62 + 0.38 * Math.sin(elapsed * 0.58 - wx * 0.16 - wz * 0.11);
           const w1 = Math.sin(elapsed * item.speed + item.phase);
-          const w2 = Math.sin(elapsed * item.speed * 1.85 + item.phase * 1.4) * 0.35;
-          item.mesh.rotation.z = (w1 + w2) * item.amp;
-          item.mesh.rotation.x = Math.cos(elapsed * item.speed * 0.82 + item.phase) * item.amp * 0.55;
+          const w2 = Math.sin(elapsed * item.speed * 1.72 + item.phase * 1.35) * 0.32;
+          item.mesh.rotation.z = (w1 + w2) * item.amp * gust;
+          item.mesh.rotation.x = Math.cos(elapsed * item.speed * 0.78 + item.phase) * item.amp * 0.52 * gust;
         }
       }
 

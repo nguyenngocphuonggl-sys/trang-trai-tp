@@ -7,7 +7,7 @@
 // - Hỗ trợ chọn đơn vị tính kg / yến / tạ / tấn & tách riêng ô Tươi / Nhân / Khô
 // ============================================================================
 
-import { Farm3DEngine } from '/static/js/farm3d.js?v=6.28.0';
+import { Farm3DEngine } from '/static/js/farm3d.js?v=6.29.0';
 
 function parseMoney(val) {
   const digits = String(val ?? '').replace(/[^\d]/g, '');
@@ -442,7 +442,7 @@ function showToast(msg, isError = false) {
 }
 
 async function apiCall(path, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.28.0' } };
+  const opts = { method, headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.29.0' } };
   if (body !== null) opts.body = JSON.stringify(body);
   let res;
   try {
@@ -451,8 +451,125 @@ async function apiCall(path, method = 'GET', body = null) {
     throw new Error('Mất kết nối mạng hoặc máy chủ đang tạm nghỉ. Dữ liệu CHƯA được lưu — vui lòng thử lại khi có mạng!');
   }
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.detail || json.message || `Lỗi HTTP ${res.status}`);
+  if (!res.ok) {
+    const det = json.detail;
+    const msg = typeof det === 'string' ? det : (det?.message || json.message || `Lỗi HTTP ${res.status}`);
+    const err = new Error(msg);
+    err.status = res.status;
+    err.detail = det;
+    throw err;
+  }
   return json;
+}
+
+// Ngưỡng cảnh báo trồng trùng (đơn vị: mét) — khớp hằng số ở app.py
+// TREE_PROXIMITY_THRESHOLD_M: kiểm tra toàn bộ cây ghim (custom_trees)
+// ROW_TREE_PROXIMITY_THRESHOLD_M: chỉ cảnh báo khi đè sát gốc cây cà phê/cau/trụ tiêu (tránh báo nhầm giữa hàng 3m x 3m)
+const TREE_PROXIMITY_THRESHOLD_M = 3.0;
+const ROW_TREE_PROXIMITY_THRESHOLD_M = 1.2;
+
+function confirmProximityModal(info = {}) {
+  return new Promise((resolve) => {
+    const modal = document.getElementById('modal-proximity-confirm');
+    const msgEl = document.getElementById('prox-confirm-msg');
+    const detEl = document.getElementById('prox-confirm-detail');
+    const btnOk = document.getElementById('btn-prox-continue');
+    const btnCancel = document.getElementById('btn-prox-cancel');
+    const btnClose = document.getElementById('btn-prox-close');
+    if (!modal || !btnOk || !btnCancel) {
+      resolve(window.confirm(info.message || 'Vị trí này quá gần cây đã có (nguy cơ trồng trùng). Bạn có muốn tiếp tục trồng không?'));
+      return;
+    }
+    if (msgEl) msgEl.textContent = info.message || 'Vị trí này quá gần cây đã có (nguy cơ trồng trùng). Bạn có muốn tiếp tục trồng không?';
+    const items = Array.isArray(info.nearby_trees) && info.nearby_trees.length
+      ? info.nearby_trees
+      : (info.nearest ? [info.nearest] : []);
+    const thresh = Number(info.threshold_m || TREE_PROXIMITY_THRESHOLD_M).toFixed(1).replace('.', ',');
+    if (detEl) {
+      detEl.innerHTML = items.map(it => {
+        const dStr = Number(it.distance_m ?? 0).toFixed(2).replace('.', ',');
+        return `<div>• <strong>${escapeHtml(it.name || 'Cây đã có')}</strong> — cách <strong>${dStr} m</strong></div>`;
+      }).join('') + `<div style="margin-top:4px;font-size:12.5px;opacity:0.9;">Ngưỡng cảnh báo đang dùng: <strong>${thresh} m</strong></div>`;
+    }
+    const finish = (choice) => {
+      modal.classList.remove('open');
+      btnOk.removeEventListener('click', onOk);
+      btnCancel.removeEventListener('click', onCancel);
+      btnClose?.removeEventListener('click', onCancel);
+      modal.removeEventListener('click', onBackdrop);
+      resolve(choice);
+    };
+    const onOk = () => finish(true);
+    const onCancel = () => finish(false);
+    const onBackdrop = (ev) => { if (ev.target === modal) finish(false); };
+    btnOk.addEventListener('click', onOk);
+    btnCancel.addEventListener('click', onCancel);
+    btnClose?.addEventListener('click', onCancel);
+    modal.addEventListener('click', onBackdrop);
+    modal.classList.add('open');
+  });
+}
+
+function findNearbyPlotCropTree(x, z, thresholdM = ROW_TREE_PROXIMITY_THRESHOLD_M) {
+  const f3d = state.farm3d;
+  if (!f3d) return null;
+  let best = null;
+  const check = (px, pz, label) => {
+    const d = Math.hypot(Number(x) - Number(px), Number(z) - Number(pz));
+    if (d <= thresholdM && (!best || d < best.distance_m)) {
+      best = { name: label, distance_m: Math.round(d * 100) / 100, x: px, z: pz };
+    }
+  };
+  if (f3d.plotCropPoints && typeof f3d.plotCropPoints.forEach === 'function') {
+    f3d.plotCropPoints.forEach((pts, plotId) => {
+      const plot = (state.data?.plots || []).find(p => p.id === plotId);
+      const lbl = `Cây cà phê (${plot?.code || plotId})`;
+      (pts || []).forEach(p => { if (Array.isArray(p) && p.length >= 2) check(p[0], p[1], lbl); });
+    });
+  }
+  if (Array.isArray(f3d.pepperTreeMeshes)) {
+    f3d.pepperTreeMeshes.forEach(pm => {
+      const ud = pm?.userData?.pepperInfo || pm?.userData;
+      if (ud && typeof ud.x === 'number' && typeof ud.z === 'number') check(ud.x, ud.z, 'Trụ tiêu');
+    });
+  }
+  return best;
+}
+
+async function saveCustomTreeWithProximityCheck(url, method, payload, opts = {}) {
+  const body = { ...payload };
+  const role = state.auth?.role || 'ADMIN';
+  // Chặn sớm VIEWER / AI chỉ đọc ở backend (luôn để backend trả 403 chuẩn + audit_log nếu không có quyền)
+  const canWarnClient = role !== 'VIEWER' && !state.auth?.ai_readonly;
+  if (canWarnClient && opts.checkCropOverlap !== false && !body.confirm_overlap) {
+    const oldDist = opts.oldPos ? Math.hypot(Number(body.x) - opts.oldPos.x, Number(body.z) - opts.oldPos.z) : 999;
+    if (oldDist > 0.05) {
+      const list = state.data?.custom_trees || [];
+      const nearCustom = list.some(t => t.id !== opts.excludeId && Math.hypot(Number(body.x) - Number(t.x), Number(body.z) - Number(t.z)) <= TREE_PROXIMITY_THRESHOLD_M);
+      if (!nearCustom) {
+        const cropHit = findNearbyPlotCropTree(body.x, body.z);
+        if (cropHit) {
+          const ok = await confirmProximityModal({
+            threshold_m: ROW_TREE_PROXIMITY_THRESHOLD_M,
+            nearest: cropHit,
+            nearby_trees: [cropHit],
+            message: 'Vị trí này quá gần cây đã có (nguy cơ trồng trùng). Bạn có muốn tiếp tục trồng không?',
+          });
+          if (!ok) return null;
+        }
+      }
+    }
+  }
+  try {
+    return await apiCall(url, method, body);
+  } catch (err) {
+    if (err?.status === 409 && err?.detail?.code === 'PROXIMITY_WARNING') {
+      const ok = await confirmProximityModal(err.detail);
+      if (!ok) return null;
+      return await apiCall(url, method, { ...body, confirm_overlap: true });
+    }
+    throw err;
+  }
 }
 
 // Khóa nút submit chống bấm trùng khi 4G chậm + báo lỗi rõ khi mất mạng
@@ -786,7 +903,7 @@ function renderKpisAndBadges() {
   if (snapBadge) snapBadge.textContent = String(snapshots.length);
   const verLabel = document.getElementById('sidebar-version-label');
   const verSub = document.getElementById('sidebar-version-sub');
-  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.28.0'}`;
+  if (verLabel) verLabel.textContent = `v${state.data?.version || '6.29.0'}`;
   const pondBadge = document.getElementById('kpi-pond-area-badge');
   if (pondBadge && state.data?.pond_areas) {
     const pa = state.data.pond_areas;
@@ -4002,15 +4119,24 @@ function bindUiEvents() {
       showToast('Vui lòng nhập tên cây!', true);
       return;
     }
-    const res = editId
-      ? await apiCall(`/api/custom-trees/${encodeURIComponent(editId)}`, 'PUT', { tree_type, name, x, z, note })
-      : await apiCall('/api/custom-trees', 'POST', { tree_type, name, x, z, note });
-    showToast(res.message);
-    document.getElementById('pin-tree-note').value = '';
-    if (document.getElementById('pin-tree-edit-id')) document.getElementById('pin-tree-edit-id').value = '';
-    await loadBootstrapData();
-    closeModal('modal-pin-tree');
-    state.farm3d?.focusPoint3D(x, z);
+    try {
+      const oldTree = editId ? (state.data?.custom_trees || []).find(t => t.id === editId) : null;
+      const res = editId
+        ? await saveCustomTreeWithProximityCheck(`/api/custom-trees/${encodeURIComponent(editId)}`, 'PUT', { tree_type, name, x, z, note }, { excludeId: editId, oldPos: oldTree ? { x: Number(oldTree.x), z: Number(oldTree.z) } : null })
+        : await saveCustomTreeWithProximityCheck('/api/custom-trees', 'POST', { tree_type, name, x, z, note });
+      if (!res) {
+        showToast('Đã hủy thao tác — không lưu thay đổi.');
+        return;
+      }
+      showToast(res.message);
+      document.getElementById('pin-tree-note').value = '';
+      if (document.getElementById('pin-tree-edit-id')) document.getElementById('pin-tree-edit-id').value = '';
+      await loadBootstrapData();
+      closeModal('modal-pin-tree');
+      state.farm3d?.focusPoint3D(x, z);
+    } catch (err) {
+      showToast(err.message || 'Không lưu được cây!', true);
+    }
   });
 
   // Drawer
@@ -4796,9 +4922,10 @@ document.addEventListener('DOMContentLoaded', async () => {
           const pd = state.plantingDraft;
           state.plantingDraft = null;
           try {
-            const res = await apiCall('/api/custom-trees', 'POST', {
+            const res = await saveCustomTreeWithProximityCheck('/api/custom-trees', 'POST', {
               tree_type: pd.tree_type, name: pd.name, x: pt.x, z: pt.z, note: pd.note,
             });
+            if (!res) { showToast('Đã hủy trồng cây — không tạo bản ghi.'); return; }
             showToast(res.message);
             await loadBootstrapData();
             state.farm3d?.focusPoint3D(pt.x, pt.z);
@@ -4810,9 +4937,11 @@ document.addEventListener('DOMContentLoaded', async () => {
           state.movingActionTree = null;
           try {
             if (mt.kind === 'CUSTOM' && mt.customId) {
-              const res = await apiCall(`/api/custom-trees/${encodeURIComponent(mt.customId)}`, 'PUT', {
+              const oldT = (state.data?.custom_trees || []).find(t => t.id === mt.customId);
+              const res = await saveCustomTreeWithProximityCheck(`/api/custom-trees/${encodeURIComponent(mt.customId)}`, 'PUT', {
                 tree_type: mt.type, name: mt.name, x: pt.x, z: pt.z, note: mt.note || '',
-              });
+              }, { excludeId: mt.customId, oldPos: oldT ? { x: Number(oldT.x), z: Number(oldT.z) } : null });
+              if (!res) { showToast('Đã hủy di chuyển — giữ nguyên vị trí cũ.'); return; }
               showToast(res.message);
             } else if (mt.kind === 'PEPPER') {
               const res = await apiCall('/api/pepper-positions', 'PUT', {
@@ -4834,9 +4963,11 @@ document.addEventListener('DOMContentLoaded', async () => {
           const mt = state.movingTree;
           state.movingTree = null;
           try {
-            const res = await apiCall(`/api/custom-trees/${encodeURIComponent(mt.id)}`, 'PUT', {
+            const oldT = (state.data?.custom_trees || []).find(t => t.id === mt.id);
+            const res = await saveCustomTreeWithProximityCheck(`/api/custom-trees/${encodeURIComponent(mt.id)}`, 'PUT', {
               tree_type: mt.type, name: mt.name, x: pt.x, z: pt.z, note: mt.note,
-            });
+            }, { excludeId: mt.id, oldPos: oldT ? { x: Number(oldT.x), z: Number(oldT.z) } : null });
+            if (!res) { showToast('Đã hủy di chuyển — giữ nguyên vị trí cũ.'); return; }
             showToast(res.message);
             await loadBootstrapData();
             state.farm3d?.focusPoint3D(pt.x, pt.z);

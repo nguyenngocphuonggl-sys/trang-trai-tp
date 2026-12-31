@@ -7,7 +7,7 @@
 // =========================================================================
 
 import * as THREE from 'three';
-import { FarmStreetView } from './streetview_2d.js?v=6.28.0';
+import { FarmStreetView } from './streetview_2d.js?v=6.29.0';
 
 // Đọc đơn giá vật tư tưới ĐỘNG trực tiếp từ estimation_norms trong CSDL (khớp 100% với tab Dự trù!)
 // Khởi tạo mặc định: ống chính 18.000 ₫/m, ống nhánh PE 3.500 ₫/m, béc 8.500 ₫/cái.
@@ -352,7 +352,7 @@ const _pushActivePlanToServer = (immediate = false) => {
     try {
       const resp = await fetch('/api/irrigation-plans', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.28.0' },
+        headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.29.0' },
         body: JSON.stringify(_planToApiPayload(ov.plan, true)),
       });
       if (resp.ok) {
@@ -370,7 +370,7 @@ async function hydrateIrrPlansFromServer() {
   if (_irrServerHydrated) return;
   _irrServerHydrated = true;
   try {
-    const resp = await fetch('/api/irrigation-plans', { headers: { 'X-TP-Fresh': '6.28.0' } });
+    const resp = await fetch('/api/irrigation-plans', { headers: { 'X-TP-Fresh': '6.29.0' } });
     if (!resp.ok) return;
     const j = await resp.json();
     const serverPlans = Array.isArray(j.plans) ? j.plans.map(_apiPlanToLocal) : [];
@@ -384,7 +384,7 @@ async function hydrateIrrPlansFromServer() {
       // Chuyển an toàn (merge — không ghi đè mất phương án đã có trên server!)
       const syncResp = await fetch('/api/irrigation-plans/sync', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.28.0' },
+        headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.29.0' },
         body: JSON.stringify({
           plans: localOnlyWithData.map(p => _planToApiPayload(p, p.id === ov.activePlanId)),
           active_plan_id: ov.activePlanId,
@@ -1671,7 +1671,7 @@ function renderPlans() {
     const delId = b.dataset.delP;
     ov.plans = ov.plans.filter(x => x.id !== delId);
     try { localStorage.setItem(LS_KEY, JSON.stringify(ov.plans)); } catch {}
-    try { await fetch(`/api/irrigation-plans/${encodeURIComponent(delId)}`, { method: 'DELETE', headers: { 'X-TP-Fresh': '6.28.0' } }); } catch {}
+    try { await fetch(`/api/irrigation-plans/${encodeURIComponent(delId)}`, { method: 'DELETE', headers: { 'X-TP-Fresh': '6.29.0' } }); } catch {}
     if (ov.activePlanId === delId) { ov.activePlanId = ov.plans[0].id; ov.plan = safeClonePlan(ov.plans[0]); _pushActivePlanToServer(true); }
     rebuildIrrigation(false); renderPlans();
   }));
