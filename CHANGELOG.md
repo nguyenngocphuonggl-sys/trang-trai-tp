@@ -4,6 +4,22 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.27.4] - 2026-12-31 (`2027_01`)
+### Ống Chính Luôn Vàng Đậm, Tắt Vòng Tròn Đỏ Dưới Gốc Cây, Nhánh 3 `SUB-` Tránh Hiên/Kho, Hoàn Thiện Góc Nhà & Thêm Đàn Chó Ta Đi Lại
+- **Ống chính luôn màu vàng đậm ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - `MAIN` pipe dùng **`0xd97706` / `#d97706`** (chưa chọn) và **`0xf59e0b` / `#b45309`** dày hơn `1.2×` (khi chọn) — **không còn đổi sang màu đỏ cam**.
+- **Tắt vòng tròn đỏ/cam dưới gốc cây mặc định ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Đặt `ov.showDry = false` và bỏ tick `#irr-chk-dry` (`Cây chưa tưới`) mặc định (vẫn bật lại khi cần rà soát).
+- **Mở rộng tách hàng & tạo nhánh 3 `SUB-` tránh chạy ống qua `Nhà kho / Chuồng gà / Vườn rau / Hiên` ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - Mở rộng vùng chắn `splitRowSegmentsAroundYard()` (`±4.2 m` Tây, `+8.5 m` Bắc bao trọn cả `Nhà kho`) và tách cả khoảng trống `> 18 m` để các hàng `H1–H6` quanh sân nhà tự tách đoạn **(Bắc)/(Nam)** và nối ngắn qua **1 nhánh 3 `SUB-` (`Ø20`, `27 m`)** tách trực tiếp từ nhánh phụ liền kề (`H7`).
+- **Hoàn thiện góc hiên thụt `Nhà ở` gần vườn rau ([farm3d.js](static/js/farm3d.js)):**
+  - Bổ sung **cột góc trắng đặc (`cornerPillar`)**, **dầm ngang mặt trước & mặt bên (`lintelFront`, `lintelSide`)**, **tấm trần hiên thụt (`recessCeil`)**, và **tường trong (`innerEntryWall`)** — xóa hoàn toàn cảm giác góc nhà bị khuyết lỗ.
+- **Thêm đàn chó ta 4 con đi lại & vẫy đuôi trước hiên nhà ([farm3d.js](static/js/farm3d.js), [streetview_2d.js](static/js/streetview_2d.js)):**
+  - Bổ sung **4 chú chó ta** (Vàng, Đen/Mực, Trắng đốm, Nâu con có vòng cổ màu riêng) đi lại nhịp nhàng, bước chân và vẫy đuôi đồng bộ trên cả **3D WebGL (`this.yardDogs3D`)**, **2.5D Fallback** và **5D Street View**.
+- Tăng phiên bản **`v6.27.4`** (`Clear-Site-Data` cho `X-TP-Fresh != 6.27.4`, cache-bust `?v=6.27.4`).
+
+---
+
 ## [v6.27.3] - 2026-12-31 (`2027_01`)
 ### Ống Chính Vàng Đậm, Đồng Mức Nâu Nhạt, Bỏ Vòng Gốc Cây Ghim, Sửa Ao 1 Xám, Chống Cắt Góc Nhà/Rau & Nhánh 3 Tiết Kiệm Ống
 - **Ống chính vàng đậm tươi & đường đồng mức nâu nhạt ([farm3d.js](static/js/farm3d.js), [demo_overlay.js](static/js/demo_overlay.js)):**

@@ -1131,6 +1131,50 @@ export class FarmStreetView {
         }
       }
     }
+    // 4 chú chó ta (Vàng, Đen/Mực, Trắng đốm, Nâu) đi lại & vẫy đuôi trước hiên nhà (5D Street View)
+    if (infra.house) {
+      const hs = infra.house;
+      const dNow = performance.now() * 0.001;
+      const dogList = [
+        ['#d99242', '#92400e', '#ef4444', 1.0,  -4.5, 0.0, 0.58, 2.8],
+        ['#1f2937', '#111827', '#facc15', 0.94, -0.5, 1.8, 0.50, 2.5],
+        ['#f5f5f4', '#92400e', '#3b82f6', 0.88,  3.2, 3.3, 0.66, 2.3],
+        ['#9a5b32', '#5c3a21', '#10b981', 0.78,  5.5, 4.9, 0.74, 2.0],
+      ];
+      dogList.forEach(([coat, dark, collarCol, sc, offZ, ph, spd, ampZ]) => {
+        const dx = hs.center.x - hs.size.width * 0.5 - 5.2 + Math.cos(dNow * spd * 0.7 + ph) * 1.1;
+        const dz = hs.center.z + offZ + Math.sin(dNow * spd + ph) * ampZ;
+        const dir = Math.cos(dNow * spd + ph) >= 0 ? 1 : -1;
+        pushIfVisible(dx, dz, 0.04, (g) => {
+          const s = Math.max(4.0, 0.34 * g.p.s * sc);
+          const x = g.p.x, y = g.p.y;
+          const step = Math.sin(dNow * 7.5 + ph) * s * 0.25;
+          const wag = Math.sin(dNow * 10.5 + ph) * s * 0.35;
+          ctx.fillStyle = 'rgba(28,16,8,0.24)'; ctx.beginPath(); ctx.ellipse(x, y + s * 0.06, s * 1.2, s * 0.24, 0, 0, Math.PI * 2); ctx.fill();
+          // 4 chân bước nhịp nhàng
+          ctx.strokeStyle = dark; ctx.lineWidth = Math.max(1.4, s * 0.22); ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x - dir * s * 0.55, y - s * 0.7); ctx.lineTo(x - dir * s * 0.55 + step, y);
+          ctx.moveTo(x + dir * s * 0.55, y - s * 0.7); ctx.lineTo(x + dir * s * 0.55 - step, y);
+          ctx.stroke();
+          // Đuôi cong vẫy liên tục
+          ctx.strokeStyle = coat; ctx.lineWidth = Math.max(1.4, s * 0.2);
+          ctx.beginPath(); ctx.moveTo(x - dir * s * 0.85, y - s * 0.95); ctx.quadraticCurveTo(x - dir * s * 1.35, y - s * 1.55, x - dir * s * 1.15, y - s * 1.8 + wag * 0.35); ctx.stroke();
+          // Thân + vòng cổ + đầu + tai + mõm
+          ctx.fillStyle = coat; ctx.strokeStyle = dark; ctx.lineWidth = 0.8;
+          ctx.beginPath(); ctx.ellipse(x, y - s * 0.95, s * 1.0, s * 0.48, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          const hx = x + dir * s * 0.82, hy = y - s * 1.4;
+          ctx.strokeStyle = collarCol; ctx.lineWidth = Math.max(1.2, s * 0.16);
+          ctx.beginPath(); ctx.moveTo(x + dir * s * 0.55, y - s * 1.22); ctx.lineTo(x + dir * s * 0.82, y - s * 1.08); ctx.stroke();
+          ctx.fillStyle = coat; ctx.strokeStyle = dark; ctx.lineWidth = 0.8;
+          ctx.beginPath(); ctx.arc(hx, hy, s * 0.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = dark;
+          ctx.beginPath(); ctx.ellipse(hx + dir * s * 0.38, hy + s * 0.08, s * 0.24, s * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(hx - dir * s * 0.14, hy - s * 0.3); ctx.lineTo(hx - dir * s * 0.02, hy - s * 0.68); ctx.lineTo(hx + dir * s * 0.14, hy - s * 0.3); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(hx + dir * s * 0.18, hy - s * 0.08, Math.max(0.9, s * 0.09), 0, Math.PI * 2); ctx.fill();
+        });
+      });
+    }
     // 2 cây xanh bóng mát phía sau cạnh nhà (như bản thiết kế media_1798527113472_fd20a620.jpg!)
     if (infra.house) {
       [[infra.house.center.x + 8.6, infra.house.center.z - 6.0], [infra.house.center.x + 8.6, infra.house.center.z + 1.0]].forEach(([tx, tz]) => {

@@ -7,7 +7,7 @@
 // =========================================================================
 
 import * as THREE from 'three';
-import { FarmStreetView } from './streetview_2d.js?v=6.27.3';
+import { FarmStreetView } from './streetview_2d.js?v=6.27.4';
 
 const UNIT_PRICES = {
   PIPE_MAIN: { PVC: 22000, HDPE: 28000, PE: 16000 },
@@ -133,18 +133,21 @@ function getPipeLength(pp) {
 
 function splitRowSegmentsAroundYard(trees, isH, tPid, yard) {
   if (isH || tPid !== 'LOT-CF-NHO' || !yard?.center || !yard?.size || trees.length < 2) return [trees];
-  const minX = yard.center.x - yard.size.width * 0.5 - 0.6;
-  const maxX = yard.center.x + yard.size.width * 0.5 + 0.6;
-  const minZ = yard.center.z - yard.size.depth * 0.5 - 0.6;
-  const maxZ = yard.center.z + yard.size.depth * 0.5 + 0.6;
+  // Mở rộng vùng chắn +/-4.2m để bắt trọn cả hàng H1 sát mép Tây (không chạy đè qua hiên/bồn rửa/vườn rau/kho!)
+  const minX = yard.center.x - yard.size.width * 0.5 - 4.2;
+  const maxX = yard.center.x + yard.size.width * 0.5 + 2.2;
+  const minZ = yard.center.z - yard.size.depth * 0.5 - 8.5; // bao trọn cả Nhà kho phía Bắc sân cỏ
+  const maxZ = yard.center.z + yard.size.depth * 0.5 + 2.5;
   const segs = [[]];
   for (let i = 0; i < trees.length; i++) {
     const cur = trees[i];
     if (i > 0) {
       const prev = trees[i - 1];
       const rx = (prev.x + cur.x) * 0.5;
-      const crossesYard = rx >= minX && rx <= maxX && prev.z <= maxZ && cur.z >= minZ && (cur.z - prev.z) > 12;
-      if (crossesYard) segs.push([]);
+      const inBoxX = rx >= minX && rx <= maxX;
+      const crossesGap = inBoxX && prev.z <= maxZ && cur.z >= minZ && (cur.z - prev.z) > 10;
+      const bigEmptyGap = (cur.z - prev.z) > 18;
+      if (crossesGap || bigEmptyGap) segs.push([]);
     }
     segs[segs.length - 1].push(cur);
   }
@@ -244,7 +247,7 @@ const ov = {
   tool: 'SELECT',
   targetZone: 'ALL',
   showSpray: false,
-  showDry: true,
+  showDry: false,
   kpiHidden: false,
   plans: loadPlans(),
   activePlanId: 'PA-1',
@@ -592,7 +595,7 @@ function injectToolbarAndPanels() {
         <div style="display:flex;gap:10px;font-size:12px;margin-top:2px;flex-wrap:wrap;">
           <label style="cursor:pointer;"><input type="checkbox" id="irr-chk-branch" checked /> Tự vẽ ống nhánh dọc hàng</label>
           <label style="cursor:pointer;"><input type="checkbox" id="irr-chk-spray" /> Vùng phun</label>
-          <label style="cursor:pointer;"><input type="checkbox" id="irr-chk-dry" checked /> Cây chưa tưới</label>
+          <label style="cursor:pointer;"><input type="checkbox" id="irr-chk-dry" /> Cây chưa tưới</label>
         </div>
       </div>
 
@@ -1697,9 +1700,13 @@ function rebuildIrrigation() {
     // Nâng cao hơn & lấy mẫu dày 4m theo dốc đồi -> ống chính KHÔNG BAO GIỜ bị đất nuốt mất!
     const lift = pp.kind === 'MAIN' ? 1.95 : 1.48;
     const pts = samplePipePoints(pp.pts, lift);
-    const r = pp.kind === 'MAIN' ? Math.max(0.30, Math.min(0.38, (pp.dia || 49) / 140)) : Math.max(0.13, Math.min(0.17, (pp.dia || 16) / 118));
-    // Dùng cam đỏ rực (selected) / vàng đậm tươi (MAIN) / xanh ngọc (nhánh 3 SUB) / xanh lam (BRANCH) — KHÔNG trùng nâu đồng mức!
-    const pCol = isSel ? 0xef4444 : (pp.kind === 'MAIN' ? 0xf59e0b : (pp.subBranch ? 0x06b6d4 : 0x0ea5e9));
+    const r = pp.kind === 'MAIN'
+      ? Math.max(0.32, Math.min(0.42, (pp.dia || 49) / 132)) * (isSel ? 1.2 : 1.0)
+      : Math.max(0.13, Math.min(0.17, (pp.dia || 16) / 118)) * (isSel ? 1.25 : 1.0);
+    // Ống chính LUÔN màu vàng đậm (kể cả khi chọn chỉ đậm + dày hơn, KHÔNG đổi đỏ!)
+    const pCol = pp.kind === 'MAIN'
+      ? (isSel ? 0xf59e0b : 0xd97706)
+      : (isSel ? 0xf59e0b : (pp.subBranch ? 0x06b6d4 : 0x0ea5e9));
     const m = new THREE.Mesh(
       new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(12, pts.length * 3), r, 7, false),
       new THREE.MeshBasicMaterial({ color: pCol })
@@ -1888,8 +1895,8 @@ function attachEngineHooks() {
       const isSel = ov.selected?.type === 'PIPE' && ov.selected?.id === pp.id;
       ctx.beginPath();
       pp.pts.forEach(([x, z], i) => { const p = pr(x, z); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
-      ctx.strokeStyle = isSel ? '#dc2626' : (pp.kind === 'MAIN' ? '#f59e0b' : (pp.subBranch ? '#06b6d4' : '#0ea5e9'));
-      ctx.lineWidth = pp.kind === 'MAIN' ? 4.0 : 2.0; ctx.stroke();
+      ctx.strokeStyle = pp.kind === 'MAIN' ? (isSel ? '#b45309' : '#d97706') : (isSel ? '#f59e0b' : (pp.subBranch ? '#06b6d4' : '#0ea5e9'));
+      ctx.lineWidth = pp.kind === 'MAIN' ? (isSel ? 5.2 : 4.2) : (isSel ? 2.8 : 2.0); ctx.stroke();
       if (ov.irrOpen && ov.tool === 'SELECT') {
         pp.pts.forEach(([x, z], idx) => {
           const isStart = idx === 0, isEnd = idx === pp.pts.length - 1;
