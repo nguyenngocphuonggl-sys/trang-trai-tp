@@ -4,6 +4,17 @@ Tài liệu lưu trữ lịch sử phát hành phiên bản phần mềm và dan
 
 ---
 
+## [v6.29.1] - 2026-12-31 (`2027_01`)
+### Chỉ Hiện 2 Đầu Kéo & Điểm Uốn Khi Chọn Đúng 1 Đường Ống (3D & 2.5D)
+- **Giảm rối bản đồ & tránh nhầm cảnh báo sâu bệnh ([demo_overlay.js](static/js/demo_overlay.js)):**
+  - WebGL 3D & 2.5D Fallback: Chỉ vẽ chấm xanh lá (đầu ống), chấm cam (cuối ống) và chấm điểm uốn (`#f472b6`) khi **`isSel === true`** (người dùng đã bấm chọn đúng 1 đường ống trong chế độ **Di chuyển / Sửa**); không còn bật đồng loạt trên toàn bộ mạng ống.
+  - 2.5D hit-test `PIPE_NODE` cũng chỉ bắt điểm kéo của đúng ống đang chọn (bấm lần 1 vào ống sẽ chọn ống và hiện 2 đầu kéo).
+  - Thêm dòng chú thích ngắn trong panel **1. Công cụ đặt / vẽ** (`#irr-handle-legend`): **`Xanh lá: đầu ống • Cam: cuối ống (bấm chọn 1 ống để kéo)`**.
+  - Giữ nguyên 100% tính năng kéo 2 đầu, thêm/xóa điểm uốn và nút **`↩ Quay lại`**.
+- Tăng phiên bản **`v6.29.1`** (`X-TP-Fresh != 6.29.1`, cache-bust `?v=6.29.1`).
+
+---
+
 ## [v6.29.0] - 2026-12-31 (`2027_01`)
 ### Giữ Cả 2 Cây Ổi (Đổi Tên Phân Biệt), Cảnh Báo Khoảng Cách `3,0 m` Khi Ghim/Dời Cây & Gió Thổi Lệch Pha Vườn Rau (`crownPivot`)
 - **Giữ nguyên 2 cây ổi `CT-*` trên Turso (không xóa cây nào, [app.py](app.py)):**

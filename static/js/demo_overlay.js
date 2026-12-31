@@ -7,7 +7,7 @@
 // =========================================================================
 
 import * as THREE from 'three';
-import { FarmStreetView } from './streetview_2d.js?v=6.29.0';
+import { FarmStreetView } from './streetview_2d.js?v=6.29.1';
 
 // Đọc đơn giá vật tư tưới ĐỘNG trực tiếp từ estimation_norms trong CSDL (khớp 100% với tab Dự trù!)
 // Khởi tạo mặc định: ống chính 18.000 ₫/m, ống nhánh PE 3.500 ₫/m, béc 8.500 ₫/cái.
@@ -352,7 +352,7 @@ const _pushActivePlanToServer = (immediate = false) => {
     try {
       const resp = await fetch('/api/irrigation-plans', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.29.0' },
+        headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.29.1' },
         body: JSON.stringify(_planToApiPayload(ov.plan, true)),
       });
       if (resp.ok) {
@@ -370,7 +370,7 @@ async function hydrateIrrPlansFromServer() {
   if (_irrServerHydrated) return;
   _irrServerHydrated = true;
   try {
-    const resp = await fetch('/api/irrigation-plans', { headers: { 'X-TP-Fresh': '6.29.0' } });
+    const resp = await fetch('/api/irrigation-plans', { headers: { 'X-TP-Fresh': '6.29.1' } });
     if (!resp.ok) return;
     const j = await resp.json();
     const serverPlans = Array.isArray(j.plans) ? j.plans.map(_apiPlanToLocal) : [];
@@ -384,7 +384,7 @@ async function hydrateIrrPlansFromServer() {
       // Chuyển an toàn (merge — không ghi đè mất phương án đã có trên server!)
       const syncResp = await fetch('/api/irrigation-plans/sync', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.29.0' },
+        headers: { 'Content-Type': 'application/json', 'X-TP-Fresh': '6.29.1' },
         body: JSON.stringify({
           plans: localOnlyWithData.map(p => _planToApiPayload(p, p.id === ov.activePlanId)),
           active_plan_id: ov.activePlanId,
@@ -710,6 +710,9 @@ function injectToolbarAndPanels() {
           <button type="button" class="irr-btn" data-tool="EMITTER">+ Béc tưới</button>
           <button type="button" class="irr-btn" data-tool="DELETE" style="color:#991b1b;border-color:#991b1b;">Xóa</button>
           <button type="button" class="irr-btn" id="irr-undo" disabled>↩ Quay lại</button>
+        </div>
+        <div id="irr-handle-legend" style="font-size:11.5px;color:#334155;margin-top:4px;line-height:1.35;">
+          <span style="color:#15803d;font-weight:700;">Xanh lá: đầu ống</span> • <span style="color:#c2410c;font-weight:700;">Cam: cuối ống</span> <span style="color:#475569;">(bấm chọn 1 ống để kéo)</span>
         </div>
         <div class="irr-fld" style="margin-top:5px;">
           <label for="irr-source-select">Nguồn nước bơm chính</label>
@@ -1671,7 +1674,7 @@ function renderPlans() {
     const delId = b.dataset.delP;
     ov.plans = ov.plans.filter(x => x.id !== delId);
     try { localStorage.setItem(LS_KEY, JSON.stringify(ov.plans)); } catch {}
-    try { await fetch(`/api/irrigation-plans/${encodeURIComponent(delId)}`, { method: 'DELETE', headers: { 'X-TP-Fresh': '6.29.0' } }); } catch {}
+    try { await fetch(`/api/irrigation-plans/${encodeURIComponent(delId)}`, { method: 'DELETE', headers: { 'X-TP-Fresh': '6.29.1' } }); } catch {}
     if (ov.activePlanId === delId) { ov.activePlanId = ov.plans[0].id; ov.plan = safeClonePlan(ov.plans[0]); _pushActivePlanToServer(true); }
     rebuildIrrigation(false); renderPlans();
   }));
@@ -2005,13 +2008,12 @@ function rebuildIrrigation(syncServer = true) {
       cap.renderOrder = 13;
       ov.irrGroup3D.add(cap);
     }
-    // Luôn hiện 2 đầu kéo (Xanh lá = đầu, Cam = cuối) khi mở Di chuyển / Sửa; thêm chấm tím/cam giữa khi đang chọn ống
-    if (ov.irrOpen && ov.tool === 'SELECT') {
+    // Chỉ hiện 2 đầu kéo (Xanh lá = đầu, Cam = cuối) & các điểm uốn khi người dùng bấm chọn đúng 1 đường ống
+    if (ov.irrOpen && ov.tool === 'SELECT' && isSel) {
       pp.pts.forEach(([x, z], idx) => {
         const isStart = idx === 0;
         const isEnd = idx === pp.pts.length - 1;
-        if (!isSel && !isStart && !isEnd) return;
-        const ndR = isSel ? (isStart || isEnd ? 0.95 : 0.72) : 0.65;
+        const ndR = isStart || isEnd ? 0.95 : 0.72;
         const ndCol = isStart ? 0x16a34a : (isEnd ? 0xea580c : 0xf472b6);
         const nd = new THREE.Mesh(new THREE.SphereGeometry(ndR, 10, 10), new THREE.MeshBasicMaterial({ color: ndCol }));
         nd.position.set(x, hAt(x, z) + lift + 0.5, z);
@@ -2188,14 +2190,13 @@ function attachEngineHooks() {
       pp.pts.forEach(([x, z], i) => { const p = pr(x, z); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
       ctx.strokeStyle = pp.kind === 'MAIN' ? (isSel ? '#b45309' : '#d97706') : (isSel ? '#f59e0b' : (pp.subBranch ? '#06b6d4' : '#0ea5e9'));
       ctx.lineWidth = pp.kind === 'MAIN' ? (isSel ? 5.2 : 4.2) : (isSel ? 2.8 : 2.0); ctx.stroke();
-      if (ov.irrOpen && ov.tool === 'SELECT') {
+      if (ov.irrOpen && ov.tool === 'SELECT' && isSel) {
         pp.pts.forEach(([x, z], idx) => {
           const isStart = idx === 0, isEnd = idx === pp.pts.length - 1;
-          if (!isSel && !isStart && !isEnd) return;
           const p = pr(x, z);
-          ctx.fillStyle = isStart ? '#16a34a' : (isEnd ? '#f97316' : '#fef08a');
+          ctx.fillStyle = isStart ? '#16a34a' : (isEnd ? '#ea580c' : '#f472b6');
           ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4;
-          ctx.beginPath(); ctx.arc(p.x, p.y, isSel ? 4.8 : 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(p.x, p.y, isStart || isEnd ? 4.8 : 4.0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         });
       }
     });
@@ -2406,15 +2407,16 @@ function attachEngineHooks() {
       const zAct = ov.targetZone || 'ALL';
       const pipes = zAct === 'ALL' ? ov.plan.pipes : ov.plan.pipes.filter(pp => isInActiveZone(pp, zAct, pp.kind === 'MAIN'));
       const ems = zAct === 'ALL' ? ov.plan.emitters : ov.plan.emitters.filter(em => isInActiveZone(em, zAct));
-      // 1) 2 đầu / điểm uốn ống
+      // 1) 2 đầu / điểm uốn của đúng đường ống đang chọn
       for (const pp of pipes) {
+        if (!(ov.selected?.type === 'PIPE' && ov.selected?.id === pp.id)) continue;
         for (let i = 0; i < pp.pts.length; i++) {
           const p = pr(pp.pts[i][0], pp.pts[i][1]);
           if (Math.hypot(p.x - mx, p.y - my) <= 13) {
             ov.selected = { type: 'PIPE', id: pp.id };
             ov.dragging = { irrType: 'PIPE_NODE', irrId: pp.id, nodeIdx: i, moved: false };
             f3d.fbCamera.dragging = false; e.stopPropagation();
-            renderIrrProps(); rebuildIrrigation(); return;
+            renderIrrProps(); rebuildIrrigation(false); return;
           }
         }
       }
